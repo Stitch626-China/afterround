@@ -1,5 +1,7 @@
 # 提示词管理与场景级基线回归 实施计划
 
+> 状态：历史（已完成）。P1-P3 已实现并通过 2026-11-28 审计；本计划只读，不再更新，现行实现以 `contracts/openapi.yaml`、`PROGRESS.md` 与代码为准。
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** 在「面后」提供全部 LLM 提示词的查看、草稿、发布、回滚；发布后可选跑评测，满意后把运行设为基线，并与历史运行做 4 维对比。
