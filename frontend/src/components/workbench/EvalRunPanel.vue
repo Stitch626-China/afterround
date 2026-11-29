@@ -146,7 +146,7 @@ async function load(): Promise<void> {
   loading.value = true
   error.value = ''
   try {
-    const [sceneList, runPage] = await Promise.all([listEvalScenes(), listEvalRuns()])
+    const [sceneList, runPage] = await Promise.all([listEvalScenes(), listEvalRuns(1, 20, true)])
     scenes.value = sceneList
     runs.value = runPage.items
     applyInitialScenes(props.initialScenes)

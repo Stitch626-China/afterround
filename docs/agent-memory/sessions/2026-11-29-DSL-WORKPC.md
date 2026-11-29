@@ -37,3 +37,9 @@
 - 原因：用户要求删除重复死代码；需要一份覆盖全部存储介质与改表流程的唯一说明。
 - 验证：后端 **298 tests，0 failures / 0 errors / 0 skipped，BUILD SUCCESS**，JaCoCo 门禁通过；编译类数 314 → 313，确认删除生效。
 - 下一步 / 断点：合成运行清理方案待用户选择（只清数据 / 停用导入 / 列表过滤）。
+
+### 11:22 评测历史与场景上次运行过滤 legacy
+- 改动：契约 1.26.0 为 `GET /api/llm/eval/runs` 增加可选 `excludeLegacy`；后端 `EvalRunService.list` 按需排除 `model_snapshot.providerKey=legacy`，`scenes()` 的「上次运行」无条件排除；前端评测历史传 `excludeLegacy=true`，基线对比保持默认；新增集成用例覆盖默认包含、排除后总数与场景上次运行。
+- 原因：历史 JSON 导入的合成运行不是用户真实运行，不应出现在评测历史与场景「上次运行」；但基线对比仍需能选它。
+- 验证：契约 lint 0/0；后端 **299 tests，0 failures / 0 errors / 0 skipped，BUILD SUCCESS**，JaCoCo 通过；前端构建 + Vitest **42**；Playwright **24 passed**。
+- 下一步 / 断点：真实模型手工验收待用户主动触发。

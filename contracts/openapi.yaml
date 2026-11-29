@@ -2,7 +2,7 @@ openapi: 3.1.0
 
 info:
   title: 面后（AfterRound）API
-  version: 1.25.0
+  version: 1.26.0
   description: |
     **本文件是接口的唯一真实源。**
 
@@ -42,6 +42,9 @@ info:
       基线是被「设为基线」的那次运行，只贴标签不重跑；对比对象是 run vs run，提示词不参与可比性。
     - **1.25.0（基线列表分页）**：`GET /api/llm/eval/baselines` 统一分页（`page` / `size`，默认 20，最大 100），
       当前基线在前，其余按创建时间倒序；响应改为 `PageResult<EvalBaselineSummary>`，与列表分页约定一致。
+    - **1.26.0（评测历史过滤）**：`GET /api/llm/eval/runs` 新增可选 `excludeLegacy`（默认 false）；
+      为 true 时排除历史 JSON 基线导入的合成运行（`providerKey=legacy`），供「评测历史」使用；
+      「基线对比」保持默认，仍可选历史基线运行。
     - 场景枚举 `LlmScene` 一次性定义全部 7 个场景（含 M2 未落地的预留项），避免后续扩展改动枚举。
       JD 结构化解析与简历对比总结未列入枚举，使用全局默认，不参与场景级绑定。
 
@@ -52,7 +55,7 @@ info:
     M3 1.9.0 契约的全部端点已实现（1.9.3 真实面试轮次、1.9.4 复盘 / 分析 / 词表 / 改进动作、1.9.5 ASR 重试），
     1.10.0 新增跨场洞察端点，1.20.0 新增 token 成本统计，1.21.0 新增复盘音频清理，1.22.0 新增提示词工作台；
     当前 101 个已实现端点纳入双向全等校验；1.23.0 的 5 个评测端点已实现并纳入同一校验。
-    1.24.0 新增 4 个基线 / 对比端点，均已实现并纳入同一校验。
+    1.24.0 新增 4 个基线 / 对比端点，均已实现并纳入同一校验；当前合计 110 个已实现端点。
 
     ## 错误码补充（M2）
     - `40906` 公司名称已存在（`companies.name` UNIQUE）
@@ -721,10 +724,20 @@ paths:
       tags: [评测运行]
       operationId: listEvalRuns
       summary: 评测运行分页列表
-      description: 默认按创建时间倒序；`errorCases` 只统计执行错误（ERROR），质量失败看用例 `status=FAIL`。
+      description: |
+        默认按创建时间倒序；`errorCases` 只统计执行错误（ERROR），质量失败看用例 `status=FAIL`。
+        `excludeLegacy=true` 时不返回历史 JSON 基线导入的合成运行（`modelSnapshot.providerKey=legacy`），
+        供「评测历史」使用；「基线对比」保持默认 `false`，仍可选历史基线运行。
       parameters:
         - $ref: '#/components/parameters/Page'
         - $ref: '#/components/parameters/Size'
+        - name: excludeLegacy
+          in: query
+          required: false
+          description: 是否排除历史 JSON 导入的合成运行；默认 false
+          schema:
+            type: boolean
+            default: false
       responses:
         '200':
           description: 成功

@@ -287,6 +287,35 @@ class EvalApiIntegrationTest extends AbstractIntegrationTest {
                 .expectBody().jsonPath("$.data.comparable").isEqualTo(false);
     }
 
+    @Test
+    @DisplayName("评测历史可排除历史导入的合成运行，场景上次运行也忽略它")
+    void excludesLegacyRunsFromHistoryAndSceneLastRun() throws Exception {
+        configureDefaultProvider();
+        long real = createCompletedRun();
+        long legacy = jdbc.queryForObject("""
+                INSERT INTO llm_eval_runs (status, partial, scenes, model_snapshot, prompt_snapshot,
+                    corpus_hash, engine_version, params, total_cases, completed_cases, created_at)
+                VALUES ('COMPLETED', false, '["resume-analysis"]'::jsonb,
+                    '[{"scene":"resume-analysis","providerKey":"legacy","model":"old"}]'::jsonb,
+                    '[]'::jsonb, 'h', 'llm-eval-v1', '{}'::jsonb, 0, 0, now() + interval '1 minute')
+                RETURNING id
+                """, Long.class);
+        assertThat(legacy).isNotEqualTo(real);
+
+        client.get().uri(BASE + "/runs?page=1&size=20").exchange().expectStatus().isOk()
+                .expectBody().jsonPath("$.data.total").isEqualTo(2);
+
+        client.get().uri(BASE + "/runs?page=1&size=20&excludeLegacy=true").exchange().expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$.data.total").isEqualTo(1)
+                .jsonPath("$.data.items[0].id").isEqualTo(real);
+
+        client.get().uri(BASE + "/scenes").exchange().expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$.data[0].scene").isEqualTo("resume-analysis")
+                .jsonPath("$.data[0].lastRun.id").isEqualTo(real);
+    }
+
     private void configureDefaultProvider() {
         client.post().uri("/api/llm/providers").contentType(MediaType.APPLICATION_JSON)
                 .bodyValue(Map.of("providerKey", "stub", "label", "stub", "baseUrl", upstreamBase + "/v1",

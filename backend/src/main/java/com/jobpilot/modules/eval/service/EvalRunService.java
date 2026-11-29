@@ -107,9 +107,11 @@ public class EvalRunService {
             } catch (BizException ex) {
                 log.debug("评测场景 {} 尚未配置模型: {}", scene.key(), ex.getMessage());
             }
-            // 逐场景取真正最近一次，不能用全局最近 20 条截断，否则旧场景会被误显示为「暂无」
+            // 逐场景取真正最近一次，不能用全局最近 20 条截断，否则旧场景会被误显示为「暂无」；
+            // 历史 JSON 导入的合成运行只作基线容器，不占用「上次运行」
             EvalRunSummary lastRun = runMapper.selectList(Wrappers.<LlmEvalRun>lambdaQuery()
                             .apply("scenes @> {0}::jsonb", "[\"" + scene.key() + "\"]")
+                            .apply("NOT (model_snapshot @> {0}::jsonb)", "[{\"providerKey\":\"legacy\"}]")
                             .orderByDesc(LlmEvalRun::getCreatedAt).last("LIMIT 1"))
                     .stream().findFirst().map(this::summary).orElse(null);
             return new EvalSceneSummary(scene.key(), scene.name(), catalog.caseCount(scene.key()),
@@ -276,11 +278,15 @@ public class EvalRunService {
         }
     }
 
-    public PageResult<EvalRunSummary> list(Integer page, Integer size) {
+    /** 运行历史：默认包含历史导入的合成运行，评测历史传 excludeLegacy=true 排除。 */
+    public PageResult<EvalRunSummary> list(Integer page, Integer size, boolean excludeLegacy) {
         int current = PageResult.normalizePage(page);
         int pageSize = PageResult.normalizeSize(size);
         Page<LlmEvalRun> result = runMapper.selectPage(new Page<>(current, pageSize),
-                Wrappers.<LlmEvalRun>lambdaQuery().orderByDesc(LlmEvalRun::getCreatedAt));
+                Wrappers.<LlmEvalRun>lambdaQuery()
+                        .apply(excludeLegacy, "NOT (model_snapshot @> {0}::jsonb)",
+                                "[{\"providerKey\":\"legacy\"}]")
+                        .orderByDesc(LlmEvalRun::getCreatedAt));
         return PageResult.of(result.getRecords().stream().map(this::summary).toList(),
                 result.getTotal(), current, pageSize);
     }

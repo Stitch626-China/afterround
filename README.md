@@ -194,13 +194,13 @@ npx @redocly/cli lint contracts/openapi.yaml
 
 **LLM 回归评测（可选）**：语料随应用发布在 `backend/src/main/resources/llm-eval/cases/`，历史基线在 `backend/src/main/resources/llm-eval/baselines/`；默认 `mvn test` 不调用模型。配置 `EVAL_BASE_URL` / `EVAL_API_KEY` / `EVAL_MODEL` 后，按 [语料规范](docs/LLM评测集语料规范.md) 第 12 节运行，报告输出到 `backend/target/llm-eval/report.md`。CLI 生成基线只写 `backend/target/llm-eval/baselines/`（可用 `EVAL_BASELINE_OUT` 覆盖），源码目录保持干净；产品内的基线只走数据库：完成运行后点「设为基线」贴标签，不重跑。
 
-**LLM 工作台**：侧栏底部「LLM 工作台」可查看和修改所有提示词与模型绑定，在「评测运行」手动跑场景语料，在「基线对比」比较两次运行。提示词发布后立即生效，但不会自动触发评测；是否运行、是否设为基线必须由用户主动发起。提示词页可把当前生效的 12 组提示词导出为 JSON。
+**LLM 工作台**：侧栏底部「LLM 工作台」可查看和修改所有提示词与模型绑定，在「评测运行」手动跑场景语料，在「基线对比」比较两次运行。提示词发布后立即生效，但不会自动触发评测；是否运行、是否设为基线必须由用户主动发起。提示词页可把当前生效的 12 组提示词导出为 JSON。评测历史与场景「上次运行」不展示历史 JSON 基线导入的合成运行；「基线对比」仍可选这些历史运行。
 
 CI 在 push 到 `main` 或创建 / 更新 PR 时自动运行；也可在 Actions 页面点「Run workflow」，或执行 `gh workflow run ci.yml` 手动触发。
 
 | 指标 | 当前 |
 |---|---|
-| 后端测试 | 298 tests，JaCoCo 行覆盖 ≥85% 门禁 |
+| 后端测试 | 299 tests，JaCoCo 行覆盖 ≥85% 门禁 |
 | 前端测试 | Vitest 42 + Playwright 24 E2E（已本机执行通过） |
 | 契约 | 110 端点，lint 0 error / 0 warning |
 | CI | GitHub Actions 三 job：契约 / 后端 / 前端，全绿 |

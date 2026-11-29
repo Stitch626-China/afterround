@@ -1,5 +1,5 @@
 /**
- * 评测运行接口（contracts/openapi.yaml 1.25.0）。
+ * 评测运行接口（contracts/openapi.yaml 1.26.0）。
  * 类型由契约生成，禁止手写数据结构。
  */
 import type { components } from './schema'
@@ -34,8 +34,12 @@ export function createEvalRun(payload: CreateEvalRunRequest): Promise<EvalRunDet
   return post<EvalRunDetail>('/llm/eval/runs', payload)
 }
 
-export function listEvalRuns(page = 1, size = 20): Promise<EvalRunPage> {
-  return get<EvalRunPage>(`/llm/eval/runs?page=${page}&size=${size}`)
+export function listEvalRuns(page = 1, size = 20, excludeLegacy = false): Promise<EvalRunPage> {
+  const query = new URLSearchParams({ page: String(page), size: String(size) })
+  if (excludeLegacy) {
+    query.set('excludeLegacy', 'true')
+  }
+  return get<EvalRunPage>(`/llm/eval/runs?${query}`)
 }
 
 export function getEvalRun(runId: number): Promise<EvalRunDetail> {

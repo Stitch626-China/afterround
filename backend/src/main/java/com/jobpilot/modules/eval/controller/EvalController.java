@@ -24,7 +24,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/** 评测运行 API（contracts/openapi.yaml 1.25.0，评测 + 基线共 9 个端点）。 */
+/** 评测运行 API（contracts/openapi.yaml 1.26.0，评测 + 基线共 9 个端点）。 */
 @RestController
 @RequestMapping("/api/llm/eval")
 public class EvalController {
@@ -52,8 +52,9 @@ public class EvalController {
 
     @GetMapping("/runs")
     public Result<PageResult<EvalRunSummary>> list(@RequestParam(defaultValue = "1") Integer page,
-                                                   @RequestParam(defaultValue = "20") Integer size) {
-        return Result.ok(service.list(page, size));
+                                                   @RequestParam(defaultValue = "20") Integer size,
+                                                   @RequestParam(defaultValue = "false") boolean excludeLegacy) {
+        return Result.ok(service.list(page, size, excludeLegacy));
     }
 
     @GetMapping("/runs/{runId}")
