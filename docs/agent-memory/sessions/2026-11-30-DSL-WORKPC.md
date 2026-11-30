@@ -57,3 +57,9 @@
 - 原因：用户要求以 1.0.0 为结项目标；仓库已有 2026-11-25 的 v1.0.0 预览标签，确认保留旧标签并新发 v1.1.0，构建版本同步 1.1.0。
 - 验证：契约 lint 0/0；后端真实 Docker 全量 **301 tests，0 failures / 0 errors / 0 skipped，JaCoCo 行覆盖 87.21%**；前端构建 + Vitest **42**；Playwright **24 passed**；`npm audit` 0 漏洞。
 - 下一步 / 断点：提交并推送本次结项改动 → 确认 CI 三 job 全绿 → 创建 tag `v1.1.0` 与 GitHub Release。
+
+### 14:55 v1.1.0 发布完成
+- 改动：推送结项提交 `56b226c`；创建 annotated tag `v1.1.0` 并推送；创建 GitHub Release `v1.1.0`（使用 `.local/release-notes-v1.1.0.md`）；回写审计、`PROGRESS.md` 与本会话记录。
+- 原因：CI 三 job 全绿，满足结项发布门禁。
+- 验证：CI run `46369488497` 全绿（契约 / 后端 / 前端）；tag `v1.1.0` → `56b226c`；Release https://github.com/Stitch626-China/afterround/releases/tag/v1.1.0 。
+- 下一步 / 断点：v1.1.0 结项完成；后续按版本升级迭代。已知非目标：NFR1 正式压测、FR4.10 Markdown 导出、FRX.9 一键备用模型重试。
