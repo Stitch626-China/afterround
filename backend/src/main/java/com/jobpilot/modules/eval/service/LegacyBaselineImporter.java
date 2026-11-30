@@ -1,11 +1,14 @@
 package com.jobpilot.modules.eval.service;
 
 import java.time.OffsetDateTime;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.jobpilot.modules.eval.core.EvalCase;
 import com.jobpilot.modules.eval.core.EvalEngine;
 import com.jobpilot.modules.eval.core.EvalMetrics;
 import com.jobpilot.modules.eval.core.EvalMetricsCalculator;
@@ -76,15 +79,26 @@ public class LegacyBaselineImporter implements ApplicationRunner {
 
     private int importScene(EvalSceneCatalog.EvalScene scene, JsonNode root) {
         JsonNode cases = root.path("cases");
+        if (cases.isEmpty()) {
+            return 0;
+        }
+        Set<String> baselineIds = new LinkedHashSet<>();
+        cases.fieldNames().forEachRemaining(baselineIds::add);
+        Set<String> currentIds = new LinkedHashSet<>();
+        for (EvalCase item : catalog.cases(List.of(scene.key()))) {
+            currentIds.add(item.id());
+        }
+        if (!currentIds.equals(baselineIds)) {
+            log.warn("跳过 {} 旧 JSON 基线：case 集合与当前语料不一致（基线 {} 条 / 当前 {} 条）",
+                    scene.key(), baselineIds.size(), currentIds.size());
+            return 0;
+        }
         String model = root.path("model").asText("");
         String promptVersion = root.path("promptVersion").asText("legacy");
         String engineVersion = root.path("engineVersion").asText(EvalEngine.VERSION);
         String params = root.path("params").isObject() ? root.path("params").toString() : "{}";
         PromptTemplate builtin = registry.builtin(scene.promptKey());
         String promptHash = builtin.versionLabel().equals(promptVersion) ? builtin.contentHash() : "legacy";
-        if (cases.isEmpty()) {
-            return 0;
-        }
 
         LlmEvalRun run = new LlmEvalRun();
         run.setUserId(1L);

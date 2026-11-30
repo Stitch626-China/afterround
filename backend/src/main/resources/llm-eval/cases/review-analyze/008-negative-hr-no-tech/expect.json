@@ -1,7 +1,0 @@
-{
-  "requiredFields": ["questions"],
-  "expectGraceful": true,
-  "mustNotContainTags": ["knowledge-gap"],
-  "scoreDriftMax": 5,
-  "tagJaccardMin": 0.7
-}

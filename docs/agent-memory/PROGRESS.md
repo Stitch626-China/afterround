@@ -11,6 +11,7 @@
 
 ## 当前状态
 
+- **评测语料公私拆分与本机个人环境（2026-11-30，HOMEPC）**：将真实 27 份语料与 3 份历史基线移出公开仓库，备份到 `D:\AfterRoundData\llm-eval\`（cases 81 文件 / baselines 3 文件，SHA-256 多重集一致）；公开仓库仅保留 4 份合成样例（简历 1 / JD 1 / 复盘 2）。`EvalSceneCatalog` 支持 `app.eval.corpus-dir`（`EVAL_CORPUS_DIR`）优先加载仓库外私有语料，未配置回退 classpath；`LegacyBaselineImporter` 增加 case 集合一致性校验，不一致跳过并告警；CLI `LlmEvalTest` 同步支持 `EVAL_CORPUS_DIR` / `EVAL_BASELINE_DIR`；工作台「全量 N 例」改为按实际语料动态显示。测试同步改为公开样例（`EvalCorpusTest` 4 份 + 外部目录加载、`EvalRunnerTest` 外部临时目录、`LegacyBaselineImporterTest` 合成基线 4 case）。验证：本机 PG18 + 外部语料启动，`/api/llm/eval/scenes` 返回 resume 10 / jd 9 / review 8，日志「已从外部目录加载评测语料 27 份」；后端 `mvn test` **302 tests、0 failures / 0 errors、35 个 Docker 集成测试跳过**（`-Djacoco.skip=true` BUILD SUCCESS）；前端构建 + Vitest **42**；公开语料隐私扫描无手机号 / 邮箱 / 身份证 / 真实公司学校姓名。
 - **v1.1.0 结项收口（2026-11-30，DSL-WORKPC）**：修复 CI 阻断（单行表测试顺序依赖）、根路径 500 → 404、CI 防跳过守卫扩到 8 个集成测试类、E2E 并行懒加载断言超时 5s → 10s；同步开发手册 / 数据存储 / 对照表 / README / 契约描述 / 需求文档 v1.22；构建版本升 1.1.0，保留 v1.0.0 预览标签，本次发布 v1.1.0。验证：契约 lint 0/0；后端 **301 tests，0 failures / 0 errors / 0 skipped，JaCoCo 行覆盖 87.21%**；前端构建 + Vitest **42**；Playwright **24 passed**；`npm audit` 0 漏洞。审计见 `audits/2026-11-30-v1.1.0-closure.md`；CI run `46369488497` 三 job 全绿；tag `v1.1.0` → `56b226c`，GitHub Release 已创建。
 - **技术选型与架构说明（2026-11-30，DSL-WORKPC）**：新增 `docs/技术选型与架构说明.md`（559 行），按「架构总览 → 技术栈总表 → 后端 / LLM / 前端 / 数据 / 安全 / 工程详解 → 明确不引入的技术 → 取舍与风险 → 重评触发」整理，每项技术写用途、备选、理由、代价与重评条件；README 文档导航、开发手册 §10、文档治理索引已同步。纯文档变更，不改代码与版本。
 - **手工验收修复（2026-11-30，DSL-WORKPC）**：L2 无断言的用例显示「不适用」；所有时间按北京时间展示；不可比原因改用中文场景名，场景不同时不再比较模型；对比新增 `scoreDelta`（右高 / 左高），标签列仅复盘显示，「无显著变化」补充分数 / 标签阈值，质量卡补 L1/L2 失败数；提示词成功提示 4 秒自动消失，删除静态「与内置默认相同」警告。契约 **1.27.0**；后端 **300 tests 全绿、0 skipped、JaCoCo 通过**；前端构建 + Vitest **42**；Playwright **24 passed**。审计记录 `audits/2026-11-30-manual-acceptance.md`。**用户已于 2026-11-30 确认 5 项修复全部验收通过**，Task 16 真实模型手工验收关闭。
@@ -105,6 +106,7 @@
   - **M1-d 前端结构已完成（2026-11-12）**：一级导航只留业务主线（简历中心 + M2/M3 占位）、左下角齿轮设置抽屉（模型服务 CRUD / 全局默认 / 连通测试 / 上游列举 + 外观）、`light` / `dark` 主题（跟随系统 + 记忆 + 首屏防闪）、简历列表与上传（拖拽 / 选择 / 粘贴、状态轮询、分页、行内删除确认、点击进报告）、请求失败友好降级；浏览器实测布局 / 抽屉 / 主题切换 PASS，前端生产构建通过
   - **M1-d 收尾完成（2026-11-12）**：模型对话页（会话列表 / 新建删除 / Provider + Model 两级切换 / SSE 流式 / 消息级追溯 / 生成中状态）、`api/chat.ts` + `api/sse.ts` 纯函数解析、Vitest 9 个单测、Playwright 2 个 E2E（接口 mock 自包含，使用本机 Edge）；真实链路联调（临时 PostgreSQL 5433 + 假 OpenAI 上游）PASS：新建会话 → 发送 → 流式返回「你好，这是流式回答。」→ 状态回空闲，控制台 0 error
 - 阻塞（本机，已解决 2026-11-27）：Docker Desktop 升级 29.9.3 后 Testcontainers 1.21 无法探测 Docker；根因是用户级 `~/.testcontainers.properties` 固定了旧的 `docker_engine` 策略。**解决方式**：不改用户级文件，运行时设置 `DOCKER_HOST=npipe:////./pipe/dockerDesktopLinuxEngine` 并在非沙箱模式执行 Maven；`clean test` 261 tests、0 skipped、JaCoCo 门禁全部通过。
+- 阻塞（本机 HOMEPC，2026-11-30）：未安装 Docker，35 个 Testcontainers 集成测试按 `@EnabledIf` 跳过，JaCoCo 行覆盖门禁需加 `-Djacoco.skip=true`；功能验证改用本机 PostgreSQL 18 + 真实前端。Flyway 对 PG18 仅提示「未验证」警告，V1~V13 全部 success。
 
 ## 下一步
 
@@ -123,7 +125,8 @@
 11. **测试缺口（2026-11-18 盘点，高价值项已补，剩余非阻塞）**：
    - 中价值：公司 `create/update` 的并发重复键分支与标签 JSON 兜底；岗位 `importJd/parse` 的 Tika/IO 异常与循环自然退出分支；`JobMatchService.toResponse` 的详情解析失败兜底；JSON 兜底异常（`skillsJson` / `skills` / `parseList` / `write`）；`LlmGlobalSettingService` 部分分支；Provider/Model 删除的 HTTP 层；`GlobalExceptionHandler` 的 413/500。
    - 可接受不补：`LlmBootstrapRunner`（环境变量种子）、`main`、DTO、Prompt 资源缺失异常、`AesGcmCipher.deriveKey` 分支。
-12. **LLM 评测集（27 份语料 + 执行器 + v3 基线已完成，2026-11-27）**：`review-analyze` 8 份、`jd-parse` 9 份、`resume-analysis` 10 份分别在 `backend/src/test/resources/llm-eval/cases/<scene>/`，共 27 份。执行器复用生产 `PromptFactory` 与 `StructuredOutputInvoker`，默认 `mvn test` 排除 `llm-eval` tag。简历 Prompt 升 `resume-analysis-v3` 后，首版基线（内网 `Qwen3.8-27B`，8192 token / 300s / repeat=1）L1 全通过、L2 通过率 95.6%；复盘分数已改为 `questionIndex` 对齐。P2 将把执行器迁入运行时并由工作台主动触发。
+12. **本机个人数据验证（2026-11-30 HOMEPC）**：PostgreSQL 18 本机运行，`EVAL_CORPUS_DIR=D:/AfterRoundData/llm-eval/cases`；用户将手动导入自己的简历、4 家公司 JD、投递与面试复盘，验证真实链路；AI 只给步骤，不代操作 UI。
+13. **LLM 评测集（27 份语料 + 执行器 + v3 基线已完成，2026-11-27）**：`review-analyze` 8 份、`jd-parse` 9 份、`resume-analysis` 10 份分别在 `backend/src/test/resources/llm-eval/cases/<scene>/`，共 27 份。执行器复用生产 `PromptFactory` 与 `StructuredOutputInvoker`，默认 `mvn test` 排除 `llm-eval` tag。简历 Prompt 升 `resume-analysis-v3` 后，首版基线（内网 `Qwen3.8-27B`，8192 token / 300s / repeat=1）L1 全通过、L2 通过率 95.6%；复盘分数已改为 `questionIndex` 对齐。P2 将把执行器迁入运行时并由工作台主动触发。
 
 ## 关键决策
 

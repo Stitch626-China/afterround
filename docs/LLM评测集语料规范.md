@@ -1,17 +1,17 @@
 # LLM 评测集语料规范
 
-> 版本 v1.3 / 2026-11-27 / 适用目录 `backend/src/main/resources/llm-eval/`
-> 状态：评测执行器已实现（`backend/src/test/java/com/jobpilot/eval/`），默认 `mvn test` 排除真实模型调用；本文件仍是建库、标注与执行的唯一依据。
+> 版本 v1.4 / 2026-11-30 / 适用目录：仓库外私有语料（`EVAL_CORPUS_DIR`）+ 仓库内 `backend/src/main/resources/llm-eval/`（仅公开合成样例）
+> 状态：评测执行器已实现（`backend/src/test/java/com/jobpilot/eval/`），默认 `mvn test` 排除真实模型调用；本文件仍是建库、标注与执行的唯一依据。**真实语料不入公开仓库**，仓库只保留合成 / 占位样例。
 
 ## 0. 快速开始（在另一台主机）
 
 1. `git pull` 拿到最新代码与本规范；
 2. 在仓库**外**建原始层目录，放真实转写、真实简历、抓取的 JD（永不入 git）；
-3. 在 `backend/src/main/resources/llm-eval/cases/` 下建 case 目录，逐份脱敏；
+3. 在仓库**外**建私有语料目录（如 `D:/AfterRoundData/llm-eval/cases`），在其下按场景建 case 目录，逐份脱敏；
 4. 每个 case 至少写三个文件：`input.txt`、`meta.json`、`expect.json`；
-5. 按第 7 节自查隐私、按附录 B 逐项自检；
-6. 只提交 `cases/`（必要时含 `.gitignore`），push；
-7. 把**一个场景目录**的路径交给 AI 复核；执行器已实现，按第 12 节运行并生成基线。
+5. 设置 `EVAL_CORPUS_DIR` 指向该私有目录，按第 7 节自查隐私、按附录 B 逐项自检；
+6. 公开仓库只提交**合成 / 占位**样例（当前 4 份），不得出现真实学校、学院、公司、姓名与联系方式；
+7. 产品内「评测运行」会自动加载 `EVAL_CORPUS_DIR`；CLI 方式按第 12 节运行并生成基线。
 
 先做 `review-analyze` 一个场景（8 份），跑通后再做另外两个场景。
 
@@ -20,14 +20,15 @@
 - **评测对象**：prompt + 结构化治理链路（外置模板、JSON 模式、本地修复、带错误反馈重试、本地兜底校验），不是模型能力排名。
 - **评测目标**：改 prompt、换模型、升级网关时，退化能被自动发现，而不是靠人眼抽检。
 - **不评测**：ASR / OCR 识别质量、前端 UI、接口性能、数据库状态机。
-- **首批范围**：3 个场景共 27 份语料（简历 10 / 复盘 8 / JD 9）。
+- **完整私有语料范围**：3 个场景共 27 份语料（简历 10 / 复盘 8 / JD 9），放在仓库外私有目录；公开仓库只保留 4 份合成样例。
 
-## 2. 两层存储
+## 2. 三层存储（原始 / 私有语料 / 公开样例）
 
 | 层 | 位置 | 是否入 git | 内容 |
 |---|---|---|---|
 | 原始层 | 仓库外，任意私有目录 | **否** | 真实转写、真实简历、抓取 JD、原始音频、标注草稿 |
-| 入库层 | `backend/src/main/resources/llm-eval/cases/` | 是 | 脱敏或合成后的 `input.txt` / `meta.json` / `expect.json` |
+| 私有语料层 | 仓库外，`EVAL_CORPUS_DIR`（如 `D:/AfterRoundData/llm-eval/cases`） | **否** | 脱敏后的真实 / 合成语料，含 `input.txt` / `meta.json` / `expect.json`；运行时加载 |
+| 公开样例层 | `backend/src/main/resources/llm-eval/cases/` | 是 | 仅合成或占位符样例（4 份），供无私有语料时演示与测试 |
 
 原始层没有固定路径要求，只要在仓库目录之外即可。推荐结构：
 
@@ -58,36 +59,32 @@ raw/
 ## 3. 目录结构
 
 ```
-backend/src/main/resources/llm-eval/
-├── cases/
-│   ├── resume-analysis/
-│   │   ├── 001-typical-java-3y/
-│   │   │   ├── input.txt
-│   │   │   ├── meta.json
-│   │   │   └── expect.json
-│   │   └── 002-...
-│   ├── review-analyze/
-│   │   ├── 001-real-tech2-jvm-gap/
-│   │   │   ├── input.txt
-│   │   │   ├── meta.json
-│   │   │   ├── expect.json
-│   │   │   ├── jd.txt                  # 可选，关联岗位 JD
-│   │   │   ├── company-intro.txt       # 可选，公司介绍
-│   │   │   └── resume.txt              # 可选，关联简历
-│   │   └── ...
-│   └── jd-parse/
-│       └── ...
-└── baselines/                          # 由评测执行器生成，不手写
-    ├── resume-analysis.json
-    ├── review-analyze.json
-    └── jd-parse.json
+<EVAL_CORPUS_DIR>/                      # 例：D:/AfterRoundData/llm-eval/cases（仓库外）
+├── resume-analysis/
+│   ├── 001-typical-java-3y/
+│   │   ├── input.txt
+│   │   ├── meta.json
+│   │   └── expect.json
+│   └── 002-...
+├── review-analyze/
+│   ├── 001-real-tech2-jvm-gap/
+│   │   ├── input.txt
+│   │   ├── meta.json
+│   │   ├── expect.json
+│   │   ├── jd.txt                  # 可选，关联岗位 JD
+│   │   ├── company-intro.txt       # 可选，公司介绍
+│   │   └── resume.txt              # 可选，关联简历
+│   └── ...
+└── jd-parse/
+    └── ...
 ```
+
+仓库内 `backend/src/main/resources/llm-eval/cases/` 只保留 4 份公开合成样例（结构相同），不会打包真实语料。基线文件由执行器生成，语料作者不手写；CLI 默认写 `backend/target/llm-eval/baselines/`，也可用 `EVAL_BASELINE_DIR` 指向仓库外。
 
 约定：
 
 - **一个 case 一个目录**，不平铺。一份语料至少包含「输入 + 场景参数 + 断言」三个文件，复盘还可能带背景材料。
 - 场景目录名固定为 `resume-analysis` / `review-analyze` / `jd-parse`，与 `llm_call_logs.scene` 的 `RESUME_ANALYSIS` / `REVIEW_ANALYZE` / `JD_PARSE` 一一对应。
-- 基线文件由执行器生成，语料作者不手写。
 
 ## 4. 分类、命名与 case 之间的关系
 
@@ -351,14 +348,14 @@ JD 入库只保留「结构 + 术语」，删除公司名、联系方式、独�
 | 独特业务指标（如「日均 300 万单」） | 改为量级描述，如「日均百万级」 |
 | 可检索的独特技术组合 | 保留技术事实，调整组合顺序或替换同类组件 |
 
-提交前用 PowerShell 搜索入库目录，确认零命中：
+提交前用 PowerShell 搜索**公开仓库内**的样例目录，确认零命中；私有语料目录也建议同样自查：
 
 ```powershell
 Get-ChildItem -Recurse -File backend/src/main/resources/llm-eval/cases |
-  Select-String -Pattern "真实姓名","公司全名","13800138000","@qq.com"
+  Select-String -Pattern "真实姓名","公司全名","学校全称","学院","13800138000","@qq.com"
 ```
 
-（把示例关键词换成你实际脱敏掉的词。）
+（把示例关键词换成你实际脱敏掉的词；公开样例只允许 `[公司A]` / `[学校A]` / `[项目A]` 这类占位符。）
 
 执行器加载语料时会扫描 `input.txt` 与可选背景文件（`jd.txt` / `company-intro.txt` / `resume.txt`）中的手机号、邮箱、身份证号；命中即拒绝加载。正则只兜底明显格式，姓名、公司名等仍需按上表人工复核。
 
@@ -409,7 +406,8 @@ Get-ChildItem -Recurse -File backend/src/main/resources/llm-eval/cases |
 
 ### 8.3 旧 JSON 基线导入
 
-- 首次启动且 `llm_eval_baselines` 为空、同时没有 COMPLETED 运行记录时，`LegacyBaselineImporter` 一次性导入 3 个 `baselines/*.json`；
+- 首次启动且 `llm_eval_baselines` 为空、同时没有 COMPLETED 运行记录时，`LegacyBaselineImporter` 一次性导入 classpath `baselines/*.json`（公开仓库只含测试用合成基线，真实基线请保留在私有目录并通过产品内「设为基线」重建）；
+- 导入前会校验基线的 case id 集合与当前语料完全一致；不一致（例如公开样例 4 份 vs 私有语料 27 份）则跳过该场景并记录告警，避免错误基线污染；
 - 导入会创建合成 COMPLETED run + 逐 case 记录 + 基线；旧数据没有 L1/L2 明细，对应指标为 null；
 - `baseline.promptVersion` 与当前内置版本一致时写当前内容 hash；否则写 `legacy`（简历 v2 → v3 会命中）；
 - 旧基线 Provider 未知，写 `provider_key='legacy'`；对比时 legacy 视为通配，只要求 model 相同，并在 warnings 提示「历史基线 Provider 未知，按模型比较」；
@@ -417,7 +415,7 @@ Get-ChildItem -Recurse -File backend/src/main/resources/llm-eval/cases |
 
 ### 8.4 CLI 与运行时的边界
 
-- CLI 执行器（`LlmEvalTest`）只读 classpath 语料与 `baselines/`，写报告 / 新基线到 `backend/target/llm-eval/`（`EVAL_BASELINE_OUT` 可覆盖），**不写源码目录、不写数据库**；
+- CLI 执行器（`LlmEvalTest`）优先读 `EVAL_CORPUS_DIR`，未配置时读 classpath 语料；基线优先读 `EVAL_BASELINE_DIR`，未配置时读 classpath `baselines/`；报告 / 新基线写到 `backend/target/llm-eval/`（`EVAL_BASELINE_OUT` 可覆盖），**不写源码目录、不写数据库**；
 - 产品内「评测运行」只走数据库，模型 / 提示词 / 参数 / 语料 hash / 引擎版本都在启动时快照；
 - 两者共用同一套语料、断言引擎与 prompt 生成器，避免口径分叉。
 
@@ -429,9 +427,9 @@ Get-ChildItem -Recurse -File backend/src/main/resources/llm-eval/cases |
 4. 只针对 `review-analyze` 建 8 个 case 目录；
 5. 每份：脱敏 → 写 `input.txt` → 写 `meta.json` → 人工标注 → 写 `expect.json`；
 6. 按第 7 节搜索隐私关键词，按附录 B 逐项自检；
-7. 只提交 `cases/`，提交信息建议 `test(eval): 新增 review-analyze 语料 8 份`；
-8. push，然后在开发机 `git pull`（如有未提交改动，先处理再拉）；
-9. 把 `backend/src/main/resources/llm-eval/cases/review-analyze/` 交给 AI，实现执行器与基线。
+7. 在 `backend/src/main/resources/llm-eval/cases/` 只补合成样例（如确需入仓），真实语料保持在 `EVAL_CORPUS_DIR`；
+8. 设置 `EVAL_CORPUS_DIR` 后启动后端，在「评测运行」确认场景用例数为 8；
+9. 跑完一次后「设为基线」；CLI 方式则用 `EVAL_BASELINE_DIR` 指向私有基线目录。
 
 ## 10. 交付与协作方式
 
@@ -456,7 +454,7 @@ Get-ChildItem -Recurse -File backend/src/main/resources/llm-eval/cases |
 
 ## 12. 运行评测与生成基线
 
-默认 `mvn test` 通过 surefire 排除 `llm-eval` tag，不调用模型；语料校验（`EvalCorpusTest.realCorpusIsCompliant`）仍在默认测试中执行。
+默认 `mvn test` 通过 surefire 排除 `llm-eval` tag，不调用模型；公开样例的语料校验（`EvalCorpusTest.classpathCorpusIsCompliantAndLoadsPublicSamples`）仍在默认测试中执行。
 
 ### 12.1 环境变量
 
@@ -465,6 +463,8 @@ Get-ChildItem -Recurse -File backend/src/main/resources/llm-eval/cases |
 | `EVAL_BASE_URL` | 是 | OpenAI 兼容地址，建议含 `/v1` |
 | `EVAL_API_KEY` | 是 | 上游密钥，只放进程环境变量，不写文件 |
 | `EVAL_MODEL` | 是 | 被测模型名 |
+| `EVAL_CORPUS_DIR` | 否 | 仓库外私有语料目录；留空时读 classpath 4 份公开样例 |
+| `EVAL_BASELINE_DIR` | 否 | CLI 基线目录；留空时读 classpath（公开仓库仅有测试用合成基线） |
 | `EVAL_MAX_TOKENS` | 否 | 默认 8192（评测值；生产 NFR7 仍为 4096） |
 | `EVAL_TIMEOUT_SECONDS` | 否 | 默认 300（生产客户端默认 120s） |
 | `EVAL_REPEAT` | 否 | 默认 1；工作台评测运行也读取该值 |
@@ -506,7 +506,9 @@ mvn -o -f backend/pom.xml "-Djacoco.skip=true" "-Dsurefire.excludedGroups=__none
 - 全量 27 份 × 2 次 ≈ 54 次调用；调试 prompt 时用 `EVAL_ONLY` 跑单 case，不要写基线；
 - 报告只留断言结果与 token，不保存请求 / 响应全文，避免语料膨胀。
 
-### 12.5 当前基线（2026-11-27，基线为 `resume-analysis-v2`，当前提示词为 v3）
+### 12.5 历史基线记录（2026-11-27，已在私有目录；公开仓库不再携带）
+
+> 以下记录来自完整 27 份私有语料，基线文件已随语料移出公开仓库。公开仓库只保留 `src/test/resources/llm-eval/baselines/` 下的合成测试基线。
 
 - 环境：内网 `datangsoft / Qwen3.8-27B`，`EVAL_MAX_TOKENS=8192`、超时 300s、`repeat=1`；
 - 结果：27 份全量，L1 全部通过（`resume-analysis/002` 的省略号拼接已由 prompt v3 修复）；L2 断言 45 项、失败 2 项（95.6%，达标），未命中为 `review-analyze/003`（`knowledge-gap`）与 `004`（`no-evidence`），保留为模型波动观察项；

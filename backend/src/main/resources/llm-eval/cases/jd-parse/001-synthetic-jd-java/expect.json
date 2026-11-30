@@ -1,0 +1,7 @@
+{
+  "requiredFields": ["title", "mustHaveSkills"],
+  "skillsMin": 4,
+  "maxItems": { "mustHaveSkills": 30, "niceToHaveSkills": 30 },
+  "mustMentionAny": ["Java", "Spring Boot", "MySQL", "Redis"],
+  "scoreDriftMax": 5
+}

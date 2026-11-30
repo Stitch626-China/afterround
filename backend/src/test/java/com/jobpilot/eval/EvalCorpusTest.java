@@ -9,6 +9,7 @@ import java.util.List;
 
 import com.jobpilot.modules.eval.core.EvalCase;
 import com.jobpilot.modules.eval.core.EvalCorpus;
+import com.jobpilot.modules.eval.core.EvalSceneCatalog;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
@@ -87,12 +88,22 @@ class EvalCorpusTest {
     }
 
     @Test
-    void classpathCorpusIsCompliantAndLoads27Cases() {
+    void classpathCorpusIsCompliantAndLoadsPublicSamples() {
         var resolver = new PathMatchingResourcePatternResolver();
         assertThat(EvalCorpus.validate(resolver)).isEmpty();
         List<EvalCase> cases = EvalCorpus.load(resolver);
-        assertThat(cases).hasSize(27);
+        assertThat(cases).hasSize(4);
         assertThat(cases).extracting(EvalCase::scene).containsOnly("resume-analysis", "review-analyze", "jd-parse");
         assertThat(cases.get(0).input()).isNotBlank();
+    }
+
+    @Test
+    void catalogLoadsExternalCorpusDirectory() throws Exception {
+        writeCase("resume-analysis", "001-x",
+                "{\"scene\":\"resume-analysis\",\"sourceType\":\"synthetic\",\"sanitized\":true}",
+                "{\"requiredFields\":[\"technicalDepth\"]}", "三年 Java 经验。");
+        EvalSceneCatalog catalog = new EvalSceneCatalog(temp.toString());
+        assertThat(catalog.caseCount("resume-analysis")).isEqualTo(1);
+        assertThat(catalog.cases(List.of("resume-analysis"))).extracting(EvalCase::id).containsExactly("001-x");
     }
 }

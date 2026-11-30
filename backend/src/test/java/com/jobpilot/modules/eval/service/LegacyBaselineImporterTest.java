@@ -25,7 +25,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-/** 旧 JSON 基线导入：3 个场景各 1 条 current，promptHash 只在版本不一致时标 legacy，重复执行不重复导入。 */
+/** 旧 JSON 基线导入：3 个场景各 1 条 current（case 集合须与公开样例一致），promptHash 只在版本不一致时标 legacy。 */
 @ExtendWith(MockitoExtension.class)
 class LegacyBaselineImporterTest {
 
@@ -72,7 +72,7 @@ class LegacyBaselineImporterTest {
         importer().run(null);
 
         assertThat(insertedBaselines).hasSize(3);
-        assertThat(insertedCases).hasSize(27);
+        assertThat(insertedCases).hasSize(4);
         Map<String, LlmEvalBaseline> byScene = insertedBaselines.stream()
                 .collect(Collectors.toMap(LlmEvalBaseline::getScene, Function.identity()));
         assertThat(byScene.keySet()).containsExactlyInAnyOrder("resume-analysis", "jd-parse", "review-analyze");

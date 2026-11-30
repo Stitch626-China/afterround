@@ -1,0 +1,12 @@
+{
+  "scene": "review-analyze",
+  "sourceType": "synthetic",
+  "sanitized": true,
+  "note": "公开合成样例：技术一面，JVM 与线程池深度不足",
+  "companyName": "[公司A]",
+  "jobTitle": "Java 后端开发",
+  "roundType": "TECH",
+  "interviewerRole": "技术面试官",
+  "format": "VIDEO",
+  "inputType": "NOTES"
+}

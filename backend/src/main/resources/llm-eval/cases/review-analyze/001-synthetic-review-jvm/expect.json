@@ -1,0 +1,9 @@
+{
+  "requiredFields": ["questions", "topics", "lossTags", "summary", "actions"],
+  "topicsMustInclude": ["jvm", "concurrency"],
+  "lossTagsMustInclude": ["shallow-depth"],
+  "maxItems": { "questions": 10, "actions": 3 },
+  "mustMentionAny": ["JVM", "G1", "Full GC", "线程池"],
+  "scoreDriftMax": 5,
+  "tagJaccardMin": 0.7
+}

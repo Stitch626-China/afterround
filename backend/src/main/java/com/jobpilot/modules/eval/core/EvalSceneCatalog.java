@@ -1,6 +1,8 @@
 package com.jobpilot.modules.eval.core;
 
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
@@ -14,16 +16,24 @@ import com.jobpilot.modules.job.ai.AiJobPositionParse;
 import com.jobpilot.modules.llm.dto.LlmScene;
 import com.jobpilot.modules.resume.ai.AiResumeAnalysis;
 import com.jobpilot.modules.review.ai.AiReviewAnalysis;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
 import org.springframework.stereotype.Component;
+import org.springframework.util.StringUtils;
 
 /**
  * 3 个评测场景的元数据与语料：场景 → 提示词 key、模型作用域、输出 DTO。
  *
- * <p>语料随包发布，启动时从 classpath 加载一次；哈希用于可比性判定。
+ * <p>语料优先从 {@code app.eval.corpus-dir}（仓库外私有目录）加载；未配置时回退 classpath 内置公开样例。
+ * 哈希用于可比性判定。
  */
 @Component
 public class EvalSceneCatalog {
+
+    private static final Logger log = LoggerFactory.getLogger(EvalSceneCatalog.class);
 
     public record EvalScene(String key, String name, String promptKey, LlmScene llmScene, boolean globalModel,
                             Class<?> outputType) {
@@ -39,8 +49,27 @@ public class EvalSceneCatalog {
     private final List<EvalCase> cases;
     private final Map<String, String> hashes = new LinkedHashMap<>();
 
+    /** 测试与无外部目录场景使用 classpath 内置语料。 */
     public EvalSceneCatalog() {
-        this.cases = EvalCorpus.load(new PathMatchingResourcePatternResolver());
+        this("");
+    }
+
+    @Autowired
+    public EvalSceneCatalog(@Value("${app.eval.corpus-dir:}") String corpusDir) {
+        if (StringUtils.hasText(corpusDir)) {
+            Path root = Path.of(corpusDir.trim());
+            if (!Files.isDirectory(root)) {
+                throw new IllegalStateException("评测语料目录不存在: " + root);
+            }
+            this.cases = EvalCorpus.load(root);
+            if (this.cases.isEmpty()) {
+                throw new IllegalStateException("评测语料目录未加载到任何 case: " + root);
+            }
+            log.info("已从外部目录加载评测语料 {} 份: {}", cases.size(), root);
+        } else {
+            this.cases = EvalCorpus.load(new PathMatchingResourcePatternResolver());
+            log.info("已从 classpath 加载内置评测语料 {} 份", cases.size());
+        }
         SCENES.forEach(scene -> hashes.put(scene.key(), hash(scene.key())));
     }
 

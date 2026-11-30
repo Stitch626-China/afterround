@@ -48,6 +48,7 @@ let timer: number | undefined
 const activeRun = computed(() => runs.value.find((run) => !isTerminal(run.status)) ?? null)
 const selectedScenes = computed(() => scenes.value.filter((scene) => selected.value.includes(scene.scene)))
 const totalSelectedCases = computed(() => selectedScenes.value.reduce((sum, scene) => sum + scene.caseCount, 0))
+const totalCases = computed(() => scenes.value.reduce((sum, scene) => sum + scene.caseCount, 0))
 const canStart = computed(() => selected.value.length > 0 && !busy.value && !activeRun.value)
 const errorScenes = computed(() => new Set((detail.value?.cases ?? [])
   .filter((item) => item.status === 'ERROR').map((item) => item.scene)))
@@ -289,9 +290,9 @@ onBeforeUnmount(stopPolling)
         <div class="block-head">
           <div>
             <h3>选择场景</h3>
-            <p class="meta">全量 = 3 个场景 27 例；未配置模型的场景不可勾选。</p>
+            <p class="meta">全量 = 3 个场景 {{ totalCases }} 例；未配置模型的场景不可勾选。</p>
           </div>
-          <button type="button" class="btn ghost" @click="selectAll">全量 27 例</button>
+          <button type="button" class="btn ghost" @click="selectAll">全量 {{ totalCases }} 例</button>
         </div>
 
         <div class="scene-grid">

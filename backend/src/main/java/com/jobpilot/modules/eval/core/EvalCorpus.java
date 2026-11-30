@@ -23,7 +23,8 @@ import org.springframework.core.io.support.ResourcePatternResolver;
 /**
  * 语料扫描与合规校验（规范见 docs/LLM评测集语料规范.md）。
  *
- * <p>运行时从 classpath 加载 27 份语料；{@link #validate(Path)} 保留给本地临时语料与语料编辑自检。
+ * <p>运行时默认从 classpath 加载少量公开样例；配置 {@code app.eval.corpus-dir} 后从仓库外私有目录加载。
+ * {@link #validate(Path)} 保留给本地临时语料与语料编辑自检。
  */
 public final class EvalCorpus {
 

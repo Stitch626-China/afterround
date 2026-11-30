@@ -10,6 +10,9 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 
 import com.jobpilot.common.llm.ChatResult;
@@ -22,7 +25,9 @@ import com.jobpilot.modules.eval.entity.LlmEvalRunCase;
 import com.jobpilot.modules.eval.mapper.LlmEvalRunCaseMapper;
 import com.jobpilot.modules.eval.mapper.LlmEvalRunMapper;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.mockito.Mockito;
 
 /** worker 逐用例落库、token 埋点与连续 3 次上游故障熔断。 */
@@ -39,16 +44,45 @@ class EvalRunnerTest {
               "skillGaps":[],"interviewFocus":[]}]}
             """;
 
+    @TempDir
+    static Path corpus;
+
     private final LlmEvalRunMapper runMapper = mock(LlmEvalRunMapper.class);
     private final LlmEvalRunCaseMapper caseMapper = mock(LlmEvalRunCaseMapper.class);
     private final EvalClientFactory clientFactory = mock(EvalClientFactory.class);
     private final LlmCallLogger callLogger = mock(LlmCallLogger.class);
-    private final EvalSceneCatalog catalog = new EvalSceneCatalog();
-    private final EvalRunner runner = new EvalRunner(runMapper, caseMapper, catalog, clientFactory, callLogger);
+    private static EvalSceneCatalog catalog;
+    private EvalRunner runner;
 
     @BeforeAll
-    static void initLambdaCache() {
+    static void initCorpus() throws Exception {
+        for (String id : List.of("001-synthetic-resume-java", "002-synthetic-resume-java",
+                "003-synthetic-resume-java", "004-synthetic-resume-java")) {
+            writeCase("resume-analysis", id,
+                    "{\"scene\":\"resume-analysis\",\"sourceType\":\"synthetic\",\"sanitized\":true}",
+                    "{\"requiredFields\":[\"technicalDepth\"]}", "三年 Java 经验。");
+        }
+        writeCase("review-analyze", "001-synthetic-negative-hr",
+                "{\"scene\":\"review-analyze\",\"sourceType\":\"negative\",\"sanitized\":true,"
+                        + "\"companyName\":\"[公司A]\",\"jobTitle\":\"Java 后端开发\",\"roundType\":\"HR\","
+                        + "\"interviewerRole\":\"HR\",\"format\":\"PHONE\",\"inputType\":\"NOTES\"}",
+                "{\"requiredFields\":[\"questions\"],\"expectGraceful\":true}", "HR 只问了薪资与到岗时间。");
+        catalog = new EvalSceneCatalog(corpus.toString());
         com.jobpilot.LambdaCacheSupport.init(LlmEvalRun.class, LlmEvalRunCase.class);
+    }
+
+    private static void writeCase(String scene, String name, String meta, String expect, String input)
+            throws Exception {
+        Path dir = corpus.resolve(scene).resolve(name);
+        Files.createDirectories(dir);
+        Files.writeString(dir.resolve("input.txt"), input, StandardCharsets.UTF_8);
+        Files.writeString(dir.resolve("meta.json"), meta, StandardCharsets.UTF_8);
+        Files.writeString(dir.resolve("expect.json"), expect, StandardCharsets.UTF_8);
+    }
+
+    @BeforeEach
+    void initRunner() {
+        runner = new EvalRunner(runMapper, caseMapper, catalog, clientFactory, callLogger);
     }
 
     private static LlmEvalRun run() {
@@ -98,7 +132,7 @@ class EvalRunnerTest {
         when(client.chatJson(anyString(), anyList()))
                 .thenReturn(new ChatResult(ANALYSIS_JSON, "m", 100, 200, 300));
         when(clientFactory.get("p")).thenReturn(client);
-        LlmEvalRunCase row = caseRow(10L, "001-backend-java-ai");
+        LlmEvalRunCase row = caseRow(10L, "001-synthetic-resume-java");
         bindCaseRows(List.of(row));
 
         runner.run(1L);
@@ -118,9 +152,9 @@ class EvalRunnerTest {
         LlmClient client = mock(LlmClient.class);
         when(client.chatJson(anyString(), anyList())).thenThrow(new LlmException(502, "上游服务返回 HTTP 502"));
         when(clientFactory.get("p")).thenReturn(client);
-        List<LlmEvalRunCase> rows = List.of(caseRow(10L, "001-backend-java-ai"),
-                caseRow(11L, "002-ai-rag-platform"), caseRow(12L, "003-newgrad-java-intern"),
-                caseRow(13L, "004-sre-cloud-native"));
+        List<LlmEvalRunCase> rows = List.of(caseRow(10L, "001-synthetic-resume-java"),
+                caseRow(11L, "002-synthetic-resume-java"), caseRow(12L, "003-synthetic-resume-java"),
+                caseRow(13L, "004-synthetic-resume-java"));
         bindCaseRows(rows);
 
         runner.run(1L);
@@ -139,7 +173,7 @@ class EvalRunnerTest {
         when(client.chatJson(anyString(), anyList()))
                 .thenReturn(new ChatResult(ANALYSIS_JSON, "m", 100, 200, 300));
         when(clientFactory.get("p")).thenReturn(client);
-        LlmEvalRunCase row = caseRow(10L, "001-backend-java-ai");
+        LlmEvalRunCase row = caseRow(10L, "001-synthetic-resume-java");
         when(caseMapper.selectList(any())).thenReturn(List.of(row));
         doAnswer(invocation -> {
             // 模拟最后一个用例执行期间用户取消
@@ -172,7 +206,7 @@ class EvalRunnerTest {
         LlmClient client = mock(LlmClient.class);
         when(client.chatJson(anyString(), anyList())).thenThrow(new LlmException(502, "上游服务返回 HTTP 502"));
         when(clientFactory.get("p")).thenReturn(client);
-        LlmEvalRunCase row = caseRow(10L, "008-negative-hr-no-tech");
+        LlmEvalRunCase row = caseRow(10L, "001-synthetic-negative-hr");
         row.setScene("review-analyze");
         bindCaseRows(List.of(row));
 

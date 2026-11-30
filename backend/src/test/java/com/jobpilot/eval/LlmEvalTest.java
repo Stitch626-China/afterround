@@ -89,7 +89,7 @@ class LlmEvalTest {
     @Test
     void runRegression() throws Exception {
         Config config = Config.fromEnv();
-        List<EvalCase> all = EvalCorpus.load(new PathMatchingResourcePatternResolver());
+        List<EvalCase> all = loadCorpus();
         List<EvalCase> cases = config.only().isEmpty() ? all
                 : all.stream().filter(c -> config.only().contains(c.id())
                         || config.only().contains(c.scene() + "/" + c.id())).toList();
@@ -233,6 +233,13 @@ class LlmEvalTest {
                 .collect(Collectors.joining("; "));
     }
 
+    /** 与运行时一致：优先仓库外私有语料，未配置时使用 classpath 公开样例。 */
+    private static List<EvalCase> loadCorpus() {
+        String dir = System.getenv().getOrDefault("EVAL_CORPUS_DIR", "").trim();
+        return dir.isEmpty() ? EvalCorpus.load(new PathMatchingResourcePatternResolver())
+                : EvalCorpus.load(Path.of(dir));
+    }
+
     private static long elapsed(long startNanos) {
         return (System.nanoTime() - startNanos) / 1_000_000;
     }
@@ -340,17 +347,27 @@ class LlmEvalTest {
             }
         }
 
+        /** 私有语料配套基线可用 EVAL_BASELINE_DIR 指向仓库外；未配置时读 classpath。 */
+        private static JsonNode readBaseline(String scene) throws Exception {
+            String dir = System.getenv().getOrDefault("EVAL_BASELINE_DIR", "").trim();
+            if (!dir.isEmpty()) {
+                Path file = Path.of(dir).resolve(scene + ".json");
+                return Files.isRegularFile(file) ? M.readTree(file.toFile()) : null;
+            }
+            ClassPathResource file = new ClassPathResource("llm-eval/baselines/" + scene + ".json");
+            return file.exists() ? M.readTree(file.getInputStream()) : null;
+        }
+
         static void compare(List<CaseRun> runs, Config config, List<String> failures) throws Exception {
             Map<String, List<CaseRun>> byScene = runs.stream()
                     .collect(Collectors.groupingBy(r -> r.evalCase().scene()));
             for (Map.Entry<String, List<CaseRun>> entry : byScene.entrySet()) {
-                ClassPathResource file = new ClassPathResource("llm-eval/baselines/" + entry.getKey() + ".json");
-                if (!file.exists()) {
-                    failures.add("缺少基线 llm-eval/baselines/" + entry.getKey()
-                            + ".json；首次运行请加 EVAL_WRITE_BASELINE=true");
+                JsonNode baseline = readBaseline(entry.getKey());
+                if (baseline == null) {
+                    failures.add("缺少基线 " + entry.getKey()
+                            + ".json（classpath 或 EVAL_BASELINE_DIR）；首次运行请加 EVAL_WRITE_BASELINE=true");
                     continue;
                 }
-                JsonNode baseline = M.readTree(file.getInputStream());
                 JsonNode cases = baseline.path("cases");
                 Set<String> expected = new LinkedHashSet<>();
                 cases.fieldNames().forEachRemaining(expected::add);

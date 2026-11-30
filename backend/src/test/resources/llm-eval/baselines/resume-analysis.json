@@ -1,0 +1,22 @@
+{
+  "generatedAt": "2026-11-28T10:00:00+08:00",
+  "model": "synthetic-test-model",
+  "promptVersion": "resume-analysis-v2",
+  "engineVersion": "llm-eval-v1",
+  "params": {
+    "maxTokens": 8192,
+    "timeoutSeconds": 300,
+    "repeat": 1,
+    "temperature": 0.2
+  },
+  "cases": {
+    "001-synthetic-resume-java": {
+      "status": "PASS",
+      "scores": {},
+      "topics": [],
+      "lossTags": [],
+      "tokens": 1200,
+      "elapsedMs": 4000
+    }
+  }
+}

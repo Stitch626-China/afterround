@@ -14,6 +14,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.jobpilot.AbstractIntegrationTest;
 import com.jobpilot.infrastructure.llm.ProviderClientRegistry;
+import com.jobpilot.modules.eval.core.EvalSceneCatalog;
 import com.jobpilot.modules.eval.service.EvalClientFactory;
 import com.jobpilot.modules.eval.service.EvalRunRecovery;
 import com.sun.net.httpserver.HttpExchange;
@@ -79,6 +80,9 @@ class EvalApiIntegrationTest extends AbstractIntegrationTest {
     @Autowired
     private EvalRunRecovery recovery;
 
+    @Autowired
+    private EvalSceneCatalog catalog;
+
     private WebTestClient client;
 
     @BeforeAll
@@ -121,9 +125,10 @@ class EvalApiIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    @DisplayName("创建运行 → 异步跑完简历 10 例 → 指标 / 快照 / 调用埋点可查")
+    @DisplayName("创建运行 → 异步跑完简历场景全部用例 → 指标 / 快照 / 调用埋点可查")
     void createsRunAndCompletesResumeScene() throws Exception {
         configureDefaultProvider();
+        int resumeCases = catalog.caseCount("resume-analysis");
 
         String raw = client.post().uri(BASE + "/runs").contentType(MediaType.APPLICATION_JSON)
                 .bodyValue(Map.of("scenes", List.of("resume-analysis"), "repeat", 1))
@@ -131,7 +136,7 @@ class EvalApiIntegrationTest extends AbstractIntegrationTest {
                 .expectBody(String.class).returnResult().getResponseBody();
         JsonNode created = MAPPER.readTree(raw);
         assertThat(created.path("data").path("status").asText()).isEqualTo("PENDING");
-        assertThat(created.path("data").path("totalCases").asInt()).isEqualTo(10);
+        assertThat(created.path("data").path("totalCases").asInt()).isEqualTo(resumeCases);
         assertThat(created.path("data").path("models").get(0).path("providerKey").asText()).isEqualTo("stub");
         assertThat(created.path("data").path("prompts").get(0).path("promptVersion").asText())
                 .isEqualTo("resume-analysis-v3");
@@ -139,13 +144,13 @@ class EvalApiIntegrationTest extends AbstractIntegrationTest {
         long runId = created.path("data").path("id").asLong();
         JsonNode detail = awaitTerminal(runId).path("data");
         assertThat(detail.path("status").asText()).isEqualTo("COMPLETED");
-        assertThat(detail.path("completedCases").asInt()).isEqualTo(10);
+        assertThat(detail.path("completedCases").asInt()).isEqualTo(resumeCases);
         assertThat(detail.path("errorCases").asInt()).isZero();
-        assertThat(detail.path("cases")).hasSize(10);
+        assertThat(detail.path("cases")).hasSize(resumeCases);
         assertThat(detail.path("metrics").path("l1Total").isNull()).isFalse();
-        assertThat(detail.path("metrics").path("totalTokens").asInt()).isEqualTo(3000);
+        assertThat(detail.path("metrics").path("totalTokens").asInt()).isEqualTo(300 * resumeCases);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM llm_call_logs WHERE scene = 'EVAL_RESUME_ANALYZE'",
-                Integer.class)).isEqualTo(10);
+                Integer.class)).isEqualTo(resumeCases);
 
         client.get().uri(BASE + "/runs?page=1&size=20").exchange().expectStatus().isOk()
                 .expectBody().jsonPath("$.data.total").isEqualTo(1)
@@ -154,7 +159,7 @@ class EvalApiIntegrationTest extends AbstractIntegrationTest {
         client.get().uri(BASE + "/scenes").exchange().expectStatus().isOk()
                 .expectBody()
                 .jsonPath("$.data.length()").isEqualTo(3)
-                .jsonPath("$.data[0].caseCount").isEqualTo(10)
+                .jsonPath("$.data[0].caseCount").isEqualTo(resumeCases)
                 .jsonPath("$.data[0].providerKey").isEqualTo("stub")
                 .jsonPath("$.data[0].model").isEqualTo(MODEL);
     }
@@ -192,8 +197,8 @@ class EvalApiIntegrationTest extends AbstractIntegrationTest {
                 """, Long.class);
         jdbc.update("""
                 INSERT INTO llm_eval_run_cases (run_id, scene, case_id, status)
-                VALUES (?, 'jd-parse', '001-java-python-ai-backend', 'PASS'),
-                       (?, 'jd-parse', '002-mid-java-backend', 'PENDING')
+                VALUES (?, 'jd-parse', '001-synthetic-jd-java', 'PASS'),
+                       (?, 'jd-parse', '002-removed-jd-case', 'PENDING')
                 """, runId, runId);
 
         recovery.run(null);
@@ -224,7 +229,7 @@ class EvalApiIntegrationTest extends AbstractIntegrationTest {
                 .jsonPath("$.data.comparable").isEqualTo(true)
                 .jsonPath("$.data.applicableDimensions.length()").isEqualTo(4)
                 .jsonPath("$.data.left.baselineLabel").isEqualTo("v3 基线")
-                .jsonPath("$.data.cases.length()").isEqualTo(10)
+                .jsonPath("$.data.cases.length()").isEqualTo(catalog.caseCount("resume-analysis"))
                 .jsonPath("$.data.regression.fixedCases").isEqualTo(0)
                 .jsonPath("$.data.regression.newFailedCases").isEqualTo(0);
 
@@ -237,8 +242,9 @@ class EvalApiIntegrationTest extends AbstractIntegrationTest {
     void partialRerunAndMismatchedRunsAreNotComparable() throws Exception {
         configureDefaultProvider();
         long source = createCompletedRun();
+        String resumeCaseId = catalog.cases(List.of("resume-analysis")).get(0).id();
         jdbc.update("UPDATE llm_eval_run_cases SET status = 'ERROR' WHERE run_id = ? AND case_id = ?",
-                source, "001-backend-java-ai");
+                source, resumeCaseId);
 
         String raw = client.post().uri(BASE + "/runs").contentType(MediaType.APPLICATION_JSON)
                 .bodyValue(Map.of("sourceRunId", source, "retryErrorsOnly", true))
@@ -251,7 +257,7 @@ class EvalApiIntegrationTest extends AbstractIntegrationTest {
         JsonNode done = awaitTerminal(partialId).path("data");
         assertThat(done.path("status").asText()).isEqualTo("COMPLETED");
         assertThat(done.path("cases")).hasSize(1);
-        assertThat(done.path("cases").get(0).path("caseId").asText()).isEqualTo("001-backend-java-ai");
+        assertThat(done.path("cases").get(0).path("caseId").asText()).isEqualTo(resumeCaseId);
 
         client.post().uri(BASE + "/baselines").contentType(MediaType.APPLICATION_JSON)
                 .bodyValue(Map.of("runId", partialId))
