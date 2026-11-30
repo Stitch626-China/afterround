@@ -4,10 +4,12 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.stream.Collectors;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.fasterxml.jackson.core.type.TypeReference;
@@ -16,6 +18,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.jobpilot.common.api.ErrorCode;
 import com.jobpilot.common.exception.BizException;
 import com.jobpilot.modules.eval.core.EvalMetrics;
+import com.jobpilot.modules.eval.core.EvalSceneCatalog;
 import com.jobpilot.modules.eval.dto.EvalCompareCase;
 import com.jobpilot.modules.eval.dto.EvalCompareCost;
 import com.jobpilot.modules.eval.dto.EvalCompareLatency;
@@ -47,12 +50,14 @@ public class EvalCompareService {
     private final LlmEvalRunMapper runMapper;
     private final LlmEvalRunCaseMapper caseMapper;
     private final LlmEvalBaselineMapper baselineMapper;
+    private final EvalSceneCatalog catalog;
 
     public EvalCompareService(LlmEvalRunMapper runMapper, LlmEvalRunCaseMapper caseMapper,
-                              LlmEvalBaselineMapper baselineMapper) {
+                              LlmEvalBaselineMapper baselineMapper, EvalSceneCatalog catalog) {
         this.runMapper = runMapper;
         this.caseMapper = caseMapper;
         this.baselineMapper = baselineMapper;
+        this.catalog = catalog;
     }
 
     public EvalRunCompare compare(Long leftRunId, Long rightRunId) {
@@ -64,9 +69,10 @@ public class EvalCompareService {
         List<LlmEvalRunCase> rightRows = rows(rightRunId);
         EvalMetrics leftMetrics = metrics(leftRows);
         EvalMetrics rightMetrics = metrics(rightRows);
-        String scene = String.join("+", leftScenes);
-        EvalRunCompareSide leftSide = side(left, scene, leftMetrics);
-        EvalRunCompareSide rightSide = side(right, scene, rightMetrics);
+        String leftScene = String.join("+", leftScenes);
+        String rightScene = String.join("+", rightScenes);
+        EvalRunCompareSide leftSide = side(left, leftScene, leftMetrics);
+        EvalRunCompareSide rightSide = side(right, rightScene, rightMetrics);
 
         List<String> reasons = new ArrayList<>();
         List<String> warnings = new ArrayList<>();
@@ -77,9 +83,11 @@ public class EvalCompareService {
             reasons.add("右侧运行未完成或为部分重跑");
         }
         if (!new TreeSet<>(leftScenes).equals(new TreeSet<>(rightScenes))) {
-            reasons.add("场景集合不同：" + leftScenes + " vs " + rightScenes);
+            reasons.add("场景不同：" + sceneLabels(leftScenes) + " vs " + sceneLabels(rightScenes));
+        } else {
+            // 场景不同时逐场景模型比较没有意义，只保留场景差异这一条主因
+            compareSnapshots(left, right, leftScenes, reasons, warnings);
         }
-        compareSnapshots(left, right, leftScenes, reasons, warnings);
         if (!Objects.equals(params(left.getParams()), params(right.getParams()))) {
             reasons.add("生成参数不同");
         }
@@ -93,10 +101,10 @@ public class EvalCompareService {
         boolean scoreApplicable = dimensions.contains("SCORE_DRIFT");
         boolean tagApplicable = dimensions.contains("TAG_CHANGE");
         if (!reasons.isEmpty()) {
-            return new EvalRunCompare(false, reasons, warnings, List.of(), scene, leftSide, rightSide,
+            return new EvalRunCompare(false, reasons, warnings, List.of(), leftScene, leftSide, rightSide,
                     null, null, null, null, List.of());
         }
-        return new EvalRunCompare(true, reasons, warnings, dimensions, scene, leftSide, rightSide,
+        return new EvalRunCompare(true, reasons, warnings, dimensions, leftScene, leftSide, rightSide,
                 quality(leftMetrics, rightMetrics),
                 regression(leftRows, rightRows, scoreApplicable, tagApplicable),
                 cost(leftMetrics, rightMetrics),
@@ -124,20 +132,34 @@ public class EvalCompareService {
         Map<String, String[]> rightModels = snapshot(right.getModelSnapshot(), "providerKey", "model");
         boolean legacy = false;
         for (String scene : scenes) {
+            String label = sceneLabel(scene);
             String[] leftModel = leftModels.getOrDefault(scene, new String[]{"", ""});
             String[] rightModel = rightModels.getOrDefault(scene, new String[]{"", ""});
             if ("legacy".equals(leftModel[0]) || "legacy".equals(rightModel[0])) {
                 legacy = true;
             } else if (!Objects.equals(leftModel[0], rightModel[0])) {
-                reasons.add(scene + " Provider 不同：" + leftModel[0] + " vs " + rightModel[0]);
+                reasons.add(label + " Provider 不同：" + display(leftModel[0]) + " vs " + display(rightModel[0]));
             }
             if (!Objects.equals(leftModel[1], rightModel[1])) {
-                reasons.add(scene + " 模型不同：" + leftModel[1] + " vs " + rightModel[1]);
+                reasons.add(label + " 模型不同：" + display(leftModel[1]) + " vs " + display(rightModel[1]));
             }
         }
         if (legacy) {
             warnings.add("历史基线 Provider 未知，按模型比较");
         }
+    }
+
+    private String sceneLabels(List<String> scenes) {
+        return scenes.stream().map(this::sceneLabel).collect(Collectors.joining("、"));
+    }
+
+    private String sceneLabel(String scene) {
+        return catalog.get(scene).name();
+    }
+
+    /** 快照缺失时明确写「未配置」，避免出现「Qwen... vs 」这种截断文案。 */
+    private static String display(String value) {
+        return value == null || value.isBlank() ? "未配置" : value;
     }
 
     private EvalCompareQuality quality(EvalMetrics left, EvalMetrics right) {
@@ -166,8 +188,8 @@ public class EvalCompareService {
                     failed++;
                 }
             }
-            Double scoreDrift = scoreApplicable ? scoreDrift(l, r) : null;
-            if (scoreDrift != null && scoreDrift > SCORE_DRIFT_THRESHOLD) {
+            ScoreDiff diff = scoreApplicable ? scoreDiff(l, r) : null;
+            if (diff != null && diff.drift() > SCORE_DRIFT_THRESHOLD) {
                 drift++;
             }
             Double jaccard = tagApplicable ? tagJaccard(l, r) : null;
@@ -195,8 +217,8 @@ public class EvalCompareService {
             if (passed(leftStatus) && !passed(rightStatus)) {
                 changes.add("REGRESSED");
             }
-            Double scoreDrift = scoreApplicable ? scoreDrift(l, r) : null;
-            if (scoreDrift != null && scoreDrift > SCORE_DRIFT_THRESHOLD) {
+            ScoreDiff diff = scoreApplicable ? scoreDiff(l, r) : null;
+            if (diff != null && diff.drift() > SCORE_DRIFT_THRESHOLD) {
                 changes.add("SCORE_DRIFT");
             }
             Double jaccard = tagApplicable ? tagJaccard(l, r) : null;
@@ -206,13 +228,17 @@ public class EvalCompareService {
             if (changes.isEmpty()) {
                 changes.add("UNCHANGED");
             }
-            cases.add(new EvalCompareCase(caseId, leftStatus, rightStatus, changes, scoreDrift, jaccard,
-                    details(leftStatus, rightStatus, changes, scoreDrift)));
+            Double drift = diff == null ? null : diff.drift();
+            Double delta = diff == null ? null : diff.delta();
+            cases.add(new EvalCompareCase(caseId, leftStatus, rightStatus, changes, drift, delta, jaccard,
+                    details(leftStatus, rightStatus, changes, drift, delta, jaccard)));
         }
         return cases;
     }
 
-    private static String details(String left, String right, List<String> changes, Double drift) {
+    /** 人读说明：无显著变化也写清分数差 / 标签相似度与阈值，避免只出现 PASS → PASS。 */
+    private static String details(String left, String right, List<String> changes, Double drift,
+                                  Double delta, Double jaccard) {
         StringBuilder builder = new StringBuilder(left).append(" → ").append(right);
         if (changes.contains("FIXED")) {
             builder.append("，已修复");
@@ -221,10 +247,26 @@ public class EvalCompareService {
             builder.append("，出现回归");
         }
         if (drift != null && changes.contains("SCORE_DRIFT")) {
-            builder.append(String.format(java.util.Locale.ROOT, "，分数漂移 %.1f", drift));
+            builder.append(String.format(Locale.ROOT, "，分数漂移 %.1f（%s）", drift,
+                    delta != null && delta < 0 ? "左高" : "右高"));
         }
-        if (changes.contains("TAG_CHANGED")) {
-            builder.append("，标签变化较大");
+        if (jaccard != null && changes.contains("TAG_CHANGED")) {
+            builder.append(String.format(Locale.ROOT, "，标签相似度 %.2f（低于 %.1f）", jaccard,
+                    TAG_JACCARD_THRESHOLD));
+        }
+        if (changes.contains("UNCHANGED")) {
+            builder.append("，无显著变化");
+            if (drift != null) {
+                builder.append(String.format(Locale.ROOT, "（分数差 %.1f ≤ %.0f", drift, SCORE_DRIFT_THRESHOLD));
+                if (jaccard != null) {
+                    builder.append(String.format(Locale.ROOT, "；标签相似度 %.2f ≥ %.1f", jaccard,
+                            TAG_JACCARD_THRESHOLD));
+                }
+                builder.append("）");
+            } else if (jaccard != null) {
+                builder.append(String.format(Locale.ROOT, "（标签相似度 %.2f ≥ %.1f）", jaccard,
+                        TAG_JACCARD_THRESHOLD));
+            }
         }
         return builder.toString();
     }
@@ -251,18 +293,25 @@ public class EvalCompareService {
         return "PASS".equals(status) || "GRACEFUL".equals(status);
     }
 
-    private static Double scoreDrift(LlmEvalRunCase left, LlmEvalRunCase right) {
+    /** 同一维度上取绝对差最大的分数变化；drift 用于阈值，delta 保留方向（右减左）。 */
+    private record ScoreDiff(double drift, double delta) {
+    }
+
+    private static ScoreDiff scoreDiff(LlmEvalRunCase left, LlmEvalRunCase right) {
         Map<String, Double> leftScores = scores(left);
         Map<String, Double> rightScores = scores(right);
-        Double max = null;
+        ScoreDiff best = null;
         for (Map.Entry<String, Double> entry : leftScores.entrySet()) {
             Double now = rightScores.get(entry.getKey());
             if (now != null) {
-                double drift = Math.abs(now - entry.getValue());
-                max = max == null ? drift : Math.max(max, drift);
+                double delta = now - entry.getValue();
+                double drift = Math.abs(delta);
+                if (best == null || drift > best.drift()) {
+                    best = new ScoreDiff(drift, delta);
+                }
             }
         }
-        return max;
+        return best;
     }
 
     private static Double tagJaccard(LlmEvalRunCase left, LlmEvalRunCase right) {

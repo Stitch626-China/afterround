@@ -478,8 +478,12 @@ onBeforeUnmount(stopPolling)
                     {{ caseStatusLabel(item.status) }}
                   </span>
                 </td>
-                <td>{{ item.l1Passed == null ? '—' : item.l1Passed ? '通' : '败' }}</td>
-                <td>{{ item.l2Passed == null ? '—' : item.l2Passed ? '通' : '败' }}</td>
+                <td :title="item.l1Passed == null ? '该用例没有 L1 断言，或历史基线无明细' : ''">
+                  {{ item.l1Passed == null ? '不适用' : item.l1Passed ? '通' : '败' }}
+                </td>
+                <td :title="item.l2Passed == null ? '该用例没有 L2 断言，或历史基线无明细' : ''">
+                  {{ item.l2Passed == null ? '不适用' : item.l2Passed ? '通' : '败' }}
+                </td>
                 <td>{{ item.tokens ?? '—' }}</td>
                 <td>{{ formatDuration(item.elapsedMs) }}</td>
                 <td class="case-error">{{ item.error ?? '' }}</td>

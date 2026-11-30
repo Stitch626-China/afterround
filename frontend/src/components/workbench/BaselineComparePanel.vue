@@ -83,6 +83,21 @@ function rateDelta(value: number | null | undefined): string {
   return value == null ? '—' : `${value > 0 ? '+' : ''}${(value * 100).toFixed(1)}pp`
 }
 
+/** 分差方向：与 scoreDrift 同一维度，正=右高，负=左高。 */
+function scoreDeltaLabel(value: number | null | undefined): string {
+  if (value == null) {
+    return '—'
+  }
+  if (Math.abs(value) < 0.05) {
+    return '持平'
+  }
+  return `${value > 0 ? '右高' : '左高'} ${Math.abs(value).toFixed(1)}`
+}
+
+function tagLabel(value: number | null | undefined): string {
+  return value == null ? '无标签' : value.toFixed(3)
+}
+
 function tokenDelta(value: number | null | undefined): string {
   return value == null ? '—' : `${value > 0 ? '+' : ''}${value.toLocaleString('zh-CN')}`
 }
@@ -250,7 +265,11 @@ onMounted(load)
               <span class="metric-label">质量</span>
               <strong>{{ formatRate(compare.left.metrics.l1PassRate) }} → {{ formatRate(compare.right.metrics.l1PassRate) }}</strong>
               <span class="meta">
-                L1 {{ rateDelta(compare.quality?.l1Delta) }} · L2 {{ rateDelta(compare.quality?.l2Delta) }}
+                L1 失败 {{ compare.left.metrics.l1Failed ?? '—' }} → {{ compare.right.metrics.l1Failed ?? '—' }} ·
+                L2 失败 {{ compare.left.metrics.l2Failed ?? '—' }} → {{ compare.right.metrics.l2Failed ?? '—' }}
+              </span>
+              <span class="meta">
+                通过率 Δ L1 {{ rateDelta(compare.quality?.l1Delta) }} · L2 {{ rateDelta(compare.quality?.l2Delta) }}
               </span>
             </article>
             <article class="metric">
@@ -290,11 +309,11 @@ onMounted(load)
             <thead>
               <tr>
                 <th>用例</th>
-                <th>左</th>
-                <th>右</th>
+                <th>左状态</th>
+                <th>右状态</th>
                 <th>变化</th>
-                <th>分数差</th>
-                <th>标签 Jaccard</th>
+                <th v-if="scoreApplicable" title="右减左；取漂移最大的分数字段">分差（右−左）</th>
+                <th v-if="tagApplicable" title="0=完全不同，1=完全一致；&lt;0.7 记为标签变化">标签相似度</th>
                 <th>说明</th>
               </tr>
             </thead>
@@ -308,12 +327,16 @@ onMounted(load)
                     {{ changeLabel(change) }}
                   </span>
                 </td>
-                <td>{{ item.scoreDrift == null ? '—' : item.scoreDrift.toFixed(1) }}</td>
-                <td>{{ item.tagJaccard == null ? '—' : item.tagJaccard.toFixed(3) }}</td>
+                <td v-if="scoreApplicable">{{ scoreDeltaLabel(item.scoreDelta) }}</td>
+                <td v-if="tagApplicable">{{ tagLabel(item.tagJaccard) }}</td>
                 <td class="case-detail">{{ item.details ?? '' }}</td>
               </tr>
             </tbody>
           </table>
+          <p class="meta legend">
+            无显著变化：状态未变，且分数差 ≤10、标签相似度 ≥0.7（不适用维度不参与）。
+            <template v-if="tagApplicable">标签相似度 0=完全不同，1=完全一致，低于 0.7 记为标签变化。</template>
+          </p>
         </template>
       </section>
 

@@ -141,10 +141,14 @@ export function lineDiff(left: string, right: string): DiffRow[] {
   return rows
 }
 
-/** 时间展示：后端返回 ISO 字符串，空值用短横线。 */
+/** 时间展示：后端返回 UTC ISO，统一按北京时间展示；空值用短横线。 */
 export function shortTime(value: string | null | undefined): string {
   if (!value) {
     return '—'
   }
-  return value.replace('T', ' ').replace(/\..+$/, '').slice(0, 16)
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) {
+    return value.replace('T', ' ').replace(/\..+$/, '').slice(0, 16)
+  }
+  return date.toLocaleString('sv-SE', { timeZone: 'Asia/Shanghai' }).slice(0, 16)
 }

@@ -1,0 +1,47 @@
+# 2026-11-30 DSL-WORKPC
+
+## 目标
+
+启动前后端供用户手工验收提示词管理与基线对比，并根据验收反馈修复显示与对比口径问题。
+
+## 改动（文件 → 说明）
+
+- `frontend/src/utils/prompt.ts` → `shortTime` 统一按北京时间格式化 UTC 时间；补 UTC 用例。
+- `frontend/src/components/workbench/EvalRunPanel.vue` → L1/L2 无断言时显示「不适用」并加说明。
+- `backend/.../service/EvalCompareService.java` → 场景原因中文化；场景不同时不再逐场景比较模型；空快照显示「未配置」；新增 `scoreDelta`（右减左）；说明补充分数 / 标签阈值；左右两侧各用自己的场景集合。
+- `backend/.../dto/EvalCompareCase.java`、`contracts/openapi.yaml` → 契约 1.27.0，新增 `scoreDelta` 与对比口径说明。
+- `frontend/.../BaselineComparePanel.vue` → 分差标「右高 / 左高」；标签列仅复盘显示；「无显著变化」加阈值图例；质量卡补 L1/L2 失败数。
+- `frontend/src/utils/eval.ts` → `UNCHANGED` 文案改为「无显著变化」。
+- `frontend/.../PromptEditor.vue` → 删除静态「与内置默认相同」警告；成功提示 4 秒自动消失。
+- 测试 / 文档 → `EvalCompareServiceTest` 补场景文案与 `scoreDelta`；E2E mock 同步；需求 v1.21 补验收修订；对照表、审计台账、README 指标同步。
+
+## 决策（为什么）
+
+- 时间在展示层统一北京时间，数据库与接口继续用 UTC 绝对时间，避免多设备歧义。
+- 场景不同时不再比较模型：跨场景快照没有对齐意义，只保留「场景不同」和「语料不同」。
+- 分差方向由后端 `scoreDelta` 给出，保证与「取漂移最大维度」口径一致，前端不猜。
+- 无 L2 断言显示「不适用」而不是补造断言，避免把「没有要求」误记为「失败」。
+
+## 未完成 / 下一步
+
+- 用户继续手工验收；当前后端已重启到修复版本。
+- 真实模型评测产生 token 费用，需用户主动触发。
+- 后端根路径 `/` 仍返回 50000（无首页路由，`NoResourceFoundException` 被当未预期异常）；待用户决定是否改为 404。
+
+## 阻塞
+
+- 无。
+
+## 实时记录
+
+### 09:48 启动前后端
+- 改动：启动验收库容器 `jobpilot-verify-pg`（127.0.0.1:5433）、后端 8080、前端 5173。
+- 原因：用户需要手工验收提示词管理与基线对比。
+- 验证：健康检查 UP；提示词 12 组、评测场景 3 个、Provider 2 个；Flyway V8 → V13。
+- 下一步 / 断点：用户验收。
+
+### 11:05 验收问题修复
+- 改动：L2「不适用」、时间北京时间、不可比原因中文化、`scoreDelta` 分差方向、标签列仅复盘、无显著变化阈值说明、提示词提示自动消失。
+- 原因：用户手工验收反馈 5 个显示与口径问题。
+- 验证：契约 lint 0/0；后端 300 tests、Vitest 42、Playwright 24。
+- 下一步 / 断点：重启后端后继续验收。

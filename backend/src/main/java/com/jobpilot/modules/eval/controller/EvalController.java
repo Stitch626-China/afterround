@@ -24,7 +24,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/** 评测运行 API（contracts/openapi.yaml 1.26.0，评测 + 基线共 9 个端点）。 */
+/** 评测运行 API（contracts/openapi.yaml 1.27.0，评测 + 基线共 9 个端点）。 */
 @RestController
 @RequestMapping("/api/llm/eval")
 public class EvalController {

@@ -68,8 +68,9 @@ describe('prompt utils', () => {
     expect(hasUnsavedChanges(detail, 's', 'u', '备注')).toBe(true)
   })
 
-  it('短时间格式去掉秒与时区', () => {
+  it('短时间按北京时间展示，去掉秒', () => {
     expect(shortTime('2026-11-27T10:20:30.123+08:00')).toBe('2026-11-27 10:20')
+    expect(shortTime('2026-11-30T02:42:23Z')).toBe('2026-11-30 10:42')
     expect(shortTime(null)).toBe('—')
   })
 })

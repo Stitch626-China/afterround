@@ -6,6 +6,7 @@ import static org.mockito.Mockito.when;
 
 import java.util.List;
 
+import com.jobpilot.modules.eval.core.EvalSceneCatalog;
 import com.jobpilot.modules.eval.dto.EvalCompareCase;
 import com.jobpilot.modules.eval.dto.EvalRunCompare;
 import com.jobpilot.modules.eval.entity.LlmEvalBaseline;
@@ -37,7 +38,7 @@ class EvalCompareServiceTest {
     }
 
     private EvalCompareService service() {
-        return new EvalCompareService(runMapper, caseMapper, baselineMapper);
+        return new EvalCompareService(runMapper, caseMapper, baselineMapper, new EvalSceneCatalog());
     }
 
     private static LlmEvalRun run(long id, String status, boolean partial, String scene, String model) {
@@ -103,6 +104,7 @@ class EvalCompareServiceTest {
                 .orElseThrow();
         assertThat(drifted.changes()).contains("SCORE_DRIFT");
         assertThat(drifted.scoreDrift()).isEqualTo(15.0);
+        assertThat(drifted.scoreDelta()).isEqualTo(15.0);
         assertThat(compare.cost().delta()).isEqualTo(100L);
     }
 
@@ -160,6 +162,25 @@ class EvalCompareServiceTest {
         assertThat(compare.regression().scoreDriftCases()).isZero();
         assertThat(compare.cases().get(0).changes()).containsExactly("UNCHANGED");
         assertThat(compare.cases().get(0).scoreDrift()).isNull();
+    }
+
+    @Test
+    void differentScenesUseDisplayNamesAndSkipModelComparison() {
+        LlmEvalRun left = run(1L, "COMPLETED", false, "review-analyze", "m1");
+        LlmEvalRun right = run(2L, "COMPLETED", false, "resume-analysis", "m2");
+        left.setCorpusHash("left-corpus");
+        right.setCorpusHash("right-corpus");
+        when(runMapper.selectById(1L)).thenReturn(left);
+        when(runMapper.selectById(2L)).thenReturn(right);
+        when(caseMapper.selectList(any())).thenReturn(List.of(), List.of());
+
+        EvalRunCompare compare = service().compare(1L, 2L);
+
+        assertThat(compare.comparable()).isFalse();
+        assertThat(compare.reasons()).contains("场景不同：复盘分析 vs 简历分析", "语料不同");
+        assertThat(compare.reasons()).noneMatch(reason -> reason.contains("模型不同"));
+        assertThat(compare.left().scene()).isEqualTo("review-analyze");
+        assertThat(compare.right().scene()).isEqualTo("resume-analysis");
     }
 
     @Test

@@ -3,7 +3,7 @@
  * 提示词编辑器：system/user 双栏、即时校验、草稿/发布/回滚。
  * 发布只改线上生效版本，不触发任何评测；有未保存修改时由工作台统一拦截。
  */
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import {
   discardPromptDraft,
   getPrompt,
@@ -42,6 +42,18 @@ const showHistory = ref(false)
 const diffBase = ref<'active' | 'builtIn'>('active')
 
 const dirty = computed(() => hasUnsavedChanges(detail.value, systemContent.value, userContent.value, note.value))
+let noticeTimer: number | undefined
+
+/** 操作成功提示自动消失；错误与校验警告保留到问题解除。 */
+watch(notice, (value) => {
+  window.clearTimeout(noticeTimer)
+  if (value) {
+    noticeTimer = window.setTimeout(() => {
+      notice.value = ''
+    }, 4000)
+  }
+})
+onBeforeUnmount(() => window.clearTimeout(noticeTimer))
 
 const localValidation = computed<ValidationMessages>(() => {
   if (!detail.value) {
@@ -51,11 +63,6 @@ const localValidation = computed<ValidationMessages>(() => {
   const warnings = [...result.warnings]
   if (detail.value.hasDraft) {
     warnings.push('存在未发布草稿；发布后才会生效')
-  }
-  if (detail.value.active.source === 'DB' && !detail.value.draft
-      && systemContent.value === detail.value.builtIn.systemContent
-      && userContent.value === detail.value.builtIn.userContent) {
-    warnings.push('当前编辑内容与内置默认相同；发布后会以 DB 版本覆盖')
   }
   return { valid: result.valid, errors: result.errors, warnings }
 })

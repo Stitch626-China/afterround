@@ -200,7 +200,7 @@ CI 在 push 到 `main` 或创建 / 更新 PR 时自动运行；也可在 Actions
 
 | 指标 | 当前 |
 |---|---|
-| 后端测试 | 299 tests，JaCoCo 行覆盖 ≥85% 门禁 |
+| 后端测试 | 300 tests，JaCoCo 行覆盖 ≥85% 门禁 |
 | 前端测试 | Vitest 42 + Playwright 24 E2E（已本机执行通过） |
 | 契约 | 110 端点，lint 0 error / 0 warning |
 | CI | GitHub Actions 三 job：契约 / 后端 / 前端，全绿 |

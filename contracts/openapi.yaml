@@ -2,7 +2,7 @@ openapi: 3.1.0
 
 info:
   title: 面后（AfterRound）API
-  version: 1.26.0
+  version: 1.27.0
   description: |
     **本文件是接口的唯一真实源。**
 
@@ -45,6 +45,9 @@ info:
     - **1.26.0（评测历史过滤）**：`GET /api/llm/eval/runs` 新增可选 `excludeLegacy`（默认 false）；
       为 true 时排除历史 JSON 基线导入的合成运行（`providerKey=legacy`），供「评测历史」使用；
       「基线对比」保持默认，仍可选历史基线运行。
+    - **1.27.0（对比可读性）**：`EvalCompareCase` 新增 `scoreDelta`（右减左，正=右高）；
+      不可比原因的场景使用中文名，场景不同时不再附带逐场景模型比较；
+      逐用例 `details` 补充分数阈值与标签相似度口径。
     - 场景枚举 `LlmScene` 一次性定义全部 7 个场景（含 M2 未落地的预留项），避免后续扩展改动枚举。
       JD 结构化解析与简历对比总结未列入枚举，使用全局默认，不参与场景级绑定。
 
@@ -7931,10 +7934,16 @@ components:
             enum: [FIXED, REGRESSED, SCORE_DRIFT, TAG_CHANGED, UNCHANGED]
         scoreDrift:
           type: [number, "null"]
+          description: 左右分数差的绝对值（取漂移最大的维度）；仅分数维度适用时有值
+        scoreDelta:
+          type: [number, "null"]
+          description: 右减左的分差（与 scoreDrift 同一维度；正=右高，负=左高）；仅分数维度适用时有值
         tagJaccard:
           type: [number, "null"]
+          description: 标签 Jaccard 相似度（0=完全不同，1=完全一致）；仅复盘场景且两侧有标签时有值
         details:
           type: [string, "null"]
+          description: 人读说明；无显著变化时补充分数差与阈值、标签相似度与阈值
 
     EvalRunCompare:
       type: object

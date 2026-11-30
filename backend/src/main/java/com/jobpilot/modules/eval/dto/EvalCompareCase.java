@@ -9,6 +9,7 @@ public record EvalCompareCase(
         String rightStatus,
         List<String> changes,
         Double scoreDrift,
+        Double scoreDelta,
         Double tagJaccard,
         String details) {
 }

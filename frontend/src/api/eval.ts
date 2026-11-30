@@ -1,5 +1,5 @@
 /**
- * 评测运行接口（contracts/openapi.yaml 1.26.0）。
+ * 评测运行接口（contracts/openapi.yaml 1.27.0）。
  * 类型由契约生成，禁止手写数据结构。
  */
 import type { components } from './schema'

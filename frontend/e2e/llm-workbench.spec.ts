@@ -568,6 +568,7 @@ test('基线对比：过期徽标、去评测预选、设为基线与四维对�
       rightStatus: 'PASS',
       changes: ['FIXED'],
       scoreDrift: 5,
+      scoreDelta: 5,
       tagJaccard: null,
       details: 'FAIL → PASS，已修复',
     }],
@@ -647,6 +648,7 @@ test('基线对比：过期徽标、去评测预选、设为基线与四维对�
   await expect(page.getByText('80.0% → 90.0%')).toBeVisible()
   await expect(page.getByText('001-backend-java-ai')).toBeVisible()
   await expect(page.getByText('FAIL → PASS，已修复')).toBeVisible()
+  await expect(page.getByText('右高 5.0')).toBeVisible()
   await page.getByRole('button', { name: '设为当前' }).last().click()
   await expect(page.getByText('已将「复测」设为当前基线')).toBeVisible()
 })
@@ -696,7 +698,7 @@ test('基线对比：尚无基线与不可比原因', async ({ page }) => {
   await page.route(/\/api\/llm\/eval\/runs\/compare.*/, (route) =>
     route.fulfill({ json: envelope({
       comparable: false,
-      reasons: ['场景集合不同：["resume-analysis"] vs ["jd-parse"]'],
+      reasons: ['场景不同：简历分析 vs JD 解析'],
       warnings: [],
       applicableDimensions: [],
       scene: 'resume-analysis',
@@ -716,6 +718,6 @@ test('基线对比：尚无基线与不可比原因', async ({ page }) => {
   await expect(page.getByText('尚无基线', { exact: false })).toBeVisible()
   await page.getByLabel('左侧运行').selectOption('7')
   await page.getByRole('button', { name: '开始对比' }).click()
-  await expect(page.getByText('不可比：场景集合不同', { exact: false })).toBeVisible()
+  await expect(page.getByText('不可比：场景不同', { exact: false })).toBeVisible()
 })
 

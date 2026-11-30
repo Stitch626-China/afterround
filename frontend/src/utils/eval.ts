@@ -28,7 +28,7 @@ const CHANGE_LABELS: Record<string, string> = {
   REGRESSED: '新增失败',
   SCORE_DRIFT: '分数漂移',
   TAG_CHANGED: '标签变化',
-  UNCHANGED: '无变化',
+  UNCHANGED: '无显著变化',
 }
 
 export function isTerminal(status: string): boolean {
