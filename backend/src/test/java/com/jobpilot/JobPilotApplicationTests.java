@@ -9,6 +9,7 @@ import org.junit.jupiter.api.condition.EnabledIf;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.annotation.Transactional;
 
 /**
  * 启动与迁移集成测试：用 Testcontainers 起真实 PostgreSQL，验证
@@ -49,8 +50,11 @@ class JobPilotApplicationTests extends AbstractIntegrationTest {
     }
 
     @Test
+    @Transactional
     @DisplayName("单行约束生效：llm_global_setting 只允许 id = 1")
     void globalSettingIsSingleRow() {
+        // 共享测试库可能已有全局设置；先清空，事务结束回滚，保证测试顺序无关
+        jdbcTemplate.update("DELETE FROM llm_global_setting");
         Integer inserted = jdbcTemplate.update(
                 "INSERT INTO llm_global_setting (default_provider_key, default_model) VALUES ('corp', 'm1')");
         assertThat(inserted).isEqualTo(1);

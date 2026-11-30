@@ -188,6 +188,14 @@ class M1bApiIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    @DisplayName("未匹配路径返回 404 业务码，而不是 500")
+    void unknownPathReturnsNotFound() {
+        client.get().uri("/no-such-path").exchange()
+                .expectStatus().isNotFound()
+                .expectBody().jsonPath("$.code").isEqualTo(40401);
+    }
+
+    @Test
     @DisplayName("全局默认、SSE 流式对话、消息追溯、两级切换与 409 守卫")
     void chatFlowAndSwitchGuards() {
         createProvider("stub", upstreamBase + "/v1", "sk-12345678test");

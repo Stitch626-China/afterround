@@ -13,7 +13,7 @@
 
   <groupId>com.jobpilot</groupId>
   <artifactId>jobpilot</artifactId>
-  <version>0.1.0-SNAPSHOT</version>
+  <version>1.1.0</version>
   <name>jobpilot</name>
   <description>面后（AfterRound）后端服务</description>
 

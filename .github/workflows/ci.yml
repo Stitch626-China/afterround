@@ -65,17 +65,27 @@ jobs:
       # 作用：防止「假绿」——集成测试基类在无 Docker 时用 @EnabledIf 整类跳过
       # 失败：Runner 的 Docker 不可用，或集成测试类未真正执行
       # 本地：mvn -f backend/pom.xml test 后检查 target/surefire-reports
-      - name: 确认集成测试真实执行
+      - name: 确认集成测试真实执行且无跳过
         run: |
-          for f in \
-            backend/target/surefire-reports/TEST-com.jobpilot.JobPilotApplicationTests.xml \
-            backend/target/surefire-reports/TEST-com.jobpilot.modules.M1bApiIntegrationTest.xml \
-            backend/target/surefire-reports/TEST-com.jobpilot.modules.M1cResumeApiIntegrationTest.xml; do
+          required=(
+            TEST-com.jobpilot.JobPilotApplicationTests.xml
+            TEST-com.jobpilot.modules.M1bApiIntegrationTest.xml
+            TEST-com.jobpilot.modules.M1cResumeApiIntegrationTest.xml
+            TEST-com.jobpilot.modules.M2Batch1ApiIntegrationTest.xml
+            TEST-com.jobpilot.modules.M2Batch2ApiIntegrationTest.xml
+            TEST-com.jobpilot.modules.M3cInsightsApiIntegrationTest.xml
+            TEST-com.jobpilot.modules.eval.EvalApiIntegrationTest.xml
+            TEST-com.jobpilot.modules.prompt.PromptApiIntegrationTest.xml
+          )
+          for name in "${required[@]}"; do
+            f="backend/target/surefire-reports/$name"
             [ -f "$f" ] || { echo "缺少测试报告：$f"; exit 1; }
-            skipped=$(grep -o 'skipped="[0-9]*"' "$f" | head -1 | cut -d'"' -f2)
-            [ "$skipped" = "0" ] || { echo "集成测试被跳过：$f（skipped=$skipped）"; exit 1; }
           done
-          echo "集成测试均已执行"
+          for f in backend/target/surefire-reports/TEST-*.xml; do
+            skipped=$(grep -o 'skipped="[0-9]*"' "$f" | head -1 | cut -d'"' -f2)
+            [ "$skipped" = "0" ] || { echo "测试被跳过：$f（skipped=$skipped）"; exit 1; }
+          done
+          echo "集成测试均已执行，全部测试无跳过"
 
   frontend:
     name: 前端构建、单测与 E2E

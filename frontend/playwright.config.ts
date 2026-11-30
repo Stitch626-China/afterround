@@ -9,6 +9,8 @@ export default defineConfig({
   outputDir: './test-results',
   reporter: 'list',
   timeout: 30_000,
+  // 并行运行时首个懒加载路由可能超过默认 5s；放宽断言等待，避免把加载慢误判为回归
+  expect: { timeout: 10_000 },
   use: {
     baseURL: 'http://localhost:5174',
     // 本机默认 Edge；CI（Linux Runner 无 Edge）传 PLAYWRIGHT_CHANNEL=chromium

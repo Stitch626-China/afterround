@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.multipart.support.MissingServletRequestPartException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 /**
  * 全局异常处理：把各类异常统一转换为 {@link Result}，并映射到正确的 HTTP 状态。
@@ -60,6 +61,12 @@ public class GlobalExceptionHandler {
         ErrorCode code = ErrorCode.PAYLOAD_TOO_LARGE;
         log.warn("上传文件超过大小限制: {}", ex.getMessage());
         return ResponseEntity.status(code.httpStatus()).body(Result.fail(code));
+    }
+
+    /** 未匹配的静态资源 / 路径：返回 404，而不是落入 500 兜底。 */
+    @ExceptionHandler(NoResourceFoundException.class)
+    public ResponseEntity<Result<Void>> handleNoResource(NoResourceFoundException ex) {
+        return ResponseEntity.status(ErrorCode.NOT_FOUND.httpStatus()).body(Result.fail(ErrorCode.NOT_FOUND));
     }
 
     /** 兜底：未预期异常，记录堆栈但不外泄细节。 */
