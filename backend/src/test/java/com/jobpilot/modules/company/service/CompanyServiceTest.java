@@ -80,10 +80,11 @@ class CompanyServiceTest {
 
     @Test
     void createRejectsBlankAndDuplicateName() {
-        assertCode(() -> service().create(new CreateCompanyRequest("  ", null, null)), ErrorCode.BAD_REQUEST);
+        assertCode(() -> service().create(new CreateCompanyRequest("  ", null, null, null, null, null)),
+                ErrorCode.BAD_REQUEST);
 
         when(companyMapper.selectCount(any())).thenReturn(1L);
-        assertCode(() -> service().create(new CreateCompanyRequest("字节跳动", null, null)),
+        assertCode(() -> service().create(new CreateCompanyRequest("字节跳动", null, null, null, null, null)),
                 ErrorCode.COMPANY_EXISTS);
     }
 
@@ -92,7 +93,8 @@ class CompanyServiceTest {
         when(companyMapper.selectCount(any())).thenReturn(0L);
         when(companyMapper.selectById(any())).thenReturn(company());
 
-        var response = service().create(new CreateCompanyRequest(" 字节跳动 ", null, List.of("互联网")));
+        var response = service().create(new CreateCompanyRequest(
+                " 字节跳动 ", null, null, null, null, List.of("互联网")));
 
         assertThat(response.name()).isEqualTo("字节跳动");
         verify(companyMapper).insert(any(Company.class));
@@ -102,11 +104,12 @@ class CompanyServiceTest {
     void updateChecksDuplicateOnlyWhenNameChanges() {
         when(companyMapper.selectById(1L)).thenReturn(company());
         when(companyMapper.selectCount(any())).thenReturn(1L);
-        assertCode(() -> service().update(1L, new UpdateCompanyRequest("快手", null, null)),
+        assertCode(() -> service().update(1L, new UpdateCompanyRequest("快手", null, null, null, null, null)),
                 ErrorCode.COMPANY_EXISTS);
 
         when(jobPositionMapper.selectCount(any())).thenReturn(1L);
-        var response = service().update(1L, new UpdateCompanyRequest(null, "介绍", List.of("短视频")));
+        var response = service().update(1L, new UpdateCompanyRequest(
+                null, "介绍", null, null, null, List.of("短视频")));
         assertThat(response.intro()).isEqualTo("介绍");
         assertThat(response.tags()).containsExactly("短视频");
         verify(companyMapper).updateById(any(Company.class));
@@ -115,7 +118,43 @@ class CompanyServiceTest {
     @Test
     void updateRejectsMissingCompany() {
         when(companyMapper.selectById(9L)).thenReturn(null);
-        assertCode(() -> service().update(9L, new UpdateCompanyRequest("x", null, null)), ErrorCode.NOT_FOUND);
+        assertCode(() -> service().update(9L, new UpdateCompanyRequest("x", null, null, null, null, null)),
+                ErrorCode.NOT_FOUND);
+    }
+
+    @Test
+    void createAndUpdatePersistStructuredProfile() {
+        when(companyMapper.selectCount(any())).thenReturn(0L);
+        when(companyMapper.selectById(any())).thenReturn(company());
+
+        service().create(new CreateCompanyRequest("字节跳动", "公司简介", "广告与内容", "互联网",
+                "PRIVATE", List.of("大厂")));
+
+        var captor = org.mockito.ArgumentCaptor.forClass(Company.class);
+        verify(companyMapper).insert(captor.capture());
+        assertThat(captor.getValue().getBusiness()).isEqualTo("广告与内容");
+        assertThat(captor.getValue().getIndustry()).isEqualTo("互联网");
+        assertThat(captor.getValue().getOwnershipType()).isEqualTo("PRIVATE");
+
+        when(jobPositionMapper.selectCount(any())).thenReturn(0L);
+        var response = service().update(1L, new UpdateCompanyRequest(null, null, " 本地生活 ",
+                " 企业服务 ", "soe", null));
+        assertThat(response.business()).isEqualTo("本地生活");
+        assertThat(response.industry()).isEqualTo("企业服务");
+        assertThat(response.ownershipType()).isEqualTo("SOE");
+
+        var cleared = service().update(1L, new UpdateCompanyRequest(null, null, " ", " ", "", null));
+        assertThat(cleared.business()).isNull();
+        assertThat(cleared.industry()).isNull();
+        assertThat(cleared.ownershipType()).isNull();
+    }
+
+    @Test
+    void rejectsInvalidOwnershipType() {
+        when(companyMapper.selectCount(any())).thenReturn(0L);
+
+        assertCode(() -> service().create(new CreateCompanyRequest("字节跳动", null, null, null,
+                "INVALID", null)), ErrorCode.BAD_REQUEST);
     }
 
     @Test

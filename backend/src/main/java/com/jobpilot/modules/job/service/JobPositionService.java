@@ -134,9 +134,17 @@ public class JobPositionService {
 
     /** 文件 / 粘贴文本 / 截图三选一；创建后立即返回 PENDING 并静默触发异步解析。 */
     public JobPositionListItemResponse importJd(MultipartFile file, String text, List<MultipartFile> images) {
+        return importJd(file, text, images, null);
+    }
+
+    /** companyImages 为公司介绍截图，可选；JD 来源仍保持 file / text / images 三选一。 */
+    public JobPositionListItemResponse importJd(MultipartFile file, String text, List<MultipartFile> images,
+                                                List<MultipartFile> companyImages) {
         boolean hasFile = file != null && !file.isEmpty();
         boolean hasText = text != null && !text.isBlank();
         List<MultipartFile> shots = images == null ? List.of() : images.stream()
+                .filter(image -> image != null && !image.isEmpty()).toList();
+        List<MultipartFile> companyShots = companyImages == null ? List.of() : companyImages.stream()
                 .filter(image -> image != null && !image.isEmpty()).toList();
         boolean hasImages = !shots.isEmpty();
         int sources = (hasFile ? 1 : 0) + (hasText ? 1 : 0) + (hasImages ? 1 : 0);
@@ -149,6 +157,7 @@ public class JobPositionService {
         String fileName = null;
         String storageKey = null;
         String rawText;
+        String companyRawText = null;
         byte[] fileBytes = null;
         try {
             if (hasFile) {
@@ -165,7 +174,7 @@ public class JobPositionService {
                 storageKey = "job-positions/" + sha256(fileBytes) + "." + extension;
             } else if (hasImages) {
                 // 原图不落库：同步视觉识别为文本后只保存 raw_text（FR2.8）
-                rawText = ocr(shots);
+                rawText = ocr(shots, "岗位 JD 截图");
                 if (rawText.isBlank()) {
                     throw BizException.of(ErrorCode.BAD_REQUEST, "截图未识别到文字，请改用文本粘贴");
                 }
@@ -177,6 +186,14 @@ public class JobPositionService {
                 rawText = TextCleaner.clean(text);
                 if (rawText.isBlank()) {
                     throw BizException.of(ErrorCode.BAD_REQUEST, "JD 内容不能为空");
+                }
+            }
+            if (!companyShots.isEmpty()) {
+                // 公司介绍图与 JD 图分开 OCR；只用于公司资料，不混入 JD 原文
+                companyRawText = ocr(companyShots, "公司介绍截图");
+                if (companyRawText.isBlank()) {
+                    throw BizException.of(ErrorCode.BAD_REQUEST,
+                            "公司介绍截图未识别到文字，请移除该截图或改用文本补充");
                 }
             }
         } catch (BizException ex) {
@@ -193,6 +210,7 @@ public class JobPositionService {
         entity.setFileName(fileName);
         entity.setStorageKey(storageKey);
         entity.setRawText(rawText);
+        entity.setCompanyRawText(companyRawText);
         entity.setMustHaveSkills("[]");
         entity.setNiceToHaveSkills("[]");
         entity.setStatus("SAVED");
@@ -207,9 +225,9 @@ public class JobPositionService {
     // ---------- 截图识别（FR2.8 / FR2.9） ----------
 
     /** 截图 OCR：逐张（长图切片）识别，按行合并去重；原图不落库，只保留识别文本。 */
-    private String ocr(List<MultipartFile> images) {
+    private String ocr(List<MultipartFile> images, String label) {
         if (images.size() > MAX_IMAGES) {
-            throw BizException.of(ErrorCode.BAD_REQUEST, "截图最多 5 张");
+            throw BizException.of(ErrorCode.BAD_REQUEST, label + "最多 5 张");
         }
         // 先完成格式/大小校验与切片，避免无效截图触发模型调用
         List<String> dataUrls = new ArrayList<>();
@@ -218,12 +236,13 @@ public class JobPositionService {
         LlmClient client = registry.get(target.providerKey());
         LinkedHashSet<String> lines = new LinkedHashSet<>();
         for (String dataUrl : dataUrls) {
-            lines.addAll(ocrChunk(dataUrl, client, target));
+            lines.addAll(ocrChunk(dataUrl, client, target, label));
         }
         return String.join("\n", lines);
     }
 
-    private List<String> ocrChunk(String dataUrl, LlmClient client, LlmSceneService.SceneModel target) {
+    private List<String> ocrChunk(String dataUrl, LlmClient client, LlmSceneService.SceneModel target,
+                                  String label) {
         long start = System.nanoTime();
         try {
             ChatResult result = client.chat(target.model(), List.of(
@@ -241,7 +260,7 @@ public class JobPositionService {
             callLogger.log("JD_OCR", target.providerKey(), target.model(), null, null, null,
                     elapsed(start), false, ex.getMessage());
             throw BizException.of(ErrorCode.BAD_REQUEST,
-                    "截图识别失败，当前模型可能不支持图片输入，请切换支持视觉的模型或粘贴文本");
+                    label + "识别失败，当前模型可能不支持图片输入，请切换支持视觉的模型或粘贴文本");
         }
     }
 
@@ -302,7 +321,8 @@ public class JobPositionService {
 
     public JobPositionDetailResponse detail(Long jobPositionId) {
         JobPosition entity = require(jobPositionId);
-        return toDetail(entity, companyName(entity.getCompanyId()));
+        Company company = entity.getCompanyId() == null ? null : companyMapper.selectById(entity.getCompanyId());
+        return toDetail(entity, company);
     }
 
     /** 用户修正：解析结果可覆盖，parseStatus 不变；companyId 显式 null 表示解除关联。 */
@@ -351,6 +371,9 @@ public class JobPositionService {
         }
         if (request.responsibility() != null) {
             entity.setResponsibility(truncate(request.responsibility(), 5000));
+        }
+        if (request.requirements() != null) {
+            entity.setRequirements(truncate(request.requirements(), 5000));
         }
         if (request.status() != null) {
             entity.setStatus(request.status());
@@ -456,7 +479,7 @@ public class JobPositionService {
         StructuredOutputInvoker invoker = new StructuredOutputInvoker(client);
         List<ChatMessage> messages = List.of(
                 ChatMessage.system(prompts.system()),
-                ChatMessage.user(prompts.user(job.getRawText())));
+                ChatMessage.user(prompts.user(job.getRawText(), job.getCompanyRawText())));
 
         for (int attempt = 0; attempt <= MAX_RETRIES; attempt++) {
             if (jobMapper.selectById(jobPositionId) == null) {
@@ -510,7 +533,8 @@ public class JobPositionService {
         entity.setMustHaveSkills(skillsJson(ai.mustHaveSkills()));
         entity.setNiceToHaveSkills(skillsJson(ai.niceToHaveSkills()));
         entity.setResponsibility(truncate(blank(ai.responsibility()) ? null : ai.responsibility().trim(), 5000));
-        entity.setCompanyId(resolveCompany(ai.companyName()));
+        entity.setRequirements(truncate(blank(ai.requirements()) ? null : ai.requirements().trim(), 5000));
+        entity.setCompanyId(resolveCompany(ai));
         entity.setParseStatus("COMPLETED");
         entity.setParseError(null);
         entity.setLlmProvider(target.providerKey());
@@ -519,20 +543,29 @@ public class JobPositionService {
         jobMapper.updateById(entity);
     }
 
-    /** 全等名命中则复用，否则新建；并发唯一冲突时回查已有记录。 */
-    private Long resolveCompany(String name) {
-        if (blank(name)) {
+    /** 全等名命中则复用（只补空字段），否则新建；并发唯一冲突时回查并补空。 */
+    private Long resolveCompany(AiJobPositionParse ai) {
+        if (blank(ai.companyName())) {
             return null;
         }
-        String trimmed = truncate(name.trim(), 128);
+        String trimmed = truncate(ai.companyName().trim(), 128);
         Company existing = companyMapper.selectOne(Wrappers.<Company>lambdaQuery()
                 .eq(Company::getName, trimmed));
         if (existing != null) {
+            boolean changed = fillCompany(existing, ai);
+            if (changed) {
+                existing.setUpdatedAt(OffsetDateTime.now());
+                companyMapper.updateById(existing);
+            }
             return existing.getId();
         }
         Company company = new Company();
         company.setUserId(1L);
         company.setName(trimmed);
+        company.setIntro(companyIntro(ai));
+        company.setBusiness(companyBusiness(ai));
+        company.setIndustry(companyIndustry(ai));
+        company.setOwnershipType(ownership(ai.companyOwnershipType()));
         company.setTags("[]");
         try {
             companyMapper.insert(company);
@@ -540,8 +573,67 @@ public class JobPositionService {
         } catch (DuplicateKeyException ex) {
             Company duplicated = companyMapper.selectOne(Wrappers.<Company>lambdaQuery()
                     .eq(Company::getName, trimmed));
-            return duplicated == null ? null : duplicated.getId();
+            if (duplicated == null) {
+                return null;
+            }
+            if (fillCompany(duplicated, ai)) {
+                duplicated.setUpdatedAt(OffsetDateTime.now());
+                companyMapper.updateById(duplicated);
+            }
+            return duplicated.getId();
         }
+    }
+
+    /** 用户值优先：只补 null / 空白字段，已有内容一律不动。 */
+    private static boolean fillCompany(Company company, AiJobPositionParse ai) {
+        boolean changed = false;
+        if (blank(company.getIntro()) && companyIntro(ai) != null) {
+            company.setIntro(companyIntro(ai));
+            changed = true;
+        }
+        if (blank(company.getBusiness()) && companyBusiness(ai) != null) {
+            company.setBusiness(companyBusiness(ai));
+            changed = true;
+        }
+        if (blank(company.getIndustry()) && companyIndustry(ai) != null) {
+            company.setIndustry(companyIndustry(ai));
+            changed = true;
+        }
+        String ownership = ownership(ai.companyOwnershipType());
+        if (blank(company.getOwnershipType()) && ownership != null) {
+            company.setOwnershipType(ownership);
+            changed = true;
+        }
+        return changed;
+    }
+
+    private static String companyIntro(AiJobPositionParse ai) {
+        return blank(ai.companyIntro()) ? null : truncate(ai.companyIntro().trim(), 10000);
+    }
+
+    private static String companyBusiness(AiJobPositionParse ai) {
+        return blank(ai.companyBusiness()) ? null : truncate(ai.companyBusiness().trim(), 2000);
+    }
+
+    private static String companyIndustry(AiJobPositionParse ai) {
+        return blank(ai.companyIndustry()) ? null : truncate(ai.companyIndustry().trim(), 64);
+    }
+
+    /** 兼容模型输出中文标签；非法值返回 null，避免撞数据库 CHECK。 */
+    private static String ownership(String value) {
+        if (blank(value)) {
+            return null;
+        }
+        String trimmed = value.trim();
+        String code = switch (trimmed) {
+            case "国企", "国有企业" -> "SOE";
+            case "民企", "民营", "民营企业" -> "PRIVATE";
+            case "外企", "外资", "外资企业" -> "FOREIGN";
+            case "合资", "合资企业" -> "JOINT_VENTURE";
+            case "其他" -> "OTHER";
+            default -> trimmed.toUpperCase(Locale.ROOT);
+        };
+        return Set.of("SOE", "PRIVATE", "FOREIGN", "JOINT_VENTURE", "OTHER").contains(code) ? code : null;
     }
 
     private void finish(Long jobPositionId, String parseStatus, String error, int retryCount) {
@@ -629,14 +721,33 @@ public class JobPositionService {
                 job.getCreatedAt(), job.getUpdatedAt());
     }
 
-    private JobPositionDetailResponse toDetail(JobPosition job, String companyName) {
-        return new JobPositionDetailResponse(job.getId(), job.getTitle(), job.getCompanyId(), companyName,
+    private JobPositionDetailResponse toDetail(JobPosition job, Company company) {
+        return new JobPositionDetailResponse(job.getId(), job.getTitle(), job.getCompanyId(),
+                company == null ? null : company.getName(),
                 job.getCity(), job.getSalaryMin(), job.getSalaryMax(), job.getExperience(), job.getEducation(),
                 job.getStatus(), job.getRemark(), job.getParseStatus(), job.getRetryCount(),
                 job.getCreatedAt(), job.getUpdatedAt(),
                 job.getSourceType(), job.getFileName(), job.getRawText(),
                 skills(job.getMustHaveSkills()), skills(job.getNiceToHaveSkills()),
-                job.getResponsibility(), job.getParseError(), job.getLlmProvider(), job.getLlmModel());
+                job.getResponsibility(), job.getRequirements(),
+                company == null ? null : company.getIntro(),
+                company == null ? null : company.getBusiness(),
+                company == null ? null : company.getIndustry(),
+                company == null ? null : company.getOwnershipType(),
+                job.getCompanyRawText(),
+                company == null ? List.of() : tags(company.getTags()),
+                job.getParseError(), job.getLlmProvider(), job.getLlmModel());
+    }
+
+    private static List<String> tags(String json) {
+        if (json == null || json.isBlank()) {
+            return List.of();
+        }
+        try {
+            return MAPPER.readValue(json, new TypeReference<List<String>>() { });
+        } catch (Exception ex) {
+            return List.of();
+        }
     }
 
     /** 技能归一：去空、去重（保序）、单条截断；最多保留 50 项。 */

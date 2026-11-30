@@ -55,6 +55,9 @@ class PromptFactoryTest {
 
         assertThat(factory.system()).isEqualTo("S-job-position-parse");
         assertThat(factory.user("JD 文本")).isEqualTo("JD=JD 文本");
+        // 旧 DB 模板没有 {{companyText}} 时追加公司材料，避免材料被静默丢弃
+        assertThat(factory.user("JD 文本", "公司简介"))
+                .isEqualTo("JD=JD 文本\n\n公司介绍材料：\n公司简介");
         assertThat(factory.ocrSystem()).isEqualTo("S-job-position-ocr");
         assertThat(factory.ocrUser()).isEqualTo("OCR 原文");
         assertThat(factory.parseVersion()).isEqualTo("job-position-parse-db7");

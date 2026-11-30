@@ -13,5 +13,10 @@ public record AiJobPositionParse(
         String education,
         List<String> mustHaveSkills,
         List<String> niceToHaveSkills,
-        String responsibility) {
+        String responsibility,
+        String requirements,
+        String companyIntro,
+        String companyBusiness,
+        String companyIndustry,
+        String companyOwnershipType) {
 }

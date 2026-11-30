@@ -46,8 +46,9 @@ public class JobPositionController {
     public Result<JobPositionListItemResponse> importJd(
             @RequestPart(value = "file", required = false) MultipartFile file,
             @RequestParam(value = "text", required = false) String text,
-            @RequestPart(value = "images", required = false) List<MultipartFile> images) {
-        return Result.ok(jobService.importJd(file, text, images));
+            @RequestPart(value = "images", required = false) List<MultipartFile> images,
+            @RequestPart(value = "companyImages", required = false) List<MultipartFile> companyImages) {
+        return Result.ok(jobService.importJd(file, text, images, companyImages));
     }
 
     @PostMapping("/batch-delete")

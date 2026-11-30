@@ -181,7 +181,7 @@ test('设置抽屉新增服务商后自动拉取模型并设为全局默认', as
   await page.getByRole('button', { name: '新增服务商' }).click()
   await page.getByPlaceholder('corp-gateway').fill('corp')
   await page.getByPlaceholder('公司内网网关').fill('公司内网网关')
-  await page.getByPlaceholder('http://host:3000/v1').fill('http://localhost:3000/v1')
+  await page.getByPlaceholder('https://api.deepseek.com/v1').fill('http://localhost:3000/v1')
   await page.getByPlaceholder('sk-...').fill('sk-secret')
   await page.getByRole('button', { name: '保存' }).click()
 

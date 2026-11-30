@@ -25,6 +25,7 @@ public record UpdateJobPositionRequest(
         List<@Size(max = 64) String> mustHaveSkills,
         List<@Size(max = 64) String> niceToHaveSkills,
         @Size(max = 5000) String responsibility,
+        @Size(max = 5000) String requirements,
         @Pattern(regexp = "SAVED|APPLIED|INTERVIEWING|OFFERED|REJECTED", message = "status 取值非法") String status,
         @Size(max = 200) String remark) {
 }

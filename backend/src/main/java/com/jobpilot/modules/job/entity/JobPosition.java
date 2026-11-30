@@ -36,6 +36,8 @@ public class JobPosition {
     private String niceToHaveSkills;
 
     private String responsibility;
+    private String requirements;
+    private String companyRawText;
     private String status;
     /** null 是合法值（清空备注），因此更新时始终写入该列。 */
     @TableField(updateStrategy = FieldStrategy.ALWAYS)

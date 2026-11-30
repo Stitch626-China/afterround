@@ -46,8 +46,9 @@ class PromptValidatorTest {
         PromptSpec spec = catalog.get("job-position-parse");
         ValidationResult result = validator.validate(spec,
                 "title companyName city salaryMin salaryMax experience education mustHaveSkills "
-                        + "niceToHaveSkills responsibility",
-                "{{jdText}} {{unknown}}");
+                        + "niceToHaveSkills responsibility requirements companyIntro companyBusiness "
+                        + "companyIndustry companyOwnershipType",
+                "{{jdText}} {{companyText}} {{unknown}}");
         assertThat(result.valid()).isTrue();
         assertThat(result.warnings()).anyMatch(warning -> warning.contains("unknown"));
     }

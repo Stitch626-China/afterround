@@ -81,11 +81,12 @@ export function retryJobParse(id: number): Promise<JobPositionListItem> {
   return post<JobPositionListItem>(`/job-positions/${id}/parse`)
 }
 
-/** 导入 JD：file / text / images 三选一；截图由后端视觉识别为文本。 */
+/** 导入 JD：file / text / images 三选一；companyImages 为可选公司介绍截图。 */
 export async function importJobPosition(input: {
   file?: File
   text?: string
   images?: File[]
+  companyImages?: File[]
 }): Promise<JobPositionListItem> {
   const form = new FormData()
   if (input.file) {
@@ -95,6 +96,7 @@ export async function importJobPosition(input: {
     form.append('text', input.text)
   }
   input.images?.forEach((image) => form.append('images', image))
+  input.companyImages?.forEach((image) => form.append('companyImages', image))
   const response = await fetch('/api/job-positions', { method: 'POST', body: form })
   const text = await response.text()
   let envelope: { code: number; message?: string; data?: unknown } | null = null

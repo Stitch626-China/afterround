@@ -3,7 +3,7 @@
  * 岗位详情（F2）：修正结构化字段、调整生命周期、重试解析、发起简历匹配。
  * 匹配走场景 JOB_MATCH 绑定模型；执行中重复发起会返回 409。
  */
-import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { createJobApplication, type JobApplicationStatus } from '@/api/applications'
 import {
@@ -23,6 +23,8 @@ import {
 } from '@/api/jobs'
 import { listResumes, type ResumeListItem } from '@/api/resumes'
 import ScoreBar from '@/components/report/ScoreBar.vue'
+import { useNotice } from '@/composables/useNotice'
+import { OWNERSHIP_OPTIONS, type OwnershipType } from '@/utils/company'
 
 const route = useRoute()
 const router = useRouter()
@@ -30,13 +32,12 @@ const jobId = Number(route.params.id)
 
 const job = ref<JobPositionDetail | null>(null)
 const loading = ref(true)
-const error = ref('')
-const notice = ref('')
+const { notice, error, showNotice, showError, clear } = useNotice()
 const saving = ref(false)
 const deleting = ref(false)
 const confirmingDelete = ref(false)
 const retrying = ref(false)
-let formDirty = false
+const formDirty = ref(false)
 
 const form = reactive({
   title: '',
@@ -49,19 +50,21 @@ const form = reactive({
   mustHaveSkills: '',
   niceToHaveSkills: '',
   responsibility: '',
+  requirements: '',
   status: 'SAVED' as JobPositionStatus,
   remark: '',
 })
 
 const companies = ref<Company[]>([])
-const companyTags = ref('')
-const savingTags = ref(false)
-const selectedCompany = computed(
-  () => companies.value.find((item) => item.id === form.companyId) ?? null,
-)
-watch(selectedCompany, (company) => {
-  companyTags.value = (company?.tags ?? []).join('、')
+const companyForm = reactive({
+  intro: '',
+  business: '',
+  industry: '',
+  ownershipType: '' as OwnershipType | '',
+  tags: '',
 })
+const companyDirty = ref(false)
+const savingCompany = ref(false)
 const resumes = ref<ResumeListItem[]>([])
 const selectedResumeId = ref<number | null>(null)
 const matches = ref<JobMatch[]>([])
@@ -171,20 +174,59 @@ function fillForm(detail: JobPositionDetail): void {
   form.mustHaveSkills = (detail.mustHaveSkills ?? []).join('、')
   form.niceToHaveSkills = (detail.niceToHaveSkills ?? []).join('、')
   form.responsibility = detail.responsibility ?? ''
+  form.requirements = detail.requirements ?? ''
   form.status = detail.status
   form.remark = detail.remark ?? ''
+}
+
+/** 公司资料来自详情，避免公司不在下拉前 100 条时无法编辑。 */
+function fillCompanyForm(detail: JobPositionDetail): void {
+  companyForm.intro = detail.companyIntro ?? ''
+  companyForm.business = detail.companyBusiness ?? ''
+  companyForm.industry = detail.companyIndustry ?? ''
+  companyForm.ownershipType = (detail.companyOwnershipType ?? '') as OwnershipType | ''
+  companyForm.tags = (detail.companyTags ?? []).join('、')
+  companyDirty.value = false
+}
+
+function loadCompanyForm(companyId: number | null): void {
+  if (companyId == null) {
+    companyForm.intro = ''
+    companyForm.business = ''
+    companyForm.industry = ''
+    companyForm.ownershipType = ''
+    companyForm.tags = ''
+    companyDirty.value = false
+    return
+  }
+  const company = companies.value.find((item) => item.id === companyId)
+  if (company) {
+    companyForm.intro = company.intro ?? ''
+    companyForm.business = company.business ?? ''
+    companyForm.industry = company.industry ?? ''
+    companyForm.ownershipType = (company.ownershipType ?? '') as OwnershipType | ''
+    companyForm.tags = (company.tags ?? []).join('、')
+    companyDirty.value = false
+    return
+  }
+  if (job.value && job.value.companyId === companyId) {
+    fillCompanyForm(job.value)
+  }
 }
 
 async function load(initial = false): Promise<void> {
   try {
     const detail = await getJobPosition(jobId)
     job.value = detail
-    if (initial || !formDirty) {
+    if (initial || !formDirty.value) {
       fillForm(detail)
+    }
+    if (initial || !companyDirty.value) {
+      fillCompanyForm(detail)
     }
     error.value = ''
   } catch (ex) {
-    error.value = ex instanceof Error ? ex.message : '加载失败'
+    showError(ex instanceof Error ? ex.message : '加载失败')
   } finally {
     loading.value = false
     schedule()
@@ -199,6 +241,21 @@ async function loadOptions(): Promise<void> {
       listJobMatches({ jobPositionId: jobId, size: 10 }),
     ])
     companies.value = companyPage.items
+    const currentId = job.value?.companyId
+    if (currentId && job.value && !companies.value.some((item) => item.id === currentId)) {
+      companies.value = [...companies.value, {
+        id: currentId,
+        name: job.value.companyName ?? '未命名公司',
+        intro: job.value.companyIntro ?? null,
+        business: job.value.companyBusiness ?? null,
+        industry: job.value.companyIndustry ?? null,
+        ownershipType: (job.value.companyOwnershipType ?? null) as OwnershipType | null,
+        tags: job.value.companyTags ?? [],
+        jobPositionCount: 0,
+        createdAt: job.value.createdAt,
+        updatedAt: job.value.updatedAt,
+      }]
+    }
     resumes.value = resumePage.items
     matches.value = matchPage.items
     selectedResumeId.value =
@@ -210,7 +267,7 @@ async function loadOptions(): Promise<void> {
       matchPage.items[0] ??
       null
   } catch (ex) {
-    error.value = ex instanceof Error ? ex.message : '选项加载失败'
+    showError(ex instanceof Error ? ex.message : '选项加载失败')
   }
 }
 
@@ -226,10 +283,18 @@ function numeric(value: number | null): number | null {
   return typeof value === 'number' && Number.isFinite(value) ? value : null
 }
 
+function onCompanyChange(): void {
+  if (companyDirty.value && !window.confirm('公司资料有未保存修改，切换公司将丢弃这些修改，继续？')) {
+    form.companyId = job.value?.companyId ?? null
+    return
+  }
+  formDirty.value = true
+  loadCompanyForm(form.companyId)
+}
+
 async function save(): Promise<void> {
   saving.value = true
-  error.value = ''
-  notice.value = ''
+  clear()
   try {
     await updateJobPosition(jobId, {
       title: form.title.trim() || null,
@@ -242,50 +307,70 @@ async function save(): Promise<void> {
       mustHaveSkills: splitSkills(form.mustHaveSkills),
       niceToHaveSkills: splitSkills(form.niceToHaveSkills),
       responsibility: form.responsibility.trim(),
+      requirements: form.requirements.trim(),
       status: form.status,
       remark: form.remark.trim(),
     })
-    formDirty = false
-    notice.value = '已保存'
-    await load(true)
+    formDirty.value = false
+    showNotice('已保存')
+    await load(false)
     await loadOptions()
   } catch (ex) {
-    error.value = ex instanceof Error ? ex.message : '保存失败'
+    showError(ex instanceof Error ? ex.message : '保存失败')
   } finally {
     saving.value = false
   }
 }
 
-/** 公司类型标签（首项用于洞察分组）；只更新公司，不影响岗位字段。 */
-async function saveCompanyTags(): Promise<void> {
-  const company = selectedCompany.value
-  if (!company) {
-    error.value = '请先选择公司'
+/** 公司资料为公司级：保存后该公司下所有岗位同步展示新资料。 */
+async function saveCompany(): Promise<void> {
+  if (form.companyId == null) {
+    showError('请先关联公司')
     return
   }
-  savingTags.value = true
-  error.value = ''
-  notice.value = ''
+  savingCompany.value = true
+  clear()
   try {
-    const updated = await updateCompany(company.id, { tags: splitSkills(companyTags.value) })
-    companies.value = companies.value.map((item) => (item.id === updated.id ? updated : item))
-    notice.value = '公司标签已保存，洞察的公司类型对比按首项分类'
+    const updated = await updateCompany(form.companyId, {
+      // 公司资料表单每次提交全部字段：空字符串表示清空，null 会被后端当作“不修改”
+      intro: companyForm.intro.trim(),
+      business: companyForm.business.trim(),
+      industry: companyForm.industry.trim(),
+      ownershipType: companyForm.ownershipType,
+      tags: splitSkills(companyForm.tags),
+    })
+    companies.value = companies.value.some((item) => item.id === updated.id)
+      ? companies.value.map((item) => (item.id === updated.id ? updated : item))
+      : [...companies.value, updated]
+    if (job.value && job.value.companyId === updated.id) {
+      job.value = {
+        ...job.value,
+        companyName: updated.name,
+        companyIntro: updated.intro ?? null,
+        companyBusiness: updated.business ?? null,
+        companyIndustry: updated.industry ?? null,
+        companyOwnershipType: updated.ownershipType ?? null,
+        companyTags: updated.tags ?? [],
+      }
+    }
+    companyDirty.value = false
+    showNotice('公司资料已保存，已同步到该公司下所有岗位。')
   } catch (ex) {
-    error.value = ex instanceof Error ? ex.message : '保存公司标签失败'
+    showError(ex instanceof Error ? ex.message : '保存公司资料失败')
   } finally {
-    savingTags.value = false
+    savingCompany.value = false
   }
 }
 
 async function retryParse(): Promise<void> {
   retrying.value = true
-  error.value = ''
+  clear()
   try {
     await retryJobParse(jobId)
-    notice.value = '已重新触发解析'
+    showNotice('已重新触发解析')
     await load(true)
   } catch (ex) {
-    error.value = ex instanceof Error ? ex.message : '触发解析失败'
+    showError(ex instanceof Error ? ex.message : '触发解析失败')
   } finally {
     retrying.value = false
   }
@@ -296,13 +381,13 @@ async function startMatch(): Promise<void> {
     return
   }
   matching.value = true
-  error.value = ''
+  clear()
   try {
     currentMatch.value = await createJobMatch(selectedResumeId.value, jobId)
     await refreshMatches()
     schedule()
   } catch (ex) {
-    error.value = ex instanceof Error ? ex.message : '发起匹配失败'
+    showError(ex instanceof Error ? ex.message : '发起匹配失败')
   } finally {
     matching.value = false
   }
@@ -319,8 +404,7 @@ async function refreshMatches(): Promise<void> {
 
 async function submitApply(): Promise<void> {
   applySaving.value = true
-  error.value = ''
-  notice.value = ''
+  clear()
   try {
     await createJobApplication({
       jobPositionId: jobId,
@@ -338,10 +422,10 @@ async function submitApply(): Promise<void> {
     applyDraft.status = 'APPLIED'
     applyDraft.outcome = ''
     applyDraft.notes = ''
-    notice.value = '已记录投递，岗位状态已同步'
+    showNotice('已记录投递，岗位状态已同步')
     await load(true)
   } catch (ex) {
-    error.value = ex instanceof Error ? ex.message : '记录投递失败'
+    showError(ex instanceof Error ? ex.message : '记录投递失败')
   } finally {
     applySaving.value = false
   }
@@ -349,12 +433,12 @@ async function submitApply(): Promise<void> {
 
 async function remove(): Promise<void> {
   deleting.value = true
-  error.value = ''
+  clear()
   try {
     await deleteJobPosition(jobId)
     await router.push('/jobs')
   } catch (ex) {
-    error.value = ex instanceof Error ? ex.message : '删除失败'
+    showError(ex instanceof Error ? ex.message : '删除失败')
     deleting.value = false
   }
 }
@@ -372,7 +456,9 @@ function resumeLabel(item: ResumeListItem): string {
 }
 
 onMounted(async () => {
-  await Promise.all([load(true), loadOptions()])
+  // 先拿岗位详情，loadOptions 才能在“公司不在前 100 条”时补进下拉
+  await load(true)
+  await loadOptions()
   schedule()
 })
 onBeforeUnmount(() => {
@@ -478,31 +564,12 @@ onBeforeUnmount(() => {
             </label>
             <label>
               <span>公司</span>
-              <select v-model="form.companyId" @change="formDirty = true">
+              <select v-model="form.companyId" @change="onCompanyChange">
                 <option :value="null">未关联公司</option>
                 <option v-for="company in companies" :key="company.id" :value="company.id">
                   {{ company.name }}
                 </option>
               </select>
-            </label>
-            <label class="full">
-              <span>公司类型标签（顿号或逗号分隔，首项用于洞察分组）</span>
-              <div class="tag-editor">
-                <input
-                  v-model="companyTags"
-                  maxlength="200"
-                  :disabled="!form.companyId"
-                  placeholder="如 互联网、SaaS"
-                />
-                <button
-                  type="button"
-                  class="btn ghost"
-                  :disabled="!form.companyId || savingTags"
-                  @click="saveCompanyTags"
-                >
-                  {{ savingTags ? '保存中…' : '保存标签' }}
-                </button>
-              </div>
             </label>
             <label>
               <span>城市</span>
@@ -550,6 +617,16 @@ onBeforeUnmount(() => {
               <span>职责摘要</span>
               <textarea v-model="form.responsibility" rows="3" maxlength="5000" @input="formDirty = true" />
             </label>
+            <label class="full">
+              <span>任职要求摘要</span>
+              <textarea
+                v-model="form.requirements"
+                rows="4"
+                maxlength="5000"
+                placeholder="硬性条件、技能 / 证书 / 语言 / 软性要求等"
+                @input="formDirty = true"
+              />
+            </label>
           </div>
 
           <div class="form-actions">
@@ -570,6 +647,75 @@ onBeforeUnmount(() => {
               <button type="button" class="link" @click="confirmingDelete = false">取消</button>
             </template>
             <button v-else type="button" class="link danger" @click="confirmingDelete = true">删除岗位</button>
+          </div>
+
+          <div class="company-profile">
+            <div class="company-profile-head">
+              <h4>公司资料</h4>
+              <span class="meta">公司级信息，保存后同步到该公司下所有岗位；AI 解析只填空白字段。</span>
+            </div>
+            <p v-if="!form.companyId" class="hint">先在上方关联公司，才能维护公司简介、业务主体、行业与性质。</p>
+            <div v-else class="form-grid">
+              <label class="full">
+                <span>公司简介</span>
+                <textarea
+                  v-model="companyForm.intro"
+                  rows="3"
+                  maxlength="10000"
+                  @input="companyDirty = true"
+                />
+              </label>
+              <label class="full">
+                <span>业务主体 / 主营业务</span>
+                <input
+                  v-model="companyForm.business"
+                  maxlength="2000"
+                  placeholder="如 企业服务、广告与内容"
+                  @input="companyDirty = true"
+                />
+              </label>
+              <label>
+                <span>行业 / 领域</span>
+                <input
+                  v-model="companyForm.industry"
+                  maxlength="64"
+                  placeholder="如 互联网、新能源"
+                  @input="companyDirty = true"
+                />
+              </label>
+              <label>
+                <span>企业性质</span>
+                <select v-model="companyForm.ownershipType" @change="companyDirty = true">
+                  <option v-for="option in OWNERSHIP_OPTIONS" :key="option.value" :value="option.value">
+                    {{ option.label }}
+                  </option>
+                </select>
+              </label>
+              <label class="full">
+                <span>公司标签（顿号或逗号分隔）</span>
+                <input
+                  v-model="companyForm.tags"
+                  maxlength="200"
+                  placeholder="如 上市公司、SaaS"
+                  @input="companyDirty = true"
+                />
+              </label>
+            </div>
+            <div v-if="form.companyId" class="form-actions">
+              <button
+                type="button"
+                class="btn ghost"
+                :disabled="savingCompany || !companyDirty"
+                @click="saveCompany"
+              >
+                {{ savingCompany ? '保存中…' : '保存公司资料' }}
+              </button>
+              <span v-if="companyDirty" class="meta">公司资料有未保存修改</span>
+            </div>
+            <details v-if="job.companyRawText" class="raw">
+              <summary>查看公司介绍原文</summary>
+              <pre>{{ job.companyRawText }}</pre>
+            </details>
           </div>
 
           <details class="raw">
@@ -760,15 +906,25 @@ onBeforeUnmount(() => {
   resize: vertical;
 }
 
-.tag-editor {
+.company-profile {
   display: flex;
-  align-items: center;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--border);
+}
+
+.company-profile-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
   gap: var(--space-2);
 }
 
-.tag-editor input {
-  flex: 1;
-  min-width: 0;
+.company-profile-head h4 {
+  margin: 0;
+  font-size: var(--fs-sm);
 }
 
 .form-grid input:focus-visible,

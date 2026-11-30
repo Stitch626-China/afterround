@@ -20,6 +20,7 @@ import {
 } from '@/api/jobs'
 import EmptyState from '@/components/EmptyState.vue'
 import MarketPanel from '@/components/jobs/MarketPanel.vue'
+import { useNotice } from '@/composables/useNotice'
 
 const router = useRouter()
 
@@ -29,8 +30,7 @@ const total = ref(0)
 const page = ref(1)
 const size = 20
 const loading = ref(true)
-const error = ref('')
-const notice = ref('')
+const { notice, error, showNotice, showError, clear } = useNotice()
 const filters = reactive<{ status: JobPositionStatus | ''; city: string; keyword: string }>({
   status: '',
   city: '',
@@ -49,7 +49,11 @@ const importText = ref('')
 const importing = ref(false)
 const fileInput = ref<HTMLInputElement | null>(null)
 const imageInput = ref<HTMLInputElement | null>(null)
+const companyImageInput = ref<HTMLInputElement | null>(null)
 const importImages = ref<{ file: File; url: string }[]>([])
+const companyImages = ref<{ file: File; url: string }[]>([])
+const importError = ref('')
+const retryingId = ref<number | null>(null)
 
 /** 手动合并公司（FR5.3）：源公司并入目标公司后删除，操作不可撤销。 */
 const mergeOpen = ref(false)
@@ -123,7 +127,7 @@ async function load(): Promise<void> {
     selected.value = selected.value.filter((id) => result.items.some((item) => item.id === id))
     error.value = ''
   } catch (ex) {
-    error.value = ex instanceof Error ? ex.message : '加载失败'
+    showError(ex instanceof Error ? ex.message : '加载失败')
   } finally {
     loading.value = false
     schedule()
@@ -176,13 +180,20 @@ function validFile(file: File): string {
   return ''
 }
 
-async function submitImport(input: { file?: File; text?: string; images?: File[] }): Promise<void> {
+async function submitImport(input: {
+  file?: File
+  text?: string
+  images?: File[]
+}): Promise<void> {
   importing.value = true
-  error.value = ''
-  notice.value = ''
+  importError.value = ''
+  clear()
   try {
-    await importJobPosition(input)
-    notice.value = '已导入，正在解析；完成后可直接发起简历匹配。'
+    await importJobPosition({
+      ...input,
+      companyImages: companyImages.value.map((image) => image.file),
+    })
+    showNotice('已导入，正在解析；若列表未显示，请重置筛选。')
     page.value = 1
     await load()
     // 列表刷新成功后才清空输入并收起面板；失败时保留用户已填的文本与截图
@@ -192,7 +203,7 @@ async function submitImport(input: { file?: File; text?: string; images?: File[]
       importOpen.value = false
     }
   } catch (ex) {
-    error.value = ex instanceof Error ? ex.message : '导入失败'
+    showError(ex instanceof Error ? ex.message : '导入失败')
   } finally {
     importing.value = false
   }
@@ -207,7 +218,7 @@ async function onPick(event: Event): Promise<void> {
   }
   const invalid = validFile(file)
   if (invalid) {
-    error.value = invalid
+    importError.value = invalid
     return
   }
   await submitImport({ file })
@@ -215,7 +226,7 @@ async function onPick(event: Event): Promise<void> {
 
 async function importPasted(): Promise<void> {
   if (!importText.value.trim()) {
-    error.value = '请先粘贴 JD 文本'
+    importError.value = '请先粘贴 JD 文本'
     return
   }
   await submitImport({ text: importText.value })
@@ -236,18 +247,37 @@ function onPickImages(event: Event): void {
   const input = event.target as HTMLInputElement
   const picked = Array.from(input.files ?? [])
   input.value = ''
-  error.value = ''
+  importError.value = ''
   for (const file of picked) {
     const invalid = validImage(file)
     if (invalid) {
-      error.value = invalid
+      importError.value = invalid
       return
     }
     if (importImages.value.length >= 5) {
-      error.value = '截图最多 5 张'
+      importError.value = '岗位 JD 截图最多 5 张'
       return
     }
     importImages.value.push({ file, url: URL.createObjectURL(file) })
+  }
+}
+
+function onPickCompanyImages(event: Event): void {
+  const input = event.target as HTMLInputElement
+  const picked = Array.from(input.files ?? [])
+  input.value = ''
+  importError.value = ''
+  for (const file of picked) {
+    const invalid = validImage(file)
+    if (invalid) {
+      importError.value = invalid
+      return
+    }
+    if (companyImages.value.length >= 5) {
+      importError.value = '公司介绍截图最多 5 张'
+      return
+    }
+    companyImages.value.push({ file, url: URL.createObjectURL(file) })
   }
 }
 
@@ -256,47 +286,58 @@ function removeImage(index: number): void {
   importImages.value.splice(index, 1)
 }
 
+function removeCompanyImage(index: number): void {
+  URL.revokeObjectURL(companyImages.value[index].url)
+  companyImages.value.splice(index, 1)
+}
+
 function clearImages(): void {
   importImages.value.forEach((image) => URL.revokeObjectURL(image.url))
   importImages.value = []
+  companyImages.value.forEach((image) => URL.revokeObjectURL(image.url))
+  companyImages.value = []
 }
 
 function cancelImages(): void {
   clearImages()
+  importError.value = ''
   importOpen.value = false
 }
 
 async function importScreenshots(): Promise<void> {
   if (!importImages.value.length) {
-    error.value = '请先选择 JD 截图'
+    importError.value = '请先选择岗位 JD 截图'
     return
   }
   await submitImport({ images: importImages.value.map((image) => image.file) })
 }
 
 async function retry(item: JobPositionListItem): Promise<void> {
-  error.value = ''
+  retryingId.value = item.id
+  clear()
   try {
     await retryJobParse(item.id)
-    notice.value = '已重新触发解析'
+    showNotice('已重新触发解析')
     await load()
   } catch (ex) {
-    error.value = ex instanceof Error ? ex.message : '触发解析失败'
+    showError(ex instanceof Error ? ex.message : '触发解析失败')
+  } finally {
+    retryingId.value = null
   }
 }
 
 async function remove(item: JobPositionListItem): Promise<void> {
-  error.value = ''
+  clear()
   try {
     await deleteJobPosition(item.id)
     deletingId.value = null
     if (items.value.length === 1 && page.value > 1) {
       page.value -= 1
     }
-    notice.value = '岗位已删除，行情统计已同步更新'
+    showNotice('岗位已删除，行情统计已同步更新')
     await load()
   } catch (ex) {
-    error.value = ex instanceof Error ? ex.message : '删除失败'
+    showError(ex instanceof Error ? ex.message : '删除失败')
   }
 }
 
@@ -304,10 +345,10 @@ async function removeSelected(): Promise<void> {
   if (!selected.value.length) {
     return
   }
-  error.value = ''
+  clear()
   try {
     await batchDeleteJobPositions(selected.value)
-    notice.value = `已删除 ${selected.value.length} 个岗位`
+    showNotice(`已删除 ${selected.value.length} 个岗位`)
     selected.value = []
     batchConfirm.value = false
     if (items.value.length === 0 && page.value > 1) {
@@ -315,7 +356,7 @@ async function removeSelected(): Promise<void> {
     }
     await load()
   } catch (ex) {
-    error.value = ex instanceof Error ? ex.message : '批量删除失败'
+    showError(ex instanceof Error ? ex.message : '批量删除失败')
   }
 }
 
@@ -336,14 +377,14 @@ function cancelRemark(): void {
 /** 列表内快速备注：传空字符串即清空（契约约定）。 */
 async function saveRemark(item: JobPositionListItem): Promise<void> {
   savingRemark.value = true
-  error.value = ''
+  clear()
   try {
     await updateJobPosition(item.id, { remark: remarkDraft.value.trim() })
     cancelRemark()
-    notice.value = '备注已保存'
+    showNotice('备注已保存')
     await load()
   } catch (ex) {
-    error.value = ex instanceof Error ? ex.message : '备注保存失败'
+    showError(ex instanceof Error ? ex.message : '备注保存失败')
   } finally {
     savingRemark.value = false
   }
@@ -383,7 +424,7 @@ async function toggleMerge(): Promise<void> {
   if (!mergeOpen.value) {
     return
   }
-  error.value = ''
+  clear()
   try {
     companyOptions.value = (await listCompanies('', 100)).items
   } catch {
@@ -393,27 +434,27 @@ async function toggleMerge(): Promise<void> {
 
 async function submitMerge(): Promise<void> {
   if (!mergeSource.value || !mergeTarget.value) {
-    error.value = '请选择源公司与目标公司'
+    showError('请选择源公司与目标公司')
     return
   }
   if (mergeSource.value === mergeTarget.value) {
-    error.value = '不能合并到自身'
+    showError('不能合并到自身')
     return
   }
   mergeSaving.value = true
-  error.value = ''
+  clear()
   try {
     const merged = await mergeCompanies({
       sourceCompanyId: mergeSource.value,
       targetCompanyId: mergeTarget.value,
     })
-    notice.value = `已合并到「${merged.name}」，岗位与 Offer 已同步归并`
+    showNotice(`已合并到「${merged.name}」，岗位与 Offer 已同步归并`)
     mergeOpen.value = false
     mergeSource.value = null
     mergeTarget.value = null
     await load()
   } catch (ex) {
-    error.value = ex instanceof Error ? ex.message : '合并公司失败'
+    showError(ex instanceof Error ? ex.message : '合并公司失败')
   } finally {
     mergeSaving.value = false
   }
@@ -437,7 +478,13 @@ onBeforeUnmount(() => {
         <button type="button" class="btn ghost" @click="toggleMerge">
           {{ mergeOpen ? '收起合并' : '合并公司' }}
         </button>
-        <button type="button" class="btn" :class="importOpen ? 'ghost' : 'primary'" @click="importOpen = !importOpen">
+        <button
+          type="button"
+          class="btn"
+          :class="importOpen ? 'ghost' : 'primary'"
+          :disabled="importing"
+          @click="importOpen = !importOpen"
+        >
           {{ importOpen ? '收起导入' : '导入 JD' }}
         </button>
       </div>
@@ -488,10 +535,44 @@ onBeforeUnmount(() => {
     <template v-else>
       <section v-if="importOpen" class="import">
         <div class="import-switch">
-          <button type="button" :class="{ active: importMode === 'file' }" @click="importMode = 'file'">文件</button>
-          <button type="button" :class="{ active: importMode === 'text' }" @click="importMode = 'text'">粘贴文本</button>
-          <button type="button" :class="{ active: importMode === 'image' }" @click="importMode = 'image'">截图</button>
+          <button type="button" :class="{ active: importMode === 'file' }" :disabled="importing" @click="importMode = 'file'">文件</button>
+          <button type="button" :class="{ active: importMode === 'text' }" :disabled="importing" @click="importMode = 'text'">粘贴文本</button>
+          <button type="button" :class="{ active: importMode === 'image' }" :disabled="importing" @click="importMode = 'image'">截图</button>
         </div>
+
+        <div class="company-shots">
+          <div class="company-shots-head">
+            <strong>公司介绍截图（可选）</strong>
+            <span class="meta">只用于提取公司简介 / 业务主体 / 行业 / 企业性质，不写入 JD 原文</span>
+          </div>
+          <input
+            ref="companyImageInput"
+            type="file"
+            accept="image/png,image/jpeg,image/webp"
+            multiple
+            hidden
+            @change="onPickCompanyImages"
+          />
+          <div class="shots">
+            <figure v-for="(image, index) in companyImages" :key="image.url" class="shot">
+              <img :src="image.url" :alt="`公司介绍截图 ${index + 1}`" />
+              <button type="button" class="shot-remove" @click="removeCompanyImage(index)">移除</button>
+            </figure>
+            <button
+              v-if="companyImages.length < 5"
+              type="button"
+              class="dropzone shot-add"
+              :disabled="importing"
+              @click="companyImageInput?.click()"
+            >
+              <strong>{{ importing ? '正在识别…' : '添加公司介绍截图' }}</strong>
+              <span>PNG / JPEG / WebP · 最多 5 张 · 单张 ≤5MB</span>
+            </button>
+          </div>
+        </div>
+
+        <p v-if="importError" class="banner danger">{{ importError }}</p>
+
         <template v-if="importMode === 'file'">
           <input ref="fileInput" type="file" accept=".pdf,.docx,.doc,.txt" hidden @change="onPick" />
           <button type="button" class="dropzone" :disabled="importing" @click="fileInput?.click()">
@@ -505,7 +586,7 @@ onBeforeUnmount(() => {
             <button type="button" class="btn primary" :disabled="importing" @click="importPasted">
               {{ importing ? '导入中…' : '导入并解析' }}
             </button>
-            <button type="button" class="btn ghost" @click="importOpen = false; importText = ''">取消</button>
+            <button type="button" class="btn ghost" :disabled="importing" @click="importText = ''; cancelImages()">取消</button>
           </div>
         </template>
         <template v-else>
@@ -529,7 +610,7 @@ onBeforeUnmount(() => {
               :disabled="importing"
               @click="imageInput?.click()"
             >
-              <strong>{{ importing ? '正在识别…' : '添加截图' }}</strong>
+              <strong>{{ importing ? '正在识别…' : '添加岗位 JD 截图' }}</strong>
               <span>PNG / JPEG / WebP · 最多 5 张 · 单张 ≤5MB</span>
             </button>
           </div>
@@ -542,7 +623,7 @@ onBeforeUnmount(() => {
             >
               {{ importing ? '识别中…' : '导入并解析' }}
             </button>
-            <button type="button" class="btn ghost" @click="cancelImages">取消</button>
+            <button type="button" class="btn ghost" :disabled="importing" @click="cancelImages">取消</button>
           </div>
         </template>
       </section>
@@ -646,9 +727,10 @@ onBeforeUnmount(() => {
                   v-if="item.parseStatus === 'FAILED' || item.parseStatus === 'PENDING'"
                   type="button"
                   class="link"
+                  :disabled="retryingId === item.id"
                   @click="retry(item)"
                 >
-                  {{ item.parseStatus === 'FAILED' ? '重试解析' : '开始解析' }}
+                  {{ retryingId === item.id ? '触发中…' : item.parseStatus === 'FAILED' ? '重试解析' : '开始解析' }}
                 </button>
                 <button type="button" class="link" @click="startRemark(item)">
                   {{ item.remark ? '改备注' : '备注' }}
@@ -837,6 +919,23 @@ onBeforeUnmount(() => {
 .shots {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: var(--space-2);
+}
+
+.company-shots {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-card);
+  background: var(--surface-muted);
+}
+
+.company-shots-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
   gap: var(--space-2);
 }
 

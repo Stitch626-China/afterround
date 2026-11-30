@@ -117,6 +117,27 @@ class M3cInsightsApiIntegrationTest extends AbstractIntegrationTest {
                         assertThat(content.toString()).contains("样本不足"));
     }
 
+    @Test
+    @DisplayName("公司行业优先 industry，缺失时回退标签首项")
+    void companyIndustryFallsBackToFirstTag() {
+        Seed seed = seed(1, 1);
+        jdbc.update("UPDATE companies SET industry = '企业服务', tags = '[\"旧标签\"]'::jsonb WHERE id = ?",
+                seed.companyId());
+
+        client.get().uri("/api/insights?days=365").exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$.data.companyTypes[0].label").isEqualTo("企业服务");
+
+        jdbc.update("UPDATE companies SET industry = NULL, tags = '[\"互联网\"]'::jsonb WHERE id = ?",
+                seed.companyId());
+
+        client.get().uri("/api/insights?days=365").exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$.data.companyTypes[0].label").isEqualTo("互联网");
+    }
+
     private Seed seed(int reviews, int passCount) {
         String companyName = "InsightIT-" + System.nanoTime();
         long companyId = insert("INSERT INTO companies (name, tags) VALUES (?, '[]'::jsonb) RETURNING id",

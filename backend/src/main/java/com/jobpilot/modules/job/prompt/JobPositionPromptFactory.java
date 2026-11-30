@@ -12,7 +12,7 @@ import org.springframework.stereotype.Component;
 public class JobPositionPromptFactory {
 
     /** 内置解析版本，仅用于文档与评测展示；运行时以 {@link #parseVersion()} 为准。 */
-    public static final String VERSION = "jd-parse-v1";
+    public static final String VERSION = "jd-parse-v2";
     private static final String PARSE_KEY = "job-position-parse";
     private static final String OCR_KEY = "job-position-ocr";
 
@@ -33,7 +33,20 @@ public class JobPositionPromptFactory {
     }
 
     public String user(String jdText) {
-        return registry.template(PARSE_KEY).user().replace("{{jdText}}", jdText);
+        return user(jdText, null);
+    }
+
+    /** 公司介绍材料是可选的；旧 DB 模板没有 {{companyText}} 时在末尾追加，避免材料被丢弃。 */
+    public String user(String jdText, String companyText) {
+        String template = registry.template(PARSE_KEY).user();
+        String prompt = template.replace("{{jdText}}", jdText == null ? "" : jdText);
+        if (companyText == null || companyText.isBlank()) {
+            return prompt.replace("{{companyText}}", "（未提供公司介绍材料）");
+        }
+        if (prompt.contains("{{companyText}}")) {
+            return prompt.replace("{{companyText}}", companyText);
+        }
+        return prompt + "\n\n公司介绍材料：\n" + companyText;
     }
 
     /** 截图 OCR（FR2.8）：纯文本输出，不做结构化。 */

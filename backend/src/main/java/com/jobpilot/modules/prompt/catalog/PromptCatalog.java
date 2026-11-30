@@ -33,11 +33,12 @@ public class PromptCatalog {
 
             new PromptSpec("job-position-parse", "JD 解析", "岗位", "把 JD 原文解析为结构化岗位字段",
                     "prompts/job-position-parse-system.st", "prompts/job-position-parse-user.st",
-                    List.of("jdText"),
+                    List.of("jdText", "companyText"),
                     List.of("title", "companyName", "city", "salaryMin", "salaryMax", "experience", "education",
-                            "mustHaveSkills", "niceToHaveSkills", "responsibility"),
+                            "mustHaveSkills", "niceToHaveSkills", "responsibility", "requirements",
+                            "companyIntro", "companyBusiness", "companyIndustry", "companyOwnershipType"),
                     PromptOutputMode.JSON, PromptModelScope.GLOBAL, null, "jd-parse",
-                    List.of("JD 导入解析", "岗位详情"), "jd-parse-v1"),
+                    List.of("JD 导入解析", "岗位详情"), "jd-parse-v2"),
 
             new PromptSpec("job-position-ocr", "JD 截图 OCR", "岗位", "识别 JD 截图中的纯文本，交给解析链路",
                     "prompts/job-position-ocr-system.st", "prompts/job-position-ocr-user.st",

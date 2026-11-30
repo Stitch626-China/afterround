@@ -69,6 +69,9 @@ public class CompanyService {
         entity.setUserId(1L);
         entity.setName(name);
         entity.setIntro(request.intro());
+        entity.setBusiness(trimToNull(request.business()));
+        entity.setIndustry(trimToNull(request.industry()));
+        entity.setOwnershipType(ownership(request.ownershipType()));
         entity.setTags(tagsJson(request.tags()));
         try {
             companyMapper.insert(entity);
@@ -93,6 +96,15 @@ public class CompanyService {
         }
         if (request.intro() != null) {
             entity.setIntro(request.intro());
+        }
+        if (request.business() != null) {
+            entity.setBusiness(trimToNull(request.business()));
+        }
+        if (request.industry() != null) {
+            entity.setIndustry(trimToNull(request.industry()));
+        }
+        if (request.ownershipType() != null) {
+            entity.setOwnershipType(ownership(request.ownershipType()));
         }
         if (request.tags() != null) {
             entity.setTags(tagsJson(request.tags()));
@@ -161,8 +173,30 @@ public class CompanyService {
 
     private CompanyResponse toResponse(Company company, Long jobPositionCount) {
         return new CompanyResponse(company.getId(), company.getName(), company.getIntro(),
+                company.getBusiness(), company.getIndustry(), company.getOwnershipType(),
                 tags(company.getTags()), jobPositionCount.intValue(),
                 company.getCreatedAt(), company.getUpdatedAt());
+    }
+
+    private static String trimToNull(String value) {
+        if (value == null) {
+            return null;
+        }
+        String trimmed = value.trim();
+        return trimmed.isEmpty() ? null : trimmed;
+    }
+
+    /** 契约枚举校验的兜底：服务层直接调用时也拒绝非法值，避免撞数据库 CHECK。 */
+    private static String ownership(String value) {
+        String trimmed = trimToNull(value);
+        if (trimmed == null) {
+            return null;
+        }
+        String code = trimmed.toUpperCase();
+        if (!List.of("SOE", "PRIVATE", "FOREIGN", "JOINT_VENTURE", "OTHER").contains(code)) {
+            throw BizException.of(ErrorCode.BAD_REQUEST, "企业性质取值非法");
+        }
+        return code;
     }
 
     private static String tagsJson(List<String> tags) {

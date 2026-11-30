@@ -467,8 +467,8 @@ onMounted(() => {
 
       <section class="card">
         <div class="card-head">
-          <h3 class="card-title">渠道 / 公司类型对比</h3>
-          <span class="meta">公司类型取公司标签首项；投递少于 5 视为样本不足</span>
+          <h3 class="card-title">渠道 / 公司行业对比</h3>
+          <span class="meta">公司行业取公司资料中的行业字段，旧数据回退公司标签首项；投递少于 5 视为样本不足</span>
         </div>
         <div class="funnel-group">
           <h4>按渠道</h4>
@@ -502,12 +502,12 @@ onMounted(() => {
           <p v-else class="empty-line">暂无渠道数据。</p>
         </div>
         <div class="funnel-group">
-          <h4>按公司类型</h4>
+          <h4>按公司行业</h4>
           <div v-if="data.companyTypes.length" class="table-wrap">
             <table class="table">
               <thead>
                 <tr>
-                  <th>公司类型</th>
+                  <th>公司行业</th>
                   <th>投递</th>
                   <th>面试</th>
                   <th>Offer</th>
@@ -530,7 +530,7 @@ onMounted(() => {
               </tbody>
             </table>
           </div>
-          <p v-else class="empty-line">暂无公司类型数据；可在岗位详情维护公司标签。</p>
+          <p v-else class="empty-line">暂无公司行业数据；可在岗位详情维护公司资料。</p>
         </div>
       </section>
 

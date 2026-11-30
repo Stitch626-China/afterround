@@ -16,6 +16,7 @@ playwright-report/
 .idea/
 *.iml
 .vscode/
+.trae/
 *.swp
 
 # 系统文件

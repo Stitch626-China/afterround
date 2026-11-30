@@ -272,7 +272,7 @@ public interface InsightsMapper {
                                        @Param("jobPositionId") Long jobPositionId);
 
     @Select("""
-            SELECT COALESCE(NULLIF(btrim(c.tags ->> 0), ''), '未标注') AS label,
+            SELECT COALESCE(NULLIF(btrim(c.industry), ''), NULLIF(btrim(c.tags ->> 0), ''), '未标注') AS label,
                    COUNT(*) AS applications,
                    COUNT(*) FILTER (WHERE EXISTS (
                        SELECT 1 FROM interview_events e WHERE e.application_id = a.id

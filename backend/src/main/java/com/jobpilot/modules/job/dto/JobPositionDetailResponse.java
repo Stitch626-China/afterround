@@ -26,6 +26,13 @@ public record JobPositionDetailResponse(
         List<String> mustHaveSkills,
         List<String> niceToHaveSkills,
         String responsibility,
+        String requirements,
+        String companyIntro,
+        String companyBusiness,
+        String companyIndustry,
+        String companyOwnershipType,
+        String companyRawText,
+        List<String> companyTags,
         String parseError,
         String llmProvider,
         String llmModel) {

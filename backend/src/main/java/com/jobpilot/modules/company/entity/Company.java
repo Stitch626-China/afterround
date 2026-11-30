@@ -19,6 +19,9 @@ public class Company {
     private Long userId;
     private String name;
     private String intro;
+    private String business;
+    private String industry;
+    private String ownershipType;
 
     @TableField(typeHandler = JsonbStringTypeHandler.class)
     private String tags;

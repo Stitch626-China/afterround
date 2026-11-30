@@ -232,7 +232,9 @@ class JobPositionServiceTest {
                 {"title":"Java 后端","companyName":"字节跳动","city":"上海","salaryMin":30000,
                  "salaryMax":20000,"experience":"3-5年","education":"本科",
                  "mustHaveSkills":["Java","Redis"],"niceToHaveSkills":["Kafka"],
-                 "responsibility":"负责后端服务"}
+                 "responsibility":"负责后端服务","requirements":"熟悉 JVM 与分布式",
+                 "companyIntro":"[公司A] 简介","companyBusiness":"企业服务",
+                 "companyIndustry":"互联网","companyOwnershipType":"PRIVATE"}
                 """, "m", 10, 20, 30));
         when(companyMapper.selectOne(any())).thenReturn(null);
         when(companyMapper.insert(any(Company.class))).thenAnswer(invocation -> {
@@ -252,10 +254,77 @@ class JobPositionServiceTest {
         assertThat(job.getSalaryMin()).isEqualTo(20000);
         assertThat(job.getSalaryMax()).isEqualTo(30000);
         assertThat(job.getCompanyId()).isEqualTo(9L);
+        assertThat(job.getRequirements()).isEqualTo("熟悉 JVM 与分布式");
         assertThat(job.getMustHaveSkills()).contains("Java").contains("Redis");
+        var companyCaptor = org.mockito.ArgumentCaptor.forClass(Company.class);
+        verify(companyMapper).insert(companyCaptor.capture());
+        assertThat(companyCaptor.getValue().getIntro()).isEqualTo("[公司A] 简介");
+        assertThat(companyCaptor.getValue().getBusiness()).isEqualTo("企业服务");
+        assertThat(companyCaptor.getValue().getIndustry()).isEqualTo("互联网");
+        assertThat(companyCaptor.getValue().getOwnershipType()).isEqualTo("PRIVATE");
         verify(jobMapper).updateById(job);
         verify(callLogger).log(any(), any(), any(), any(), any(), any(), anyLong(),
                 any(Boolean.class), any());
+    }
+
+    @Test
+    void importTextWithCompanyImagesKeepsCompanyTextSeparate() throws Exception {
+        MultipartFile companyImage = image("image/png", new byte[]{4, 5, 6});
+        when(sceneService.resolveGlobal()).thenReturn(new LlmSceneService.SceneModel("p", "v"));
+        LlmClient client = org.mockito.Mockito.mock(LlmClient.class);
+        when(registry.get("p")).thenReturn(client);
+        when(client.chat(any(), anyList())).thenReturn(new ChatResult("公司简介\n主营业务：企业服务", "v", 1, 2, 3));
+        when(jobMapper.insert(any(JobPosition.class))).thenAnswer(invocation -> {
+            JobPosition entity = invocation.getArgument(0);
+            entity.setId(4L);
+            return 1;
+        });
+        when(jobMapper.selectById(4L)).thenAnswer(invocation -> job("PENDING"));
+
+        service().importJd(null, "Java 后端，要求 Redis", null, List.of(companyImage));
+
+        var captor = org.mockito.ArgumentCaptor.forClass(JobPosition.class);
+        verify(jobMapper).insert(captor.capture());
+        assertThat(captor.getValue().getRawText()).isEqualTo("Java 后端，要求 Redis");
+        assertThat(captor.getValue().getCompanyRawText()).contains("公司简介").contains("企业服务");
+        assertThat(captor.getValue().getSourceType()).isEqualTo("TEXT");
+    }
+
+    @Test
+    void parseOnlyFillsBlankCompanyFields() {
+        JobPosition job = job("PROCESSING");
+        job.setCompanyId(9L);
+        when(jobMapper.selectById(1L)).thenReturn(job);
+        when(jobMapper.update(any(), any())).thenReturn(1);
+        when(sceneService.resolveGlobal()).thenReturn(new LlmSceneService.SceneModel("p", "m"));
+        LlmClient client = org.mockito.Mockito.mock(LlmClient.class);
+        when(registry.get("p")).thenReturn(client);
+        when(client.chatJson(any(), anyList())).thenReturn(new ChatResult("""
+                {"title":"Java 后端","companyName":"字节跳动",
+                 "companyIntro":"AI 生成简介","companyBusiness":"企业服务",
+                 "companyIndustry":"AI 生成行业","companyOwnershipType":"PRIVATE"}
+                """, "m", 10, 20, 30));
+        Company existing = new Company();
+        existing.setId(9L);
+        existing.setName("字节跳动");
+        existing.setIntro("用户简介");
+        existing.setIndustry("既有行业");
+        existing.setOwnershipType("SOE");
+        existing.setTags("[]");
+        when(companyMapper.selectOne(any())).thenReturn(existing);
+        doAnswer(invocation -> {
+            invocation.getArgument(0, Runnable.class).run();
+            return null;
+        }).when(executor).execute(any(Runnable.class));
+
+        service().retryParse(1L);
+
+        assertThat(existing.getIntro()).isEqualTo("用户简介");
+        assertThat(existing.getBusiness()).isEqualTo("企业服务");
+        assertThat(existing.getIndustry()).isEqualTo("既有行业");
+        assertThat(existing.getOwnershipType()).isEqualTo("SOE");
+        verify(companyMapper).updateById(existing);
+        verify(companyMapper, never()).insert(any(Company.class));
     }
 
     @Test
@@ -301,26 +370,27 @@ class JobPositionServiceTest {
 
         var response = service().update(1L, new UpdateJobPositionRequest("高级 Java", MAPPER.readTree("5"),
                 "北京", 20000, 30000, "3-5年", "本科", List.of("Java"), List.of("Redis"),
-                "负责服务", "OFFERED", "二面已约"));
+                "负责服务", "熟悉分布式与高并发", "OFFERED", "二面已约"));
         assertThat(response.title()).isEqualTo("高级 Java");
         assertThat(response.status()).isEqualTo("OFFERED");
         assertThat(response.remark()).isEqualTo("二面已约");
         assertThat(job.getMustHaveSkills()).contains("Java");
+        assertThat(job.getRequirements()).isEqualTo("熟悉分布式与高并发");
 
         service().update(1L, new UpdateJobPositionRequest(
-                null, null, null, null, null, null, null, null, null, null, null, "  "));
+                null, null, null, null, null, null, null, null, null, null, null, null, "  "));
         assertThat(job.getRemark()).isNull();
 
         var unknownCompany = MAPPER.readTree("9");
         assertCode(() -> service().update(1L, new UpdateJobPositionRequest(
-                null, unknownCompany, null, null, null, null, null, null, null, null, null, null)),
+                null, unknownCompany, null, null, null, null, null, null, null, null, null, null, null)),
                 ErrorCode.NOT_FOUND);
         assertCode(() -> service().update(1L, new UpdateJobPositionRequest(
-                null, null, null, 40000, 10000, null, null, null, null, null, null, null)),
+                null, null, null, 40000, 10000, null, null, null, null, null, null, null, null)),
                 ErrorCode.BAD_REQUEST);
 
         service().update(1L, new UpdateJobPositionRequest(
-                null, NullNode.getInstance(), null, null, null, null, null, null, null, null, null, null));
+                null, NullNode.getInstance(), null, null, null, null, null, null, null, null, null, null, null));
         assertThat(job.getCompanyId()).isNull();
     }
 
@@ -336,8 +406,18 @@ class JobPositionServiceTest {
         when(companyMapper.selectById(5L)).thenReturn(company);
         when(applicationMapper.selectCount(any())).thenReturn(0L);
 
+        company.setIntro("公司简介");
+        company.setBusiness("广告与内容");
+        company.setIndustry("互联网");
+        company.setOwnershipType("PRIVATE");
+        company.setTags("[\"大厂\"]");
         var detail = service().detail(1L);
         assertThat(detail.companyName()).isEqualTo("字节跳动");
+        assertThat(detail.companyIntro()).isEqualTo("公司简介");
+        assertThat(detail.companyBusiness()).isEqualTo("广告与内容");
+        assertThat(detail.companyIndustry()).isEqualTo("互联网");
+        assertThat(detail.companyOwnershipType()).isEqualTo("PRIVATE");
+        assertThat(detail.companyTags()).containsExactly("大厂");
         assertThat(detail.rawText()).isNotBlank();
 
         service().delete(1L);

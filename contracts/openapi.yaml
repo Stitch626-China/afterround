@@ -2,7 +2,7 @@ openapi: 3.1.0
 
 info:
   title: 面后（AfterRound）API
-  version: 1.27.1
+  version: 1.28.0
   description: |
     **本文件是接口的唯一真实源。**
 
@@ -49,6 +49,8 @@ info:
       不可比原因的场景使用中文名，场景不同时不再附带逐场景模型比较；
       逐用例 `details` 补充分数阈值与标签相似度口径。
     - **1.27.1（结项修订）**：仅修订契约描述，补齐已实现状态与端点数；端点与 schema 不变。
+    - **1.28.0（岗位与公司资料增强）**：JD 导入新增可选 `companyImages`（公司介绍截图，与岗位截图分开）；
+      公司增加业务主体 / 行业 / 企业性质；岗位详情增加任职要求与公司资料，岗位更新支持任职要求。
     - 场景枚举 `LlmScene` 一次性定义全部 7 个场景（含 M2 未落地的预留项），避免后续扩展改动枚举。
       JD 结构化解析与简历对比总结未列入枚举，使用全局默认，不参与场景级绑定。
 
@@ -56,7 +58,7 @@ info:
     全部 110 个端点已实现，后端 `ContractCoverageTest` 对「契约端点 = 实际控制器端点」做双向全等校验。
     后续新增路径可先用路径级 `x-implemented: false` 标记「已定义、待实现」，
     实现完成后删除标记即自动纳入双向全等校验，无需维护例外清单。
-    产品版本 1.1.0 对应本契约 1.27.1；本次仅修订描述，端点与 schema 不变。
+    产品版本 1.1.0 对应本契约 1.27.1；1.28.0 为后续迭代契约，端点数量不变。
 
     ## 错误码补充（M2）
     - `40906` 公司名称已存在（`companies.name` UNIQUE）
@@ -1571,7 +1573,9 @@ paths:
       description: |
         - `file`、`text`、`images` 三选一，**不可同时为空**。
         - 文件支持 PDF / DOCX / DOC / TXT，≤ 5MB；截图支持 PNG / JPEG / WebP，最多 5 张，单张 ≤5MB。
+        - `companyImages` 为可选的**公司介绍截图**，与岗位 JD 截图分开上传，不参与三选一；最多 5 张，单张 ≤5MB。
         - 截图先走视觉模型提取 JD 原文，再进入结构化解析；原图不落库，只保存提取文本，`sourceType = IMAGE`。
+        - 公司介绍截图只用于提取公司简介 / 业务主体 / 行业 / 企业性质，不写入 JD 原文。
         - 当前模型不支持图片时返回 400，并提示改用文本粘贴。
         - 创建后立即返回，`parseStatus = PENDING`；前端轮询 `GET /api/job-positions/{jobPositionId}` 直到 `COMPLETED` / `FAILED`。
         - 解析调用走全局默认（JD 解析不属于 `LlmScene` 枚举），不参与场景级绑定。
@@ -1595,6 +1599,13 @@ paths:
                   type: array
                   maxItems: 5
                   description: JD 截图（与 file / text 三选一）；仅 PNG / JPEG / WebP，单张 ≤5MB
+                  items:
+                    type: string
+                    format: binary
+                companyImages:
+                  type: array
+                  maxItems: 5
+                  description: 公司介绍截图（可选，与 JD 导入同时提交，不参与三选一）；仅 PNG / JPEG / WebP，单张 ≤5MB
                   items:
                     type: string
                     format: binary
@@ -4353,6 +4364,18 @@ components:
         intro:
           type: [string, "null"]
           description: 公司介绍文本（用于 Offer 前景分析与复盘上下文）
+        business:
+          type: [string, "null"]
+          maxLength: 2000
+          description: 业务主体 / 主营业务
+        industry:
+          type: [string, "null"]
+          maxLength: 64
+          description: 行业 / 领域
+        ownershipType:
+          type: [string, "null"]
+          enum: [SOE, PRIVATE, FOREIGN, JOINT_VENTURE, OTHER, null]
+          description: 企业性质（国企 / 民企 / 外企 / 合资 / 其他）
         tags:
           type: array
           description: 公司标签
@@ -4381,6 +4404,16 @@ components:
         intro:
           type: [string, "null"]
           maxLength: 10000
+        business:
+          type: [string, "null"]
+          maxLength: 2000
+        industry:
+          type: [string, "null"]
+          maxLength: 64
+        ownershipType:
+          type: [string, "null"]
+          maxLength: 32
+          description: 企业性质（SOE / PRIVATE / FOREIGN / JOINT_VENTURE / OTHER）；空字符串表示清空
         tags:
           type: array
           items:
@@ -4397,6 +4430,16 @@ components:
         intro:
           type: [string, "null"]
           maxLength: 10000
+        business:
+          type: [string, "null"]
+          maxLength: 2000
+        industry:
+          type: [string, "null"]
+          maxLength: 64
+        ownershipType:
+          type: [string, "null"]
+          maxLength: 32
+          description: 企业性质（SOE / PRIVATE / FOREIGN / JOINT_VENTURE / OTHER）；空字符串表示清空
         tags:
           type: array
           items:
@@ -4530,6 +4573,30 @@ components:
             responsibility:
               type: [string, "null"]
               description: 职责摘要
+            requirements:
+              type: [string, "null"]
+              description: 任职要求摘要（硬性条件与加分项）
+            companyIntro:
+              type: [string, "null"]
+              description: 关联公司简介
+            companyBusiness:
+              type: [string, "null"]
+              description: 关联公司业务主体 / 主营业务
+            companyIndustry:
+              type: [string, "null"]
+              description: 关联公司行业 / 领域
+            companyOwnershipType:
+              type: [string, "null"]
+              enum: [SOE, PRIVATE, FOREIGN, JOINT_VENTURE, OTHER, null]
+              description: 关联公司企业性质
+            companyRawText:
+              type: [string, "null"]
+              description: 公司介绍截图的 OCR 原文（未上传公司介绍图时为 null）
+            companyTags:
+              type: array
+              description: 关联公司标签
+              items:
+                type: string
             parseError:
               type: [string, "null"]
               description: 解析失败原因（截断至 500 字）
@@ -4578,6 +4645,9 @@ components:
             type: string
             maxLength: 64
         responsibility:
+          type: [string, "null"]
+          maxLength: 5000
+        requirements:
           type: [string, "null"]
           maxLength: 5000
         status:
@@ -6753,7 +6823,7 @@ components:
       properties:
         label:
           type: string
-          description: 渠道名 / 公司类型
+          description: 渠道名 / 公司行业
           example: BOSS
         applications:
           type: integer
@@ -6903,7 +6973,7 @@ components:
             $ref: '#/components/schemas/InsightFunnelGroup'
         companyTypes:
           type: array
-          description: 按公司类型对比；类型取公司标签首项，未标注归入「未标注」
+          description: 按公司行业对比；行业取公司资料中的行业字段，缺失时回退公司标签首项，未标注归入「未标注」
           items:
             $ref: '#/components/schemas/InsightFunnelGroup'
         improvements:

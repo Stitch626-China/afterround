@@ -78,6 +78,13 @@ test('岗位库：列表筛选、行情洞察与批量删除', async ({ page }) 
 
   await page.goto('/jobs')
   await expect(page.getByText('Java 后端开发工程师')).toBeVisible()
+
+  // 导入面板：岗位 JD 图与公司介绍图分开上传
+  await page.getByRole('button', { name: '导入 JD' }).click()
+  await page.getByRole('button', { name: '截图', exact: true }).click()
+  await expect(page.getByText('公司介绍截图（可选）')).toBeVisible()
+  await expect(page.getByText('添加岗位 JD 截图')).toBeVisible()
+  await page.getByRole('button', { name: '收起导入' }).click()
   await expect(page.locator('.list').getByText('淘汰').first()).toBeVisible()
   await expect(page.locator('.list').getByText('备注：二面已约')).toBeVisible()
   await expect(page.locator('.list').getByText('20-30K').first()).toBeVisible()
