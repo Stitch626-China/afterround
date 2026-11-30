@@ -24,3 +24,9 @@
 - 契约 lint：1.27.0，0 error / 0 warning。
 - 后端：300 tests，0 failures / 0 errors / 0 skipped，JaCoCo 通过。
 - 前端：构建 + Vitest 42；Playwright 24 passed。
+
+## 验收结论
+
+- 2026-11-30 用户确认 A-01~A-05 五项修复全部通过，验收关闭。
+- 验收环境已关闭：前端 5173、后端 8080、验收库容器 `jobpilot-verify-pg`（`Exited (0)`）。
+- 未处理项：后端根路径 `/` 仍返回 50000（无首页路由，`NoResourceFoundException` 被当作未预期异常）；当前不影响前端与 API 使用，如需改为 404 再单独处理。
