@@ -16,7 +16,7 @@ import reactor.core.publisher.Mono;
 
 /**
  * OpenAI 兼容 ASR 客户端：{@code POST {baseUrl}/audio/transcriptions}，multipart 上传文件，
- * 返回 JSON {@code {"text":"..."}}。baseUrl 需与 LLM 一样包含 {@code /v1}。
+ * 返回 JSON {@code {"text":"..."}}。baseUrl 通常以 {@code /v1} 结尾，按厂商文档填写。
  */
 @Component
 public class OpenAiCompatibleAsrClient implements AsrClient {

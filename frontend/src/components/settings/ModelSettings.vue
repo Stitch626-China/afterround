@@ -469,9 +469,12 @@ onMounted(load)
         <input v-model="providerForm.label" placeholder="公司内网网关" required />
       </label>
       <label>
-        <span>Base URL（含 /v1）</span>
-        <input v-model="providerForm.baseUrl" placeholder="http://host:3000/v1" required />
+        <span>Base URL（按厂商文档填写，多数以 /v1 结尾）</span>
+        <input v-model="providerForm.baseUrl" placeholder="https://api.deepseek.com/v1 或 https://api.deepseek.com" required />
       </label>
+      <p class="muted" style="margin: -4px 0 4px; font-size: 12px;">
+        客户端会在 Base URL 后追加 <code>/chat/completions</code> 与 <code>/models</code>，请填写到厂商文档给出的 API 地址；带不带 <code>/v1</code> 以厂商要求为准。
+      </p>
       <label>
         <span>API Key {{ editingKey ? '（留空保持不变）' : '' }}</span>
         <input v-model="providerForm.apiKey" type="password" :required="!editingKey" placeholder="sk-..." />

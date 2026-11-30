@@ -76,7 +76,7 @@ app:
     timeout-seconds: ${EVAL_TIMEOUT_SECONDS:300}
     repeat: ${EVAL_REPEAT:1}
   asr:
-    # OpenAI 兼容 /audio/transcriptions；base-url 需包含 /v1；未配置时音频复盘返回可操作提示
+    # OpenAI 兼容 /audio/transcriptions；base-url 通常以 /v1 结尾，按厂商文档填写；未配置时音频复盘返回可操作提示
     base-url: ${ASR_BASE_URL:}
     api-key: ${ASR_API_KEY:}
     model: ${ASR_MODEL:whisper-1}
