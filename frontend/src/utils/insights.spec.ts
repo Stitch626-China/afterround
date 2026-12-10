@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { InsightSample } from '@/api/insights'
-import { barWidth, deltaText, pct, sampleHint, sampleText } from './insights'
+import { barWidth, deltaText, failTone, pct, sampleHint, sampleText } from './insights'
 
 const sample = (overrides: Partial<InsightSample> = {}): InsightSample => ({
   applications: 10,
@@ -34,5 +34,12 @@ describe('insights utils', () => {
     expect(deltaText(-2)).toBe('-2')
     expect(deltaText(0)).toBe('0')
     expect(deltaText(null)).toBe('—')
+  })
+
+  it('失败率按阈值分档', () => {
+    expect(failTone(0.1)).toBe('primary')
+    expect(failTone(0.2)).toBe('warning')
+    expect(failTone(0.5)).toBe('danger')
+    expect(failTone(null)).toBe('primary')
   })
 })

@@ -312,8 +312,8 @@ onMounted(load)
                 <th>左状态</th>
                 <th>右状态</th>
                 <th>变化</th>
-                <th v-if="scoreApplicable" title="右减左；取漂移最大的分数字段">分差（右−左）</th>
-                <th v-if="tagApplicable" title="0=完全不同，1=完全一致；&lt;0.7 记为标签变化">标签相似度</th>
+                <th v-if="scoreApplicable" class="num" title="右减左；取漂移最大的分数字段">分差（右−左）</th>
+                <th v-if="tagApplicable" class="num" title="0=完全不同，1=完全一致；&lt;0.7 记为标签变化">标签相似度</th>
                 <th>说明</th>
               </tr>
             </thead>
@@ -327,8 +327,8 @@ onMounted(load)
                     {{ changeLabel(change) }}
                   </span>
                 </td>
-                <td v-if="scoreApplicable">{{ scoreDeltaLabel(item.scoreDelta) }}</td>
-                <td v-if="tagApplicable">{{ tagLabel(item.tagJaccard) }}</td>
+                <td v-if="scoreApplicable" class="num">{{ scoreDeltaLabel(item.scoreDelta) }}</td>
+                <td v-if="tagApplicable" class="num">{{ tagLabel(item.tagJaccard) }}</td>
                 <td class="case-detail">{{ item.details ?? '' }}</td>
               </tr>
             </tbody>

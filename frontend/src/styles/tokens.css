@@ -48,7 +48,7 @@
 
   /* 字号梯度：hero 只给核心数字，600 只给标题与 hero */
   --fs-hero: 32px;
-  --fs-h1: 20px;
+  --fs-h1: 22px;
   --fs-h2: 15px;
   --fs-h3: 13.5px;
   --fs-body: 13.5px;

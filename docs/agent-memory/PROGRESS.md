@@ -7,10 +7,11 @@
 
 - 产品：面后（AfterRound），个人求职档案与决策系统（真实面试复盘 → 跨场归因 → 改进闭环 → Offer 决策）
 - 形态：个人自用版，免登录、单用户，本地 Docker Compose
-- 阶段：**v1.1.0 结项稳定版（2026-11-30）**；M1 / M2 / M3 与 P1-P3 全部完成；需求文档 **v1.24**，契约 **1.28.0**（**110 端点全部实现**）；后端 **307 tests**（CI 含真实 PostgreSQL 集成测试，本机无 Docker 时 36 个跳过），前端 Vitest **42**、Playwright **24**；CI run `46369488497` 三 job 全绿；tag `v1.1.0` 与 GitHub Release 已创建；保留 2026-11-25 的 v1.0.0 预览版
+- 阶段：**v1.1.0 结项稳定版（2026-11-30）**；M1 / M2 / M3 与 P1-P3 全部完成；需求文档 **v1.25**，契约 **1.28.0**（**110 端点全部实现**）；后端 **307 tests**（CI 含真实 PostgreSQL 集成测试，本机无 Docker 时 36 个跳过），前端 Vitest **43**、Playwright **24**；CI run `46369488497` 三 job 全绿；tag `v1.1.0` 与 GitHub Release 已创建；保留 2026-11-25 的 v1.0.0 预览版
 
 ## 当前状态
 
+- **纸墨信息秩序补强（2026-12-10，DSL-WORKPC）**：B 组四项落地——① 场景绑定收敛：设置抽屉取消「场景模型」Tab，只留「模型服务 / 外观」，底部入口跳 LLM 工作台，删除 `SceneSettings.vue`；② 页标题统一为 h1 22px：岗位详情、复盘详情、模拟面试、简历对比、报告样板；③ 洞察配色：知识点失败率按 <20% 中性 / <50% 警示 / ≥50% 危险分档，失分类型频次改用 `--chart-1`；④ 表格数值列统一 `.table .num` 右对齐 + `tabular-nums`（洞察三表、调用统计两表、评测用例表、基线对比表）。需求文档升 v1.25，README 同步。验证：前端构建通过；Vitest **43 passed**；Playwright **24 passed**。
 - **纸墨可读性补强（2026-12-10，DSL-WORKPC）**：浅色 `--text-3` 回到 `#6F6A61`（纸白 4.93:1），`--warning` 加深到 `#8F5609`（浅底 5.36:1）；暗色拆出 `--primary`（文字/链接 `#8FA9CE`）/ `--primary-solid`（按钮 `#3B6BDB`）/ `--on-primary`，白字按钮 4.87:1；`--measure-read` 落到报告建议、复盘逐题、面试点评；侧栏分组 11.5px、版本号 v1.1.0。需求文档升 v1.24。验证：`npm run build` 通过，对比度脚本全部 ≥4.5:1，`/preview/report` 明暗截图核对。
 - **JD 解析增强与岗位交互打磨（2026-11-30，HOMEPC）**：契约升 **1.28.0**——JD 导入新增可选 `companyImages`（公司介绍截图，与岗位 JD 图分开），公司增加 `business` / `industry` / `ownershipType`，岗位详情增加 `requirements` 与公司资料字段；Flyway **V14** 落地新列。JD 解析 Prompt 升 `jd-parse-v2`，新增任职要求与公司字段，公司介绍材料通过 `{{companyText}}` 注入，旧 DB 模板缺占位符时自动追加。公司按名复用/新建时**只补空白字段**，不覆盖用户已填内容；洞察「公司类型」改为按 `industry` 分组、旧数据回退 `tags[0]`。前端岗位库拆出「岗位 JD 截图 / 公司介绍截图（可选）」两个上传区，新增 `useNotice`（成功提示 4 秒消失、错误保留），导入/保存中锁定按钮，校验提示就近，列表重试 loading；岗位详情新增任职要求与公司资料编辑（简介 / 业务主体 / 行业 / 企业性质 / 标签），公司级保存、切换公司前确认未保存修改。验证：契约 lint 0/0；后端 **307 tests、0 failures / 0 errors、36 个 Docker 集成测试跳过**（`-Djacoco.skip=true` BUILD SUCCESS）；前端构建 + Vitest **42**、Playwright **24 E2E**；本机 V14 迁移 success；合成 JD 实测解析出任职要求、公司简介/业务主体/行业/企业性质并已清理测试数据。
 - **评测语料公私拆分与本机个人环境（2026-11-30，HOMEPC）**：将真实 27 份语料与 3 份历史基线移出公开仓库，备份到 `D:\AfterRoundData\llm-eval\`（cases 81 文件 / baselines 3 文件，SHA-256 多重集一致）；公开仓库仅保留 4 份合成样例（简历 1 / JD 1 / 复盘 2）。`EvalSceneCatalog` 支持 `app.eval.corpus-dir`（`EVAL_CORPUS_DIR`）优先加载仓库外私有语料，未配置回退 classpath；`LegacyBaselineImporter` 增加 case 集合一致性校验，不一致跳过并告警；CLI `LlmEvalTest` 同步支持 `EVAL_CORPUS_DIR` / `EVAL_BASELINE_DIR`；工作台「全量 N 例」改为按实际语料动态显示。测试同步改为公开样例（`EvalCorpusTest` 4 份 + 外部目录加载、`EvalRunnerTest` 外部临时目录、`LegacyBaselineImporterTest` 合成基线 4 case）。验证：本机 PG18 + 外部语料启动，`/api/llm/eval/scenes` 返回 resume 10 / jd 9 / review 8，日志「已从外部目录加载评测语料 27 份」；后端 `mvn test` **302 tests、0 failures / 0 errors、35 个 Docker 集成测试跳过**（`-Djacoco.skip=true` BUILD SUCCESS）；前端构建 + Vitest **42**；公开语料隐私扫描无手机号 / 邮箱 / 身份证 / 真实公司学校姓名。
@@ -117,7 +118,7 @@
 2. **P2 评测运行器已完成（2026-11-27）**：契约 1.23.0（106 端点）；后端 273 tests；前端构建 + Vitest 41；Playwright 评测用例待本机执行（沙箱拒绝 Edge 用户目录访问）。
 3. **P1 LLM 工作台已完成（2026-11-27）**：提示词 12 组查看 / 草稿 / 发布 / 回滚 / 历史 / diff / 恢复内置；全局与场景绑定内联保存；调用统计迁入；发布不自动跑评测。契约 1.22.0（101 端点）；后端 261 tests、前端 Vitest 36 + Playwright 21 全绿。
 3. **完整性项已清零（2026-11-26）**：投递链路（FR8.1 / FR8.2 / FR2.5）、FR5.2 / FR5.3 / FR8.4 / FR6.7、FR5.1、FR5.6、FR5.8、FR1.7 轨二、NFR6 调用统计、NFR7 音频可选清理全部补齐；对照表无待补缺口。全量核查后修复契约漏记 `keyword`、音频清理时机、行情淘汰过滤、搜索空态等 8 处问题。后续转入真实使用反馈驱动的迭代。
-4. **前端「纸墨」已全量推广（2026-11-24）**：全站页面与设置抽屉均套用共享层，用户评审样板通过后一次完成；后续只在用户提出视觉问题时定点微调，不再批量改样式。
+4. **前端「纸墨」已全量推广（2026-11-24）**：全站页面与设置抽屉均套用共享层，用户评审样板通过后一次完成；后续只在用户提出视觉问题时定点微调，不再批量改样式。2026-12-10 完成 A 组（对比度 / 阅读宽度）与 B 组（入口收敛 / 标题 / 洞察配色 / 数值列）两轮定点补强，仍维持「评审后定点改」节奏。
 5. **M3-d 收口（已完成，2026-11-25）**：技术回归、命名、README、脱敏、演示材料与公开仓库均已完成；LICENSE 保持不加（README 已声明保留所有权利），中国商标网未查。
 6. **M2 用户验收（暂停，可继续）**：验收库容器 5433 仍在运行，后端按需启动；M2 两批功能已实现并修复验收问题。F3 模拟面试后续只保留为可选练习。
 7. **公开仓库（已完成，2026-11-25）**：仓库已设为 PUBLIC 并开启 Secret Scanning / Push Protection / Dependabot（自动 Security Updates 关闭）；演示数据种子 `scripts/seed-demo.mjs` 已完成并验证；后续根据反馈迭代 README 与演示材料，可选补 v1.0.0 tag / Release、social preview 与 Pin。

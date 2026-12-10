@@ -81,7 +81,7 @@ const report: ResumeAnalysisReport = {
 <template>
   <div class="page">
     <header class="preview-head">
-      <h2>分析报告 · 视觉样板</h2>
+      <h1>分析报告 · 视觉样板</h1>
       <p>仅开发环境可用（/preview/report），用于评审信息层级、五维条与排版，不接入后端。</p>
     </header>
     <ReportContent :report="report" />
@@ -93,10 +93,6 @@ const report: ResumeAnalysisReport = {
   display: flex;
   flex-direction: column;
   gap: var(--space-5);
-}
-
-.preview-head h2 {
-  font-size: 18px;
 }
 
 .preview-head p {

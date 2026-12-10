@@ -479,7 +479,7 @@ onBeforeUnmount(() => {
     <template v-else>
       <header class="page-head">
         <div>
-          <h2 class="title">{{ job.title || '未命名岗位' }}</h2>
+          <h1 class="title">{{ job.title || '未命名岗位' }}</h1>
           <p class="meta">
             {{ [job.companyName, job.city, job.experience, job.education].filter(Boolean).join(' · ') || '结构化信息待补全' }}
           </p>

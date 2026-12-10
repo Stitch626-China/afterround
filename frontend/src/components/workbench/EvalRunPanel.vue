@@ -465,8 +465,8 @@ onBeforeUnmount(stopPolling)
                 <th>状态</th>
                 <th>L1</th>
                 <th>L2</th>
-                <th>tokens</th>
-                <th>耗时</th>
+                <th class="num">tokens</th>
+                <th class="num">耗时</th>
                 <th>说明</th>
               </tr>
             </thead>
@@ -485,8 +485,8 @@ onBeforeUnmount(stopPolling)
                 <td :title="item.l2Passed == null ? '该用例没有 L2 断言，或历史基线无明细' : ''">
                   {{ item.l2Passed == null ? '不适用' : item.l2Passed ? '通' : '败' }}
                 </td>
-                <td>{{ item.tokens ?? '—' }}</td>
-                <td>{{ formatDuration(item.elapsedMs) }}</td>
+                <td class="num">{{ item.tokens ?? '—' }}</td>
+                <td class="num">{{ formatDuration(item.elapsedMs) }}</td>
                 <td class="case-error">{{ item.error ?? '' }}</td>
               </tr>
             </tbody>

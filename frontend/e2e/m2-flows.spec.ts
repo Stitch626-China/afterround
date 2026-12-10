@@ -186,29 +186,22 @@ test('简历对比：展示分数变化、五维差异与版本不一致提示',
   await expect(page.getByText('Go 后端')).toBeVisible()
 })
 
-test('设置抽屉：场景级模型绑定与恢复全局', async ({ page }) => {
+test('工作台：场景级模型绑定', async ({ page }) => {
   const scenes = [
-    { scene: 'RESUME_ANALYZE', label: '简历分析', inherited: true, effectiveProviderKey: 'stub', effectiveModel: 'm' },
-    { scene: 'CHAT', label: '模型对话', inherited: true, effectiveProviderKey: 'stub', effectiveModel: 'm' },
-    { scene: 'JOB_MATCH', label: '岗位匹配', inherited: true, effectiveProviderKey: 'stub', effectiveModel: 'm' },
-    { scene: 'INTERVIEW_QUESTION', label: '模拟面试出题', inherited: true, effectiveProviderKey: 'stub', effectiveModel: 'm' },
-    { scene: 'INTERVIEW_EVALUATE', label: '模拟面试评估', inherited: true, effectiveProviderKey: 'stub', effectiveModel: 'm' },
-    { scene: 'OFFER_ANALYZE', label: 'Offer 分析', inherited: true, effectiveProviderKey: 'stub', effectiveModel: 'm' },
-    { scene: 'REVIEW_ANALYZE', label: '复盘分析', inherited: true, effectiveProviderKey: 'stub', effectiveModel: 'm' },
+    { scene: 'RESUME_ANALYZE', label: '简历分析', inherited: true, providerKey: null, model: null },
+    { scene: 'REVIEW_ANALYZE', label: '复盘分析', inherited: true, providerKey: null, model: null },
   ]
   let bound = false
   let putPayload: { providerKey: string; model: string } | null = null
 
-  await page.route(/\/api\/resumes\?page=/, (route) =>
-    route.fulfill(ok({ items: [], total: 0, page: 1, size: 20 })),
+  await page.route('**/api/llm/prompts', (route) => route.fulfill(ok([])))
+  await page.route('**/api/llm/global', (route) =>
+    route.fulfill(ok({ defaultProviderKey: 'stub', defaultModel: 'm' })),
   )
   await page.route('**/api/llm/scenes', (route) => {
-    if (route.request().method() === 'PUT') {
-      return route.fulfill(ok({ ...scenes[0], inherited: false, providerKey: 'stub', model: 'm' }))
-    }
     const data = scenes.map((scene) =>
       bound && scene.scene === 'RESUME_ANALYZE'
-        ? { ...scene, inherited: false, providerKey: 'stub', model: 'm', updatedAt: '2026-11-18T10:00:00Z' }
+        ? { ...scene, inherited: false, providerKey: 'stub', model: 'm' }
         : scene,
     )
     return route.fulfill(ok(data))
@@ -237,19 +230,15 @@ test('设置抽屉：场景级模型绑定与恢复全局', async ({ page }) => 
     ),
   )
 
-  await page.goto('/resumes')
-  await page.getByRole('button', { name: '设置', exact: true }).click()
-  await page.getByRole('button', { name: '场景模型' }).click()
+  await page.goto('/llm-workbench?tab=models')
+  await expect(page.getByRole('heading', { name: 'LLM 工作台' })).toBeVisible()
 
-  const resumeScene = page.locator('.row').filter({ hasText: '简历分析' })
-  await expect(resumeScene.getByText('继承全局')).toBeVisible()
-
-  await resumeScene.getByRole('button', { name: '绑定模型' }).click()
-  await resumeScene.locator('.editor select').first().selectOption('stub')
-  await expect(resumeScene.locator('.editor select').nth(1)).toHaveValue('m')
-  await resumeScene.getByRole('button', { name: '保存' }).click()
+  const resumeScene = page.locator('.binding .row').filter({ hasText: '简历分析' })
+  await resumeScene.getByLabel('简历分析 Provider').selectOption('stub')
+  await expect(resumeScene.getByLabel('简历分析 模型')).toHaveValue('m')
+  await page.getByRole('button', { name: '保存修改' }).click()
 
   await expect.poll(() => putPayload).toEqual({ providerKey: 'stub', model: 'm' })
-  await expect(resumeScene.getByText('已绑定')).toBeVisible()
-  await expect(page.getByText('场景绑定已保存，下一次调用立即生效')).toBeVisible()
+  await expect(page.getByText('模型配置已保存，下一次调用立即生效')).toBeVisible()
+  await expect(resumeScene.getByText('生效：stub · m')).toBeVisible()
 })

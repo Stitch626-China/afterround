@@ -1,12 +1,11 @@
 <script setup lang="ts">
 /**
  * 设置抽屉（§6.10）：左下角齿轮唤起，右侧滑出，不打断当前页面。
- * 三个 Tab：模型服务 / 场景模型 / 外观；调用统计已迁至 LLM 工作台。
+ * 两个 Tab：模型服务 / 外观；场景绑定与调用统计统一在 LLM 工作台。
  */
 import { onBeforeUnmount, onMounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import ModelSettings from './ModelSettings.vue'
-import SceneSettings from './SceneSettings.vue'
 import AppearanceSettings from './AppearanceSettings.vue'
 import { settingsTab, type SettingsTab } from '@/composables/useSettings'
 
@@ -59,18 +58,16 @@ onBeforeUnmount(() => {
 
           <nav class="tabs">
             <button type="button" :class="{ active: settingsTab === 'model' }" @click="selectTab('model')">模型服务</button>
-            <button type="button" :class="{ active: settingsTab === 'scene' }" @click="selectTab('scene')">场景模型</button>
             <button type="button" :class="{ active: settingsTab === 'appearance' }" @click="selectTab('appearance')">外观</button>
           </nav>
 
           <div class="drawer-body">
             <ModelSettings v-if="settingsTab === 'model'" @navigate="openChat" />
-            <SceneSettings v-else-if="settingsTab === 'scene'" />
             <AppearanceSettings v-else />
           </div>
 
           <footer class="drawer-foot">
-            <button type="button" class="link" @click="openWorkbench">调用统计已迁至 LLM 工作台</button>
+            <button type="button" class="link" @click="openWorkbench">场景绑定与调用统计已迁至 LLM 工作台</button>
           </footer>
         </aside>
       </div>

@@ -287,6 +287,12 @@
     text-align: left;
   }
 
+  /* 数值列：右对齐 + 等宽数字，便于纵向比较 */
+  .table .num {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+
   .table tbody tr:hover {
     background: var(--surface-muted);
   }

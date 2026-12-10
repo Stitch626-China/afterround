@@ -16,6 +16,12 @@ export function barWidth(value: number | null | undefined): string {
   return `${Math.round(bounded * 100)}%`
 }
 
+/** 失败率分档：<20% 中性、<50% 警示、≥50% 危险，避免整表一片红。 */
+export function failTone(rate: number | null | undefined): 'primary' | 'warning' | 'danger' {
+  const value = rate ?? 0
+  return value < 0.2 ? 'primary' : value < 0.5 ? 'warning' : 'danger'
+}
+
 export function sampleText(sample: InsightSample): string {
   return `已确认复盘 ${sample.confirmedReviews} 份 · 门槛 ${sample.minimum} 份`
 }

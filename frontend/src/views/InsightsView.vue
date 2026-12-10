@@ -20,6 +20,7 @@ import {
   INSIGHT_WINDOWS,
   barWidth,
   deltaText,
+  failTone,
   pct,
   sampleHint,
   sampleText,
@@ -276,7 +277,7 @@ onMounted(() => {
                 </span>
               </div>
               <div class="bar">
-                <div class="bar-fill danger" :style="{ width: barWidth(item.failRate) }" />
+                <div :class="['bar-fill', failTone(item.failRate)]" :style="{ width: barWidth(item.failRate) }" />
               </div>
               <strong class="metric-value numeric">{{ pct(item.failRate) }}</strong>
               <span v-if="!item.sufficient" class="tag">样本不足</span>
@@ -440,11 +441,11 @@ onMounted(() => {
             <thead>
               <tr>
                 <th>简历版本</th>
-                <th>投递</th>
-                <th>面试</th>
-                <th>Offer</th>
-                <th>邀约率</th>
-                <th>通过率</th>
+                <th class="num">投递</th>
+                <th class="num">面试</th>
+                <th class="num">Offer</th>
+                <th class="num">邀约率</th>
+                <th class="num">通过率</th>
               </tr>
             </thead>
             <tbody>
@@ -453,11 +454,11 @@ onMounted(() => {
                   {{ row.fileName || '未指定简历' }}
                   <span v-if="!row.sufficient" class="tag">样本不足</span>
                 </td>
-                <td>{{ row.applications }}</td>
-                <td>{{ row.interviews }}</td>
-                <td>{{ row.offers }}</td>
-                <td>{{ pct(row.interviewRate) }}</td>
-                <td>{{ pct(row.passRate) }}</td>
+                <td class="num">{{ row.applications }}</td>
+                <td class="num">{{ row.interviews }}</td>
+                <td class="num">{{ row.offers }}</td>
+                <td class="num">{{ pct(row.interviewRate) }}</td>
+                <td class="num">{{ pct(row.passRate) }}</td>
               </tr>
             </tbody>
           </table>
@@ -477,11 +478,11 @@ onMounted(() => {
               <thead>
                 <tr>
                   <th>渠道</th>
-                  <th>投递</th>
-                  <th>面试</th>
-                  <th>Offer</th>
-                  <th>邀约率</th>
-                  <th>Offer 率</th>
+                  <th class="num">投递</th>
+                  <th class="num">面试</th>
+                  <th class="num">Offer</th>
+                  <th class="num">邀约率</th>
+                  <th class="num">Offer 率</th>
                 </tr>
               </thead>
               <tbody>
@@ -490,11 +491,11 @@ onMounted(() => {
                     {{ row.label }}
                     <span v-if="!row.sufficient" class="tag">样本不足</span>
                   </td>
-                  <td>{{ row.applications }}</td>
-                  <td>{{ row.interviews }}</td>
-                  <td>{{ row.offers }}</td>
-                  <td>{{ pct(row.interviewRate) }}</td>
-                  <td>{{ pct(row.offerRate) }}</td>
+                  <td class="num">{{ row.applications }}</td>
+                  <td class="num">{{ row.interviews }}</td>
+                  <td class="num">{{ row.offers }}</td>
+                  <td class="num">{{ pct(row.interviewRate) }}</td>
+                  <td class="num">{{ pct(row.offerRate) }}</td>
                 </tr>
               </tbody>
             </table>
@@ -508,11 +509,11 @@ onMounted(() => {
               <thead>
                 <tr>
                   <th>公司行业</th>
-                  <th>投递</th>
-                  <th>面试</th>
-                  <th>Offer</th>
-                  <th>邀约率</th>
-                  <th>Offer 率</th>
+                  <th class="num">投递</th>
+                  <th class="num">面试</th>
+                  <th class="num">Offer</th>
+                  <th class="num">邀约率</th>
+                  <th class="num">Offer 率</th>
                 </tr>
               </thead>
               <tbody>
@@ -521,11 +522,11 @@ onMounted(() => {
                     {{ row.label }}
                     <span v-if="!row.sufficient" class="tag">样本不足</span>
                   </td>
-                  <td>{{ row.applications }}</td>
-                  <td>{{ row.interviews }}</td>
-                  <td>{{ row.offers }}</td>
-                  <td>{{ pct(row.interviewRate) }}</td>
-                  <td>{{ pct(row.offerRate) }}</td>
+                  <td class="num">{{ row.applications }}</td>
+                  <td class="num">{{ row.interviews }}</td>
+                  <td class="num">{{ row.offers }}</td>
+                  <td class="num">{{ pct(row.interviewRate) }}</td>
+                  <td class="num">{{ pct(row.offerRate) }}</td>
                 </tr>
               </tbody>
             </table>
@@ -825,12 +826,16 @@ onMounted(() => {
   border-radius: 999px;
 }
 
+.bar-fill.primary {
+  background: var(--primary);
+}
+
 .bar-fill.danger {
   background: var(--danger);
 }
 
 .bar-fill.chart {
-  background: var(--chart-3);
+  background: var(--chart-1);
 }
 
 .bar-fill.warning {

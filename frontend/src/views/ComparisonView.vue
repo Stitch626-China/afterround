@@ -100,7 +100,7 @@ onMounted(load)
     <button type="button" class="back" @click="back">← 返回简历中心</button>
 
     <header>
-      <h2>简历版本对比</h2>
+      <h1>简历版本对比</h1>
       <p class="lead">
         选择两份已完成分析的简历，查看分数、五维、优势短板与岗位方向的变化；点评由模型生成，失败时只展示本地对比。
       </p>
@@ -279,10 +279,6 @@ onMounted(load)
 
 .back:hover {
   color: var(--text);
-}
-
-h2 {
-  font-size: var(--fs-h1);
 }
 
 .lead {

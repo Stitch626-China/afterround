@@ -370,13 +370,13 @@ onBeforeUnmount(stopPolling)
     <header class="page-head">
       <div>
         <RouterLink to="/reviews" class="back">← 返回复盘列表</RouterLink>
-        <h2 v-if="detail" class="title">
+        <h1 v-if="detail" class="title">
           {{ detail.jobTitle || detail.companyName || '未关联岗位' }}
           <span v-if="detail.roundNo" class="sub">
             第 {{ detail.roundNo }} 轮
             {{ detail.roundType ? ROUND_TYPE_TEXT[detail.roundType] ?? detail.roundType : '' }}
           </span>
-        </h2>
+        </h1>
       </div>
       <div v-if="detail" class="head-actions">
         <button v-if="canAnalyze" type="button" class="btn ghost" :disabled="busy" @click="reanalyze">

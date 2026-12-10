@@ -287,7 +287,7 @@ onBeforeUnmount(() => {
     <div class="room-head">
       <div>
         <button type="button" class="back" @click="router.push('/interviews')">← 返回面试列表</button>
-        <h2>{{ detail?.directionLabel ?? '模拟面试' }}</h2>
+        <h1>{{ detail?.directionLabel ?? '模拟面试' }}</h1>
         <p class="meta">{{ refs() }}</p>
       </div>
       <div class="head-status">
@@ -550,7 +550,7 @@ onBeforeUnmount(() => {
   color: var(--primary);
 }
 
-.room-head h2 {
+.room-head h1 {
   margin-top: var(--space-2);
   font-size: var(--fs-h1);
 }

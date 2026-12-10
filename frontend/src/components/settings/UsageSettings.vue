@@ -119,10 +119,10 @@ onMounted(() => void load(30))
             <thead>
               <tr>
                 <th>场景</th>
-                <th>调用</th>
-                <th>成功率</th>
-                <th>token</th>
-                <th>平均耗时</th>
+                <th class="num">调用</th>
+                <th class="num">成功率</th>
+                <th class="num">token</th>
+                <th class="num">平均耗时</th>
               </tr>
             </thead>
             <tbody>
@@ -130,10 +130,10 @@ onMounted(() => void load(30))
                 <td>
                   {{ scene.label }}<span class="key">{{ scene.scene }}</span>
                 </td>
-                <td>{{ scene.calls }}</td>
-                <td>{{ percent(scene.successRate) }}</td>
-                <td>{{ scene.totalTokens.toLocaleString() }}</td>
-                <td>{{ scene.avgDurationMs }} ms</td>
+                <td class="num">{{ scene.calls }}</td>
+                <td class="num">{{ percent(scene.successRate) }}</td>
+                <td class="num">{{ scene.totalTokens.toLocaleString() }}</td>
+                <td class="num">{{ scene.avgDurationMs }} ms</td>
               </tr>
             </tbody>
           </table>
@@ -146,16 +146,16 @@ onMounted(() => void load(30))
               <tr>
                 <th>Provider</th>
                 <th>模型</th>
-                <th>调用</th>
-                <th>token</th>
+                <th class="num">调用</th>
+                <th class="num">token</th>
               </tr>
             </thead>
             <tbody>
               <tr v-for="model in usage.models" :key="`${model.providerKey}/${model.model}`">
                 <td>{{ model.providerKey || '—' }}</td>
                 <td>{{ model.model || '—' }}</td>
-                <td>{{ model.calls }}</td>
-                <td>{{ model.totalTokens.toLocaleString() }}</td>
+                <td class="num">{{ model.calls }}</td>
+                <td class="num">{{ model.totalTokens.toLocaleString() }}</td>
               </tr>
             </tbody>
           </table>
