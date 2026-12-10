@@ -779,6 +779,7 @@ onMounted(() => {
 
 .summary-text {
   margin: 0;
+  max-width: var(--measure-read);
   color: var(--text-2);
   line-height: 1.7;
 }

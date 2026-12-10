@@ -17,15 +17,18 @@
   /* 文本 */
   --text: #1b1a17;
   --text-2: #56524a;
-  --text-3: #8c877d;
+  --text-3: #6f6a61;
 
   /* 主色与语义色（语义色仅用于状态，不做装饰） */
   --primary: #243b63;
-  --primary-hover: #1b2e4e;
   --primary-soft: #eef1f6;
+  /* 实心主按钮独立取色，保证暗色下白字对比度 */
+  --primary-solid: #243b63;
+  --primary-solid-hover: #1b2e4e;
+  --on-primary: #ffffff;
   --success: #1f7a5c;
   --success-soft: #ebf4f0;
-  --warning: #a9660f;
+  --warning: #8f5609;
   --warning-soft: #faf1e4;
   --danger: #b3382c;
   --danger-soft: #fbefed;
@@ -102,9 +105,11 @@
   --text-2: #b3ada1;
   --text-3: #8b857a;
 
-  --primary: #4c7df0;
-  --primary-hover: #6690f2;
+  --primary: #8fa9ce;
   --primary-soft: #1b2740;
+  --primary-solid: #3b6bdb;
+  --primary-solid-hover: #2f5fcc;
+  --on-primary: #ffffff;
   --success: #4fb08c;
   --success-soft: #12251f;
   --warning: #d29a4a;

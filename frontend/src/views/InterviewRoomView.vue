@@ -899,6 +899,7 @@ onBeforeUnmount(() => {
 .review-key,
 .review-skip {
   margin: var(--space-1) 0 0;
+  max-width: var(--measure-read);
   font-size: var(--fs-sm);
   color: var(--text-2);
   white-space: pre-wrap;

@@ -774,6 +774,7 @@ onBeforeUnmount(stopPolling)
 
 .q-text {
   margin: 6px 0 0;
+  max-width: var(--measure-read);
   color: var(--text-2);
   font-size: var(--fs-sm);
   line-height: 1.6;

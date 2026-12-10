@@ -172,7 +172,7 @@ function isActive(to: string): boolean {
         </button>
         <div class="sidebar-foot">
           <span class="dot" />
-          M3 · 个人自用版
+          v1.1.0 · 个人自用版
         </div>
       </div>
     </aside>
@@ -228,8 +228,8 @@ function isActive(to: string): boolean {
   display: grid;
   place-items: center;
   border-radius: 7px;
-  background: var(--primary);
-  color: #fff;
+  background: var(--primary-solid);
+  color: var(--on-primary);
   font-size: 15px;
   font-weight: 600;
 }
@@ -269,9 +269,9 @@ function isActive(to: string): boolean {
   margin: 0 0 4px;
   padding: 0 10px;
   color: var(--text-3);
-  font-size: 10.5px;
+  font-size: 11.5px;
   font-weight: 500;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.04em;
 }
 
 .nav-item {

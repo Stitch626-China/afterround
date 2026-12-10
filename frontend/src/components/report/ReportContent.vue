@@ -357,6 +357,7 @@ watch(() => props.saving, (now, before) => {
 
 .original {
   margin: 0;
+  max-width: var(--measure-read);
   font-size: 13px;
   color: var(--text-2);
   text-decoration: line-through;
@@ -365,12 +366,14 @@ watch(() => props.saving, (now, before) => {
 
 .improved {
   margin: 0;
+  max-width: var(--measure-read);
   font-size: 13px;
   color: var(--text);
 }
 
 .reason {
   margin: var(--space-2) 0 0 48px;
+  max-width: var(--measure-read);
   font-size: 12.5px;
   color: var(--text-3);
 }
