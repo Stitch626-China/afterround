@@ -570,8 +570,8 @@ onBeforeUnmount(() => {
         </div>
       </section>
 
-      <div class="columns">
-        <section class="card">
+      <div class="detail-grid">
+        <section class="card job-card">
           <h3>岗位信息</h3>
           <p class="hint">可直接修正解析结果；保存后行情统计会立即更新。</p>
 
@@ -754,7 +754,6 @@ onBeforeUnmount(() => {
             </ul>
           </details>
         </section>
-      </div>
 
       <section class="card company-card">
         <div class="company-profile">
@@ -826,6 +825,7 @@ onBeforeUnmount(() => {
           </details>
         </div>
       </section>
+      </div>
     </template>
   </div>
 </template>
@@ -873,11 +873,28 @@ onBeforeUnmount(() => {
   color: var(--primary);
 }
 
-.columns {
+.detail-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(300px, 380px);
-  gap: var(--space-5);
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr) minmax(300px, 0.9fr);
+  grid-template-areas: "job company match";
+  gap: var(--space-4);
   align-items: start;
+}
+
+.job-card {
+  grid-area: job;
+}
+
+.company-card {
+  grid-area: company;
+}
+
+.match-card {
+  grid-area: match;
+}
+
+.detail-grid .card {
+  padding: var(--space-4);
 }
 
 .hint {
@@ -1088,8 +1105,24 @@ onBeforeUnmount(() => {
   height: 280px;
 }
 
+@media (max-width: 1400px) {
+  .detail-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(320px, 0.9fr);
+    grid-template-areas:
+      "job match"
+      "company company";
+  }
+}
+
 @media (max-width: 980px) {
-  .columns,
+  .detail-grid {
+    grid-template-columns: 1fr;
+    grid-template-areas:
+      "job"
+      "company"
+      "match";
+  }
+
   .columns-inner {
     grid-template-columns: 1fr;
   }
