@@ -1,0 +1,60 @@
+/*
+ * @vuepic/vue-datepicker 纸墨主题映射。
+ * 组件库 CSS 未分层，优先级高于 @layer components；这里用 body 前缀提高优先级，
+ * 避免依赖样式加载顺序。弹层通过 teleport 挂到 body，因此变量定义在主题根节点上。
+ */
+body .dp--theme-light,
+body .dp--theme-dark {
+  --dp-background-color: var(--surface);
+  --dp-text-color: var(--text);
+  --dp-hover-color: var(--surface-muted);
+  --dp-hover-text-color: var(--text);
+  --dp-hover-icon-color: var(--primary);
+  --dp-primary-color: var(--primary-solid);
+  --dp-primary-disabled-color: var(--border-strong);
+  --dp-primary-text-color: var(--on-primary);
+  --dp-secondary-color: var(--border);
+  --dp-border-color: var(--border-strong);
+  --dp-menu-border-color: var(--border);
+  --dp-border-color-hover: var(--border-strong);
+  --dp-border-color-focus: var(--primary);
+  --dp-disabled-color: var(--surface-muted);
+  --dp-disabled-color-text: var(--text-3);
+  --dp-scroll-bar-background: var(--surface-muted);
+  --dp-scroll-bar-color: var(--border-strong);
+  --dp-success-color: var(--success);
+  --dp-success-color-disabled: var(--success);
+  --dp-icon-color: var(--text-3);
+  --dp-danger-color: var(--danger);
+  --dp-marker-color: var(--danger);
+  --dp-tooltip-color: var(--surface-muted);
+  --dp-highlight-color: var(--primary-soft);
+  --dp-range-between-dates-background-color: var(--surface-muted);
+  --dp-range-between-dates-text-color: var(--text);
+  --dp-range-between-border-color: var(--border);
+  --dp-border-radius: var(--radius-btn);
+  --dp-cell-border-radius: 6px;
+  --dp-font-family: var(--font-sans);
+  --dp-font-size: 12.5px;
+  --dp-preview-font-size: 11.5px;
+  --dp-time-font-size: 13px;
+}
+
+body .dp--menu {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-float);
+}
+
+body .dp--action-row {
+  border-top: 1px solid var(--border);
+}
+
+body .dp--action-button {
+  font-size: var(--fs-sm);
+}
+
+body .dp--action-select {
+  color: var(--primary);
+  font-weight: 600;
+}

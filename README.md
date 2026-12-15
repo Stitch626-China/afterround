@@ -69,7 +69,7 @@
 | 数据库 | PostgreSQL 16 | JSONB + CHECK 约束（状态机） |
 | 模型网关 | 手写 WebClient（OpenAI 兼容） | 不用 Spring AI / LangChain4j，便于会话级绑定、调用追溯与结构化修复 |
 | Provider 配置 | 数据库驱动，运行时可改 | 页面 CRUD 即时生效；API Key AES-GCM 加密落库并掩码 |
-| 前端 | Vue3 + TypeScript + Vite | 无 UI 库；统一 design tokens |
+| 前端 | Vue3 + TypeScript + Vite | 无 UI 库；统一 design tokens（日期时间输入使用 @vuepic/vue-datepicker 并统一纸墨主题） |
 | 接口契约 | `contracts/openapi.yaml` | 唯一接口源，前端类型由契约生成，后端有契约一致性测试 |
 | 测试 | JUnit5 + Testcontainers + Vitest + Playwright | LLM 全 Mock；真实 PostgreSQL 只用于集成测试 |
 

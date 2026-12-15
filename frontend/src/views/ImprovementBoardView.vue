@@ -20,6 +20,7 @@ import {
   ROUND_TYPE_TEXT,
 } from '@/utils/review'
 import EmptyState from '@/components/EmptyState.vue'
+import DateTimeField from '@/components/DateTimeField.vue'
 
 const items = ref<ImprovementAction[]>([])
 const total = ref(0)
@@ -223,7 +224,7 @@ onMounted(load)
         </label>
         <label>
           截止日期
-          <input v-model="draft.dueAt" type="date" />
+          <DateTimeField v-model="draft.dueAt" :with-time="false" />
         </label>
       </div>
       <div class="actions">

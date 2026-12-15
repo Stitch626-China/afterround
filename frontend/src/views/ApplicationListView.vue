@@ -24,6 +24,7 @@ import {
 } from '@/api/reviews'
 import { listResumes, type ResumeListItem } from '@/api/resumes'
 import EmptyState from '@/components/EmptyState.vue'
+import DateTimeField from '@/components/DateTimeField.vue'
 import {
   FORMATS,
   FORMAT_TEXT,
@@ -380,7 +381,7 @@ onMounted(() => {
         </label>
         <label>
           投递时间
-          <input v-model="draft.appliedAt" type="datetime-local" />
+          <DateTimeField v-model="draft.appliedAt" />
         </label>
         <label>
           初始状态
@@ -547,7 +548,7 @@ onMounted(() => {
                   </label>
                   <label>
                     时间
-                    <input v-model="eventDraft.interviewTime" type="datetime-local" />
+                    <DateTimeField v-model="eventDraft.interviewTime" />
                   </label>
                   <label class="wide">
                     备注

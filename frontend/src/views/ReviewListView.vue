@@ -578,7 +578,7 @@ onBeforeUnmount(() => {
         </label>
         <label>
           面试时间
-          <input v-model="draft.interviewTime" type="datetime-local" />
+          <DateTimeField v-model="draft.interviewTime" />
         </label>
       </div>
 

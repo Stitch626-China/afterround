@@ -23,6 +23,7 @@ import {
 } from '@/api/jobs'
 import { listResumes, type ResumeListItem } from '@/api/resumes'
 import ScoreBar from '@/components/report/ScoreBar.vue'
+import DateTimeField from '@/components/DateTimeField.vue'
 import { useNotice } from '@/composables/useNotice'
 import { OWNERSHIP_OPTIONS, type OwnershipType } from '@/utils/company'
 
@@ -545,7 +546,7 @@ onBeforeUnmount(() => {
           </label>
           <label>
             <span>投递时间</span>
-            <input v-model="applyDraft.appliedAt" type="datetime-local" />
+            <DateTimeField v-model="applyDraft.appliedAt" />
           </label>
           <label>
             <span>状态</span>
