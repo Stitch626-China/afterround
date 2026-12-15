@@ -23,11 +23,6 @@ const groups = [
         label: '岗位库',
         icon: 'M4 8h16v11a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1zM9 8V6a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2',
       },
-      {
-        to: '/applications',
-        label: '投递档案',
-        icon: 'M22 2 11 13M22 2l-7 20-4-9-9-4z',
-      },
     ],
   },
   {

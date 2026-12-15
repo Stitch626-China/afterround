@@ -102,14 +102,17 @@ test('岗位库：列表筛选、行情洞察与批量删除', async ({ page }) 
   await page.getByRole('button', { name: '查询' }).click()
   await expect.poll(() => lastQuery).toContain('keyword=Java')
 
+  // 投递进度已并入岗位库，作为同页 Tab
+  await expect(page.getByRole('tab', { name: '投递进度' })).toBeVisible()
+
   // 行情 Tab
-  await page.getByRole('button', { name: '行情洞察' }).click()
+  await page.getByRole('tab', { name: '行情洞察' }).click()
   await expect(page.getByText('样本 2 份', { exact: false })).toBeVisible()
   await expect(page.getByText('java').first()).toBeVisible()
   await expect(page.getByText('20-30K').first()).toBeVisible()
 
   // 回到列表并批量删除
-  await page.getByRole('button', { name: '岗位列表' }).click()
+  await page.getByRole('tab', { name: '岗位列表' }).click()
   await page.getByLabel('选择 Java 后端开发工程师').check()
   await page.getByLabel('选择 Go 后端工程师').check()
   await page.getByRole('button', { name: '批量删除' }).click()

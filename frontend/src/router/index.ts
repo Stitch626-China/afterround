@@ -39,8 +39,7 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/applications',
     name: 'applications',
-    component: () => import('@/views/ApplicationListView.vue'),
-    meta: { title: '投递档案' },
+    redirect: { path: '/jobs', query: { tab: 'applications' } },
   },
   {
     path: '/reviews',

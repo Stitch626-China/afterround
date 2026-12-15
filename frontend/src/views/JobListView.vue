@@ -1,10 +1,10 @@
 <script setup lang="ts">
 /**
  * 岗位库（F2）：JD 导入 → 异步解析轮询 → 生命周期管理 → 批量删除；
- * 行情洞察作为同页 Tab，避免一级导航膨胀（§6.10）。
+ * 投递进度与行情洞察作为同页 Tab，避免一级导航膨胀（§6.10）。
  */
-import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import {
   batchDeleteJobPositions,
   deleteJobPosition,
@@ -20,11 +20,22 @@ import {
 } from '@/api/jobs'
 import EmptyState from '@/components/EmptyState.vue'
 import MarketPanel from '@/components/jobs/MarketPanel.vue'
+import SegmentedTabs from '@/components/SegmentedTabs.vue'
+import ApplicationListView from '@/views/ApplicationListView.vue'
 import { useNotice } from '@/composables/useNotice'
 
+const route = useRoute()
 const router = useRouter()
 
-const tab = ref<'list' | 'market'>('list')
+const TAB_KEYS = ['list', 'applications', 'market'] as const
+type JobTab = (typeof TAB_KEYS)[number]
+const TABS = [
+  { key: 'list', label: '岗位列表' },
+  { key: 'applications', label: '投递进度' },
+  { key: 'market', label: '行情洞察' },
+]
+const queryTab = typeof route.query.tab === 'string' ? route.query.tab : ''
+const tab = ref<string>(TAB_KEYS.includes(queryTab as JobTab) ? queryTab : 'list')
 const items = ref<JobPositionListItem[]>([])
 const total = ref(0)
 const page = ref(1)
@@ -461,6 +472,22 @@ async function submitMerge(): Promise<void> {
 }
 
 onMounted(load)
+watch(
+  () => route.query.tab,
+  (value) => {
+    if (typeof value === 'string' && TAB_KEYS.includes(value as JobTab)) {
+      tab.value = value as JobTab
+    }
+  },
+)
+// Tab 与 URL 双向同步：刷新、分享、浏览器前进后退都能回到当前 Tab。
+watch(tab, (value) => {
+  const nextQuery = { ...route.query }
+  if (value === 'list') delete nextQuery.tab
+  else nextQuery.tab = value
+  if (route.query.tab === nextQuery.tab) return
+  void router.replace({ path: '/jobs', query: nextQuery })
+})
 onBeforeUnmount(() => {
   disposed = true
   clearTimer()
@@ -472,7 +499,7 @@ onBeforeUnmount(() => {
   <div class="page">
     <header class="page-head">
       <p class="lead">
-        导入 JD 后自动结构化解析，支持生命周期跟踪、简历匹配与行情统计；解析与匹配都在后台异步执行。
+        导入 JD 后自动结构化解析，支持生命周期跟踪、简历匹配、投递时间线与行情统计；解析与匹配都在后台异步执行。
       </p>
       <div class="head-actions">
         <button type="button" class="btn ghost" @click="toggleMerge">
@@ -525,14 +552,16 @@ onBeforeUnmount(() => {
       </div>
     </section>
 
-    <nav class="tabs">
-      <button type="button" :class="{ active: tab === 'list' }" @click="tab = 'list'">岗位列表</button>
-      <button type="button" :class="{ active: tab === 'market' }" @click="tab = 'market'">行情洞察</button>
-    </nav>
+    <SegmentedTabs v-model="tab" :tabs="TABS" />
 
     <MarketPanel v-if="tab === 'market'" />
+    <ApplicationListView
+      v-else-if="tab === 'applications'"
+      embedded
+      @switch-list="tab = 'list'"
+    />
 
-    <template v-else>
+    <template v-if="tab === 'list'">
       <section v-if="importOpen" class="import">
         <div class="import-switch">
           <button type="button" :class="{ active: importMode === 'file' }" :disabled="importing" @click="importMode = 'file'">文件</button>
@@ -780,37 +809,6 @@ onBeforeUnmount(() => {
   margin: 0;
   color: var(--text-2);
   font-size: 13.5px;
-}
-
-.tabs {
-  display: flex;
-  gap: var(--space-1);
-  border-bottom: 1px solid var(--border);
-}
-
-.tabs button {
-  position: relative;
-  padding: var(--space-2) var(--space-3);
-  border: none;
-  background: none;
-  color: var(--text-3);
-  font-size: 13px;
-}
-
-.tabs button.active {
-  color: var(--text);
-  font-weight: 500;
-}
-
-.tabs button.active::after {
-  content: '';
-  position: absolute;
-  left: var(--space-3);
-  right: var(--space-3);
-  bottom: -1px;
-  height: 2px;
-  border-radius: 1px;
-  background: var(--primary);
 }
 
 .import {

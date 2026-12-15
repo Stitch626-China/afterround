@@ -669,7 +669,7 @@ onBeforeUnmount(() => {
         <RouterLink to="/jobs" class="link">去岗位库 →</RouterLink>
       </div>
       <div v-else-if="sourceMode === 'APPLICATION' && !applications.length" class="banner warning">
-        还没有投递记录；可以切换到「按岗位」直接创建，或先到「投递档案」记录投递。
+        还没有投递记录；可以切换到「按岗位」直接创建，或先到「岗位库 → 投递进度」记录投递。
       </div>
 
       <div class="actions">

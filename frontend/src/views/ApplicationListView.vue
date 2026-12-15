@@ -46,6 +46,9 @@ const loading = ref(true)
 const error = ref('')
 const notice = ref('')
 
+const props = withDefaults(defineProps<{ embedded?: boolean }>(), { embedded: false })
+const emit = defineEmits<{ 'switch-list': [] }>()
+
 const filters = reactive<{ status: JobApplicationStatus | ''; keyword: string }>({
   status: '',
   keyword: '',
@@ -342,11 +345,19 @@ onMounted(() => {
   void load()
   void loadOptions()
 })
+
+function onEmptyAction(): void {
+  if (props.embedded) {
+    emit('switch-list')
+    return
+  }
+  formOpen.value = true
+}
 </script>
 
 <template>
-  <div class="page">
-    <header class="page-head">
+  <div class="page" :class="{ embedded }">
+    <header v-if="!embedded" class="page-head">
       <p class="lead">
         一次投递 = 岗位 + 简历版本；状态向前同步岗位，投递时间线串起后续面试与 Offer。
       </p>
@@ -354,8 +365,11 @@ onMounted(() => {
         {{ formOpen ? '收起' : '记录投递' }}
       </button>
     </header>
+    <p v-else class="embedded-hint">
+      在岗位列表打开岗位详情，点「记录投递」新增；这里统一查看进度、面试与 Offer 时间线。
+    </p>
 
-    <section v-if="formOpen" class="form">
+    <section v-if="formOpen && !embedded" class="form">
       <div class="form-grid">
         <label>
           岗位
@@ -429,9 +443,11 @@ onMounted(() => {
     <EmptyState
       v-else-if="!items.length"
       title="还没有投递记录"
-      hint="从岗位库选择一个岗位记录投递；后续真实面试与 Offer 都会挂在这条投递上。"
-      action-label="记录投递"
-      @action="formOpen = true"
+      :hint="embedded
+        ? '在岗位列表打开岗位详情，点「记录投递」即可新增。'
+        : '从岗位库选择一个岗位记录投递；后续真实面试与 Offer 都会挂在这条投递上。'"
+      :action-label="embedded ? '去岗位列表' : '记录投递'"
+      @action="onEmptyAction"
     />
 
     <template v-else>
@@ -594,6 +610,16 @@ onMounted(() => {
   display: flex;
   flex-direction: column;
   gap: var(--space-5);
+}
+
+.page.embedded {
+  gap: var(--space-4);
+}
+
+.embedded-hint {
+  margin: 0;
+  color: var(--text-3);
+  font-size: var(--fs-sm);
 }
 
 .lead {

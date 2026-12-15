@@ -441,7 +441,7 @@ async function submitApply(): Promise<void> {
     applyDraft.status = 'APPLIED'
     applyDraft.outcome = ''
     applyDraft.notes = ''
-    showNotice('已记录投递，岗位状态已同步')
+    showNotice('已记录投递，可在岗位库「投递进度」查看时间线')
     await load(true)
   } catch (ex) {
     showError(ex instanceof Error ? ex.message : '记录投递失败')
