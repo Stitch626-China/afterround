@@ -39,7 +39,7 @@ const actionText = computed(() => {
   if (status.value === 'FAILED') {
     return '重试分析'
   }
-  return status.value === 'COMPLETED' ? '重新分析' : '开始分析'
+  return status.value === 'COMPLETED' ? '重新分析' : '手动触发分析'
 })
 
 function isModelIssue(text: string | null | undefined): boolean {
@@ -239,8 +239,8 @@ onBeforeUnmount(() => {
     <EmptyState
       v-else
       title="暂无分析结果"
-      hint="点击「开始分析」生成报告；若提示缺少模型，请先到左下角「设置 → 模型服务」设置全局默认。"
-      action-label="开始分析"
+      hint="简历上传后会自动分析；若长时间停留在待分析，可在此手动触发（需先配置默认模型）。"
+      action-label="手动触发分析"
       @action="reanalyze"
     />
   </div>

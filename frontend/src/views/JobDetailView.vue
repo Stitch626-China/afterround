@@ -156,9 +156,27 @@ async function poll(): Promise<void> {
   if (currentMatch.value && matchRunning.value) {
     try {
       currentMatch.value = await getJobMatch(currentMatch.value.id)
+      if (!matchRunning.value) {
+        // 匹配结束后刷新历史列表，避免历史条目仍停留在「匹配中」
+        await refreshMatches()
+      }
     } catch {
       // 轮询失败保留上一次结果，下一轮继续
     }
+  }
+  schedule()
+}
+
+/** 点击历史匹配时按 id 取最新结果，避免列表快照里的旧状态覆盖已完成结果。 */
+async function selectMatch(item: JobMatch): Promise<void> {
+  currentMatch.value = item
+  schedule()
+  try {
+    const fresh = await getJobMatch(item.id)
+    currentMatch.value = fresh
+    matches.value = matches.value.map((match) => (match.id === fresh.id ? fresh : match))
+  } catch {
+    // 详情获取失败时保留历史列表快照
   }
   schedule()
 }
@@ -649,75 +667,6 @@ onBeforeUnmount(() => {
             <button v-else type="button" class="link danger" @click="confirmingDelete = true">删除岗位</button>
           </div>
 
-          <div class="company-profile">
-            <div class="company-profile-head">
-              <h4>公司资料</h4>
-              <span class="meta">公司级信息，保存后同步到该公司下所有岗位；AI 解析只填空白字段。</span>
-            </div>
-            <p v-if="!form.companyId" class="hint">先在上方关联公司，才能维护公司简介、业务主体、行业与性质。</p>
-            <div v-else class="form-grid">
-              <label class="full">
-                <span>公司简介</span>
-                <textarea
-                  v-model="companyForm.intro"
-                  rows="3"
-                  maxlength="10000"
-                  @input="companyDirty = true"
-                />
-              </label>
-              <label class="full">
-                <span>业务主体 / 主营业务</span>
-                <input
-                  v-model="companyForm.business"
-                  maxlength="2000"
-                  placeholder="如 企业服务、广告与内容"
-                  @input="companyDirty = true"
-                />
-              </label>
-              <label>
-                <span>行业 / 领域</span>
-                <input
-                  v-model="companyForm.industry"
-                  maxlength="64"
-                  placeholder="如 互联网、新能源"
-                  @input="companyDirty = true"
-                />
-              </label>
-              <label>
-                <span>企业性质</span>
-                <select v-model="companyForm.ownershipType" @change="companyDirty = true">
-                  <option v-for="option in OWNERSHIP_OPTIONS" :key="option.value" :value="option.value">
-                    {{ option.label }}
-                  </option>
-                </select>
-              </label>
-              <label class="full">
-                <span>公司标签（顿号或逗号分隔）</span>
-                <input
-                  v-model="companyForm.tags"
-                  maxlength="200"
-                  placeholder="如 上市公司、SaaS"
-                  @input="companyDirty = true"
-                />
-              </label>
-            </div>
-            <div v-if="form.companyId" class="form-actions">
-              <button
-                type="button"
-                class="btn ghost"
-                :disabled="savingCompany || !companyDirty"
-                @click="saveCompany"
-              >
-                {{ savingCompany ? '保存中…' : '保存公司资料' }}
-              </button>
-              <span v-if="companyDirty" class="meta">公司资料有未保存修改</span>
-            </div>
-            <details v-if="job.companyRawText" class="raw">
-              <summary>查看公司介绍原文</summary>
-              <pre>{{ job.companyRawText }}</pre>
-            </details>
-          </div>
-
           <details class="raw">
             <summary>查看 JD 原文</summary>
             <p v-if="job.sourceType === 'MANUAL' && !job.rawText" class="hint">
@@ -727,7 +676,7 @@ onBeforeUnmount(() => {
           </details>
         </section>
 
-        <section class="card">
+        <section class="card match-card">
           <h3 class="card-title">简历匹配</h3>
           <p class="hint">基于简历原文与 JD 结构做三项评分，总分由本地按 50 / 30 / 20 加权。</p>
 
@@ -796,7 +745,7 @@ onBeforeUnmount(() => {
             <summary>历史匹配（{{ matches.length }}）</summary>
             <ul class="plain">
               <li v-for="item in matches" :key="item.id">
-                <button type="button" class="link" @click="currentMatch = item">
+                <button type="button" class="link" @click="selectMatch(item)">
                   #{{ item.id }} · {{ MATCH_TEXT[item.status] ?? item.status }}
                   <template v-if="item.overallScore != null"> · {{ item.overallScore }} 分</template>
                   · {{ formatTime(item.createdAt) }}
@@ -806,6 +755,77 @@ onBeforeUnmount(() => {
           </details>
         </section>
       </div>
+
+      <section class="card company-card">
+        <div class="company-profile">
+          <div class="company-profile-head">
+            <h4>公司资料</h4>
+            <span class="meta">公司级信息，保存后同步到该公司下所有岗位；AI 解析只填空白字段。</span>
+          </div>
+          <p v-if="!form.companyId" class="hint">先在上方关联公司，才能维护公司简介、业务主体、行业与性质。</p>
+          <div v-else class="form-grid">
+            <label class="full">
+              <span>公司简介</span>
+              <textarea
+                v-model="companyForm.intro"
+                rows="3"
+                maxlength="10000"
+                @input="companyDirty = true"
+              />
+            </label>
+            <label class="full">
+              <span>业务主体 / 主营业务</span>
+              <input
+                v-model="companyForm.business"
+                maxlength="2000"
+                placeholder="如 企业服务、广告与内容"
+                @input="companyDirty = true"
+              />
+            </label>
+            <label>
+              <span>行业 / 领域</span>
+              <input
+                v-model="companyForm.industry"
+                maxlength="64"
+                placeholder="如 互联网、新能源"
+                @input="companyDirty = true"
+              />
+            </label>
+            <label>
+              <span>企业性质</span>
+              <select v-model="companyForm.ownershipType" @change="companyDirty = true">
+                <option v-for="option in OWNERSHIP_OPTIONS" :key="option.value" :value="option.value">
+                  {{ option.label }}
+                </option>
+              </select>
+            </label>
+            <label class="full">
+              <span>公司标签（顿号或逗号分隔）</span>
+              <input
+                v-model="companyForm.tags"
+                maxlength="200"
+                placeholder="如 上市公司、SaaS"
+                @input="companyDirty = true"
+              />
+            </label>
+          </div>
+          <div v-if="form.companyId" class="form-actions">
+            <button
+              type="button"
+              class="btn ghost"
+              :disabled="savingCompany || !companyDirty"
+              @click="saveCompany"
+            >
+              {{ savingCompany ? '保存中…' : '保存公司资料' }}
+            </button>
+            <span v-if="companyDirty" class="meta">公司资料有未保存修改</span>
+          </div>
+          <details v-if="job.companyRawText" class="raw">
+            <summary>查看公司介绍原文</summary>
+            <pre>{{ job.companyRawText }}</pre>
+          </details>
+        </div>
+      </section>
     </template>
   </div>
 </template>
@@ -855,8 +875,8 @@ onBeforeUnmount(() => {
 
 .columns {
   display: grid;
-  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
-  gap: var(--space-4);
+  grid-template-columns: minmax(0, 1fr) minmax(300px, 380px);
+  gap: var(--space-5);
   align-items: start;
 }
 
@@ -913,6 +933,13 @@ onBeforeUnmount(() => {
   margin-top: var(--space-4);
   padding-top: var(--space-4);
   border-top: 1px solid var(--border);
+}
+
+/* 公司资料独立成卡后不再需要内部分隔线 */
+.company-card .company-profile {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: none;
 }
 
 .company-profile-head {

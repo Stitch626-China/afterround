@@ -82,6 +82,8 @@ const toolItem = {
 const pageTitle = computed(() => (route.meta.title as string) ?? '面后')
 /** 少数页面自带页标题（文件名、对话全屏等），避免重复渲染。 */
 const ownTitle = computed(() => route.meta.ownTitle === true)
+/** 表单型页面（如岗位详情）放宽内容宽度，避免双栏两侧大片留白。 */
+const widePage = computed(() => route.meta.wide === true)
 const currentGroup = computed(() => groups.find((group) => group.items.some((item) => isActive(item.to)))?.label
   ?? (isActive(toolItem.to) ? '工具' : ''))
 
@@ -178,7 +180,7 @@ function isActive(to: string): boolean {
     </aside>
 
     <main class="main">
-      <header class="topbar">
+      <header class="topbar" :class="{ wide: widePage }">
         <nav class="crumb" aria-label="面包屑">
           <template v-if="currentGroup">
             <span class="crumb-group">{{ currentGroup }}</span>
@@ -187,7 +189,7 @@ function isActive(to: string): boolean {
           <span class="crumb-current">{{ pageTitle }}</span>
         </nav>
       </header>
-      <section class="content">
+      <section class="content" :class="{ wide: widePage }">
         <h1 v-if="!ownTitle" class="page-title">{{ pageTitle }}</h1>
         <RouterView />
       </section>
@@ -392,6 +394,10 @@ function isActive(to: string): boolean {
   margin: 0 auto;
 }
 
+.topbar.wide {
+  max-width: 1440px;
+}
+
 .crumb {
   display: flex;
   align-items: center;
@@ -420,6 +426,10 @@ function isActive(to: string): boolean {
   margin: 0 auto;
   overflow-y: auto;
   padding: 0 var(--space-6) var(--space-6);
+}
+
+.content.wide {
+  max-width: 1440px;
 }
 
 .page-title {

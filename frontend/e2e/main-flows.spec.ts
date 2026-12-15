@@ -41,10 +41,10 @@ test('上传简历后留在列表并显示待分析入口', async ({ page }) => 
     buffer: Buffer.from('%PDF-1.4'),
   })
 
-  await expect(page.getByText('已上传，点击「开始分析」生成报告；也可先在设置中配置默认模型。')).toBeVisible()
+  await expect(page.getByText('已上传，正在等待自动分析；若未配置默认模型，请先在设置中配置默认模型。')).toBeVisible()
   await expect(page.getByText('resume.pdf')).toBeVisible()
   await expect(page.getByText('待分析')).toBeVisible()
-  await expect(page.getByRole('button', { name: '开始分析' })).toBeVisible()
+  await expect(page.getByRole('button', { name: '手动触发分析' })).toBeVisible()
 })
 
 test('模型对话页完成一次 SSE 流式回答', async ({ page }) => {

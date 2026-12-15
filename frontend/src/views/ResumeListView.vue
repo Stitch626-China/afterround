@@ -102,7 +102,7 @@ async function submit(input: { file?: File; text?: string }): Promise<void> {
     notice.value = result.duplicated
       ? '这份简历之前上传过，已定位到已有记录，未重复分析。'
       : result.resume.analyzeStatus === 'PENDING'
-        ? '已上传，点击「开始分析」生成报告；也可先在设置中配置默认模型。'
+        ? '已上传，正在等待自动分析；若未配置默认模型，请先在设置中配置默认模型。'
         : '已上传，正在自动分析；完成后点击卡片查看报告。'
     pasteOpen.value = false
     pasteText.value = ''
@@ -264,7 +264,7 @@ onBeforeUnmount(() => {
     <section v-if="pasteOpen" class="paste">
       <textarea v-model="pasteText" rows="6" placeholder="把简历纯文本粘贴到这里…" />
       <div class="paste-actions">
-        <button type="button" class="btn primary" :disabled="uploading" @click="uploadPaste">开始分析</button>
+        <button type="button" class="btn primary" :disabled="uploading" @click="uploadPaste">上传并分析</button>
         <button type="button" class="btn ghost" @click="pasteOpen = false; pasteText = ''">取消</button>
       </div>
     </section>
@@ -320,7 +320,7 @@ onBeforeUnmount(() => {
               重试
             </button>
             <button v-else-if="item.analyzeStatus === 'PENDING'" type="button" class="link" @click="retry(item)">
-              开始分析
+              手动触发分析
             </button>
             <button type="button" class="link" @click="openReport(item)">查看报告</button>
             <button type="button" class="link danger" @click="deletingId = item.id">删除</button>

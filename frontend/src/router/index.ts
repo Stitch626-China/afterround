@@ -34,7 +34,7 @@ const routes: RouteRecordRaw[] = [
     path: '/jobs/:id',
     name: 'job-detail',
     component: () => import('@/views/JobDetailView.vue'),
-    meta: { title: '岗位详情', ownTitle: true },
+    meta: { title: '岗位详情', ownTitle: true, wide: true },
   },
   {
     path: '/applications',

@@ -120,6 +120,12 @@ function clearSelected(provider: LlmProvider): void {
   selectedUpstream[provider.providerKey] = []
 }
 
+/** 关闭上游模型选择面板：不添加任何模型。 */
+function dismissUpstream(provider: LlmProvider): void {
+  upstream[provider.providerKey] = null
+  selectedUpstream[provider.providerKey] = []
+}
+
 function isGlobal(provider: LlmProvider, model: LlmModel): boolean {
   return global.value.defaultProviderKey === provider.providerKey
     && global.value.defaultModel === model.modelName
@@ -596,14 +602,17 @@ onMounted(load)
       </form>
 
       <section v-if="upstream[provider.providerKey]" class="upstream-panel">
-        <p class="upstream-head">
-          <template v-if="upstream[provider.providerKey]!.source === 'UPSTREAM'">
-            上游发现 {{ upstream[provider.providerKey]!.models.length }} 个模型，请勾选要启用的：
-          </template>
-          <template v-else>
-            上游模型列举不可用（请检查 Base URL / API Key），本地已登记 {{ upstream[provider.providerKey]!.models.length }} 个模型。
-          </template>
-        </p>
+        <div class="upstream-head">
+          <p>
+            <template v-if="upstream[provider.providerKey]!.source === 'UPSTREAM'">
+              上游发现 {{ upstream[provider.providerKey]!.models.length }} 个模型，请勾选要启用的：
+            </template>
+            <template v-else>
+              上游模型列举不可用（请检查 Base URL / API Key），本地已登记 {{ upstream[provider.providerKey]!.models.length }} 个模型。
+            </template>
+          </p>
+          <button type="button" class="link" :disabled="busy" @click="dismissUpstream(provider)">取消添加</button>
+        </div>
         <template v-if="addableUpstream(provider).length">
           <div class="upstream-options">
             <label v-for="name in addableUpstream(provider)" :key="name" class="upstream-option">
@@ -798,9 +807,17 @@ input:focus-visible {
 }
 
 .upstream-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-2);
   margin: 0;
   font-size: var(--fs-xs);
   color: var(--text-3);
+}
+
+.upstream-head p {
+  margin: 0;
 }
 
 .upstream-options {
