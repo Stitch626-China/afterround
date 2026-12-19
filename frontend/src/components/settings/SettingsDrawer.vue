@@ -7,14 +7,25 @@ import { onBeforeUnmount, onMounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import ModelSettings from './ModelSettings.vue'
 import AppearanceSettings from './AppearanceSettings.vue'
+import SegmentedTabs from '@/components/SegmentedTabs.vue'
 import { settingsTab, type SettingsTab } from '@/composables/useSettings'
 
 const props = defineProps<{ open: boolean }>()
 const emit = defineEmits<{ close: [] }>()
 const router = useRouter()
+const SETTINGS_TABS: { key: SettingsTab; label: string }[] = [
+  { key: 'model', label: '模型服务' },
+  { key: 'appearance', label: '外观' },
+]
 
 function selectTab(tab: SettingsTab): void {
   settingsTab.value = tab
+}
+
+function onTabChange(value: string): void {
+  if (value === 'model' || value === 'appearance') {
+    selectTab(value)
+  }
 }
 
 /** 关闭抽屉并跳转到模型对话页（M1 能力验证入口）。 */
@@ -56,10 +67,12 @@ onBeforeUnmount(() => {
             <button type="button" class="close" @click="emit('close')">关闭</button>
           </header>
 
-          <nav class="tabs">
-            <button type="button" :class="{ active: settingsTab === 'model' }" @click="selectTab('model')">模型服务</button>
-            <button type="button" :class="{ active: settingsTab === 'appearance' }" @click="selectTab('appearance')">外观</button>
-          </nav>
+          <SegmentedTabs
+            class="drawer-tabs"
+            :model-value="settingsTab"
+            :tabs="SETTINGS_TABS"
+            @update:model-value="onTabChange"
+          />
 
           <div class="drawer-body">
             <ModelSettings v-if="settingsTab === 'model'" @navigate="openChat" />
@@ -123,36 +136,8 @@ onBeforeUnmount(() => {
   color: var(--text);
 }
 
-.tabs {
-  display: flex;
-  gap: var(--space-1);
+.drawer-tabs {
   padding: 0 var(--space-5);
-  border-bottom: 1px solid var(--border);
-}
-
-.tabs button {
-  position: relative;
-  padding: var(--space-2) var(--space-3);
-  border: none;
-  background: none;
-  color: var(--text-3);
-  font-size: 13px;
-}
-
-.tabs button.active {
-  color: var(--text);
-  font-weight: 500;
-}
-
-.tabs button.active::after {
-  content: '';
-  position: absolute;
-  left: var(--space-3);
-  right: var(--space-3);
-  bottom: -1px;
-  height: 2px;
-  border-radius: 1px;
-  background: var(--primary);
 }
 
 .drawer-body {

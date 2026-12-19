@@ -225,7 +225,7 @@ test('LLM 工作台：模型保存确认、提示词编辑/拦截/发布、调�
 
   await page.goto('/llm-workbench')
   await expect(page.getByRole('heading', { name: 'LLM 工作台' })).toBeVisible()
-  await expect(page.getByRole('button', { name: '模型与绑定' })).toBeVisible()
+  await expect(page.getByRole('tab', { name: '模型与绑定' })).toBeVisible()
 
   // 模型与绑定：改全局模型 → 保存前二次确认
   await expect(page.getByRole('heading', { name: '全局默认' })).toBeVisible()
@@ -235,7 +235,7 @@ test('LLM 工作台：模型保存确认、提示词编辑/拦截/发布、调�
   expect(dialogs.some((message) => message.includes('全局默认'))).toBeTruthy()
 
   // 提示词：恢复内置、编辑、diff、未保存拦截
-  await page.getByRole('button', { name: '提示词' }).click()
+  await page.getByRole('tab', { name: '提示词' }).click()
   await page.getByRole('button', { name: /简历分析/ }).click()
   await expect(page.getByRole('heading', { name: '简历分析' })).toBeVisible()
   await page.getByRole('button', { name: '恢复内置默认' }).click()
@@ -265,7 +265,7 @@ test('LLM 工作台：模型保存确认、提示词编辑/拦截/发布、调�
   await expect(page.getByText('生效中', { exact: false })).toBeVisible()
 
   // 调用统计：只读空态
-  await page.getByRole('button', { name: '调用统计' }).click()
+  await page.getByRole('tab', { name: '调用统计' }).click()
   await expect(page.getByText('近 30 天还没有模型调用记录', { exact: false })).toBeVisible()
 })
 
@@ -427,7 +427,7 @@ test('评测运行：模型缺失禁用、手动开始、进度、取消确认�
   await page.route('**/api/llm/eval/scenes', (route) => route.fulfill({ json: envelope(evalScenes) }))
 
   await page.goto('/llm-workbench')
-  await page.getByRole('button', { name: '评测运行' }).click()
+  await page.getByRole('tab', { name: '评测运行' }).click()
 
   await expect(page.getByRole('heading', { name: '选择场景' })).toBeVisible()
   await expect(page.getByLabel('选择JD 解析')).toBeDisabled()
@@ -640,7 +640,7 @@ test('基线对比：过期徽标、去评测预选、设为基线与四维对�
   await page.getByRole('dialog', { name: '设为基线' }).getByRole('button', { name: '设为基线' }).click()
   await expect(page.getByText('已设为基线', { exact: false })).toBeVisible()
 
-  await page.getByRole('button', { name: '基线对比' }).click()
+  await page.getByRole('tab', { name: '基线对比' }).click()
   await expect(page.getByRole('heading', { name: '选择对比' })).toBeVisible()
   await expect(page.getByRole('cell', { name: 'v3 复测', exact: true })).toBeVisible()
   await page.getByRole('button', { name: '开始对比' }).click()

@@ -177,7 +177,7 @@ test('设置抽屉新增服务商后自动拉取模型并设为全局默认', as
 
   await page.goto('/resumes')
   await page.getByRole('button', { name: '设置' }).click()
-  await page.getByRole('button', { name: '模型服务' }).click()
+  await page.getByRole('tab', { name: '模型服务' }).click()
   await page.getByRole('button', { name: '新增服务商' }).click()
   await page.getByPlaceholder('corp-gateway').fill('corp')
   await page.getByPlaceholder('公司内网网关').fill('公司内网网关')

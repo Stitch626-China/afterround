@@ -12,6 +12,7 @@ import ModelBindingPanel from '@/components/workbench/ModelBindingPanel.vue'
 import PromptEditor from '@/components/workbench/PromptEditor.vue'
 import PromptList from '@/components/workbench/PromptList.vue'
 import UsagePanel from '@/components/workbench/UsagePanel.vue'
+import SegmentedTabs from '@/components/SegmentedTabs.vue'
 
 type Tab = 'models' | 'prompts' | 'eval' | 'baseline' | 'usage'
 
@@ -107,6 +108,12 @@ function switchTab(next: Tab): void {
   })
 }
 
+function onTabChange(value: string): void {
+  if (tabs.some((item) => item.key === value)) {
+    switchTab(value as Tab)
+  }
+}
+
 /** 提示词详情「去评测」：只切 Tab 并预选受影响场景，不自动开始。 */
 function goEval(sceneKeys: string[]): void {
   evalFocus.value = sceneKeys
@@ -166,17 +173,12 @@ onMounted(() => {
       <span class="tag">{{ promptCount }}提示词</span>
     </header>
 
-    <nav class="tabs" aria-label="LLM 工作台">
-      <button
-        v-for="item in tabs"
-        :key="item.key"
-        type="button"
-        :class="{ active: tab === item.key }"
-        @click="switchTab(item.key)"
-      >
-        {{ item.label }}
-      </button>
-    </nav>
+    <SegmentedTabs
+      :model-value="tab"
+      :tabs="tabs"
+      aria-label="LLM 工作台"
+      @update:model-value="onTabChange"
+    />
 
     <div v-if="error" class="banner danger">{{ error }}</div>
 
@@ -234,37 +236,6 @@ onMounted(() => {
   margin: 0 0 var(--space-2);
   font-size: var(--fs-h1);
   font-weight: 600;
-}
-
-.tabs {
-  display: flex;
-  gap: var(--space-1);
-  border-bottom: 1px solid var(--border);
-}
-
-.tabs button {
-  position: relative;
-  padding: var(--space-2) var(--space-3);
-  border: none;
-  background: none;
-  color: var(--text-3);
-  font-size: 13px;
-}
-
-.tabs button.active {
-  color: var(--text);
-  font-weight: 500;
-}
-
-.tabs button.active::after {
-  content: '';
-  position: absolute;
-  left: var(--space-3);
-  right: var(--space-3);
-  bottom: -1px;
-  height: 2px;
-  border-radius: 1px;
-  background: var(--primary);
 }
 
 .prompts {

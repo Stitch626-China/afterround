@@ -47,9 +47,9 @@ test('一级导航只含业务主线，设置抽屉与主题切换可用', async
 
   await page.getByRole('button', { name: '设置' }).click()
   await expect(page.getByRole('dialog', { name: '设置' })).toBeVisible()
-  await expect(page.getByRole('button', { name: '模型服务' })).toBeVisible()
+  await expect(page.getByRole('tab', { name: '模型服务' })).toBeVisible()
 
-  await page.getByRole('button', { name: '外观' }).click()
+  await page.getByRole('tab', { name: '外观' }).click()
   await page.getByRole('button', { name: /Dark/ }).click()
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
 
@@ -57,7 +57,7 @@ test('一级导航只含业务主线，设置抽屉与主题切换可用', async
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
 
   // 场景绑定与调用统计已迁至 LLM 工作台，设置抽屉只保留两个 Tab
-  await expect(page.getByRole('button', { name: '调用统计', exact: true })).toHaveCount(0)
+  await expect(page.getByRole('tab', { name: '调用统计', exact: true })).toHaveCount(0)
   await expect(page.getByRole('button', { name: '场景绑定与调用统计已迁至 LLM 工作台', exact: true })).toBeVisible()
 })
 

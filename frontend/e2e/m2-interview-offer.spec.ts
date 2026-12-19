@@ -391,13 +391,13 @@ test('Offer 决策：对比矩阵、新增、文本提取与分析', async ({ pa
   await expect(page.getByText('字节跳动 · Java 后端开发工程师')).toBeVisible()
 
   // 固定行对比
-  await page.getByRole('button', { name: '保留组对比' }).click()
+  await page.getByRole('tab', { name: '保留组对比' }).click()
   await expect(page.getByText('对比维度')).toBeVisible()
   await expect(page.getByText('30000 元/月')).toBeVisible()
   await expect(page.getByText('未填写').first()).toBeVisible()
 
   // 新增 Offer
-  await page.getByRole('button', { name: 'Offer 列表' }).click()
+  await page.getByRole('tab', { name: 'Offer 列表' }).click()
   await page.locator('.page-head').getByRole('button', { name: '新增 Offer' }).click()
   await page.locator('.form-grid label').filter({ hasText: '公司' }).locator('select').selectOption('1')
   await page.locator('.form-grid label').filter({ hasText: '月薪' }).locator('input').fill('35000')

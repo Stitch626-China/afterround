@@ -38,6 +38,7 @@ const emit = defineEmits<{ 'update:modelValue': [value: string] }>()
   gap: var(--space-1);
   border-bottom: 1px solid var(--border);
   overflow-x: auto;
+  overflow-y: hidden;
 }
 
 .segmented button {
@@ -66,7 +67,7 @@ const emit = defineEmits<{ 'update:modelValue': [value: string] }>()
   position: absolute;
   left: var(--space-3);
   right: var(--space-3);
-  bottom: -1px;
+  bottom: 0;
   height: 2px;
   border-radius: 1px;
   background: var(--primary);

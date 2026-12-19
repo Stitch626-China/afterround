@@ -66,6 +66,12 @@ const keyword = ref('')
 const formOpen = ref(false)
 const confirmId = ref<number | null>(null)
 const sourceMode = ref<'JOB' | 'APPLICATION' | 'QUICK'>('JOB')
+const SOURCE_TABS = [
+  { key: 'JOB', label: '按岗位' },
+  { key: 'APPLICATION', label: '按投递' },
+  { key: 'QUICK', label: '快速新建' },
+]
+const INPUT_TABS = INPUT_TYPES.map((type) => ({ key: type, label: INPUT_TYPE_TEXT[type] ?? type }))
 
 const draft = reactive<{
   applicationId: number | null
@@ -206,6 +212,18 @@ function switchSource(mode: 'JOB' | 'APPLICATION' | 'QUICK'): void {
   draft.jobPositionId = null
   draft.roundNo = 1
   matchedRounds.value = null
+}
+
+function onSourceChange(value: string): void {
+  if (value === 'JOB' || value === 'APPLICATION' || value === 'QUICK') {
+    switchSource(value)
+  }
+}
+
+function onInputTypeChange(value: string): void {
+  if (INPUT_TYPES.includes(value as ReviewInputType)) {
+    draft.inputType = value as ReviewInputType
+  }
 }
 
 /** 命中已有岗位时自动带出下一轮；切到「按岗位」后复用同一套轮次逻辑。 */
@@ -521,32 +539,11 @@ onBeforeUnmount(() => {
       <p class="hint">
         面试结束后直接选岗位即可，系统会自动补建投递与面试轮次；岗位还没入库时用「快速新建」，不用先导入 JD。
       </p>
-      <div class="tabs">
-        <button
-          type="button"
-          class="tab"
-          :class="{ active: sourceMode === 'JOB' }"
-          @click="switchSource('JOB')"
-        >
-          按岗位
-        </button>
-        <button
-          type="button"
-          class="tab"
-          :class="{ active: sourceMode === 'APPLICATION' }"
-          @click="switchSource('APPLICATION')"
-        >
-          按投递
-        </button>
-        <button
-          type="button"
-          class="tab"
-          :class="{ active: sourceMode === 'QUICK' }"
-          @click="switchSource('QUICK')"
-        >
-          快速新建
-        </button>
-      </div>
+      <SegmentedTabs
+        :model-value="sourceMode"
+        :tabs="SOURCE_TABS"
+        @update:model-value="onSourceChange"
+      />
       <div class="form-grid">
         <template v-if="sourceMode === 'QUICK'">
           <label>
@@ -677,18 +674,11 @@ onBeforeUnmount(() => {
         </div>
       </details>
 
-      <div class="tabs">
-        <button
-          v-for="type in INPUT_TYPES"
-          :key="type"
-          type="button"
-          class="tab"
-          :class="{ active: draft.inputType === type }"
-          @click="draft.inputType = type"
-        >
-          {{ INPUT_TYPE_TEXT[type] }}
-        </button>
-      </div>
+      <SegmentedTabs
+        :model-value="draft.inputType"
+        :tabs="INPUT_TABS"
+        @update:model-value="onInputTypeChange"
+      />
 
       <div v-if="draft.inputType === 'AUDIO'" class="input-block">
         <input type="file" accept=".mp3,.wav,.m4a,audio/mpeg,audio/wav,audio/mp4" @change="onFile" />
@@ -918,26 +908,7 @@ onBeforeUnmount(() => {
   font-size: var(--fs-sm);
 }
 
-.tabs {
-  display: flex;
-  gap: var(--space-2);
-}
 
-.tab {
-  height: 30px;
-  padding: 0 12px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  background: var(--surface);
-  color: var(--text-2);
-  font-size: var(--fs-sm);
-}
-
-.tab.active {
-  border-color: var(--primary);
-  background: var(--primary-soft);
-  color: var(--primary);
-}
 
 .actions {
   display: flex;

@@ -21,6 +21,7 @@ import {
 import { listCompanies, listJobPositions, type Company, type JobPositionListItem } from '@/api/jobs'
 import { listJobApplications, type JobApplicationListItem } from '@/api/applications'
 import EmptyState from '@/components/EmptyState.vue'
+import SegmentedTabs from '@/components/SegmentedTabs.vue'
 import {
   emptyOfferForm,
   extractionToForm,
@@ -32,6 +33,10 @@ import {
 } from '@/utils/offer'
 
 const tab = ref<'list' | 'compare'>('list')
+const TABS = [
+  { key: 'list', label: 'Offer 列表' },
+  { key: 'compare', label: '保留组对比' },
+]
 const offers = ref<Offer[]>([])
 const total = ref(0)
 const page = ref(1)
@@ -351,6 +356,12 @@ async function switchTab(next: 'list' | 'compare'): Promise<void> {
   }
 }
 
+function onTabChange(value: string): void {
+  if (value === 'list' || value === 'compare') {
+    void switchTab(value)
+  }
+}
+
 function jobLabel(offer: Offer): string {
   return [offer.companyName, offer.jobPositionTitle].filter(Boolean).join(' · ') || '公司 / 岗位未填写'
 }
@@ -376,14 +387,7 @@ onMounted(() => {
       </button>
     </header>
 
-    <nav class="tabs">
-      <button type="button" :class="{ active: tab === 'list' }" @click="switchTab('list')">
-        Offer 列表
-      </button>
-      <button type="button" :class="{ active: tab === 'compare' }" @click="switchTab('compare')">
-        保留组对比
-      </button>
-    </nav>
+    <SegmentedTabs :model-value="tab" :tabs="TABS" @update:model-value="onTabChange" />
 
     <div v-if="error" class="banner danger">{{ error }}</div>
     <div v-else-if="notice" class="banner success">{{ notice }}</div>
@@ -741,37 +745,6 @@ onMounted(() => {
   margin: 0;
   max-width: 680px;
   color: var(--text-2);
-}
-
-.tabs {
-  display: flex;
-  gap: var(--space-1);
-  border-bottom: 1px solid var(--border);
-}
-
-.tabs button {
-  position: relative;
-  padding: var(--space-2) var(--space-3);
-  border: none;
-  background: none;
-  color: var(--text-3);
-  font-size: 13px;
-}
-
-.tabs button.active {
-  color: var(--text);
-  font-weight: 500;
-}
-
-.tabs button.active::after {
-  content: '';
-  position: absolute;
-  left: var(--space-3);
-  right: var(--space-3);
-  bottom: -1px;
-  height: 2px;
-  border-radius: 1px;
-  background: var(--primary);
 }
 
 .hint {

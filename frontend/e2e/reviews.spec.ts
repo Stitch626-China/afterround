@@ -133,7 +133,7 @@ test('复盘列表：文本创建、展示状态与删除', async ({ page }) => 
   await page.locator('.page-head').getByRole('button', { name: '新建复盘' }).click()
   await page.getByLabel('选择岗位').selectOption('3')
   await expect(page.locator('.form label').filter({ hasText: '轮次号' }).locator('input')).toHaveValue('2')
-  await page.getByRole('button', { name: '转写文本' }).click()
+  await page.getByRole('tab', { name: '转写文本' }).click()
   await page.getByPlaceholder('粘贴完整转写文本（建议保留面试官 / 候选人说话人标记）').fill('面试官：讲讲 JVM 内存模型。')
   await page.getByRole('button', { name: '创建复盘' }).click()
 
@@ -233,7 +233,7 @@ test('复盘快速新建：无需先建岗位，录入公司与岗位名即可',
   await page.goto('/reviews')
   await expect(page.getByText('还没有复盘记录')).toBeVisible()
   await page.getByRole('button', { name: '新建复盘' }).first().click()
-  await page.getByRole('button', { name: '快速新建' }).click()
+  await page.getByRole('tab', { name: '快速新建' }).click()
   await expect(page.getByText('公司和岗位不存在时会自动新建')).toBeVisible()
 
   await page.getByLabel('填写公司').fill('小米')
@@ -242,7 +242,7 @@ test('复盘快速新建：无需先建岗位，录入公司与岗位名即可',
   await page.getByPlaceholder('公司业务、团队规模、面试风格等').fill('手机与 IoT 业务')
   await page.getByPlaceholder('粘贴 JD 文本；会保存到岗位库并用于本次分析').fill('熟悉 JVM 与并发')
   await page.getByLabel('选择简历版本').selectOption('9')
-  await page.getByRole('button', { name: '转写文本' }).click()
+  await page.getByRole('tab', { name: '转写文本' }).click()
   await page.getByPlaceholder('粘贴完整转写文本（建议保留面试官 / 候选人说话人标记）').fill('面试官：介绍项目。')
   await page.getByRole('button', { name: '创建复盘' }).click()
 
