@@ -22,6 +22,8 @@ import {
 import EmptyState from '@/components/EmptyState.vue'
 import DateTimeField from '@/components/DateTimeField.vue'
 
+withDefaults(defineProps<{ embedded?: boolean }>(), { embedded: false })
+
 const items = ref<ImprovementAction[]>([])
 const total = ref(0)
 const page = ref(1)
@@ -202,8 +204,8 @@ onMounted(load)
 </script>
 
 <template>
-  <div class="page">
-    <header class="page-head">
+  <div class="page" :class="{ embedded }">
+    <header v-if="!embedded" class="page-head">
       <p class="lead">
         复盘确认后生成的行动会汇总到这里：按「待开始 → 进行中 → 已验证」推进，并在后续面试中记录验证证据。
       </p>
@@ -243,6 +245,15 @@ onMounted(load)
         </option>
       </select>
       <button type="button" class="btn ghost" @click="search">刷新</button>
+      <button
+        v-if="embedded"
+        type="button"
+        class="btn add-action"
+        :class="formOpen ? 'ghost' : 'primary'"
+        @click="formOpen = !formOpen"
+      >
+        {{ formOpen ? '收起' : '新增行动' }}
+      </button>
     </div>
 
     <div v-if="error" class="banner danger">{{ error }}</div>
@@ -347,6 +358,10 @@ onMounted(load)
   gap: var(--space-5);
 }
 
+.page.embedded {
+  gap: var(--space-4);
+}
+
 .lead {
   margin: 0;
   max-width: 680px;
@@ -425,6 +440,10 @@ onMounted(load)
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
+}
+
+.filters .add-action {
+  margin-left: auto;
 }
 
 .list {

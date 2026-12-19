@@ -482,7 +482,7 @@ function onEmptyAction(): void {
           <div v-if="timelineId === item.id && timeline" class="timeline">
             <div v-if="pendingVerifyCount" class="banner warning">
               第 {{ latestRoundNo }} 轮面试已记录，有 {{ pendingVerifyCount }} 条旧行动待验证
-              <RouterLink to="/improvements" class="link">去验证 →</RouterLink>
+              <RouterLink to="/reviews?tab=improvements" class="link">去验证 →</RouterLink>
             </div>
             <p class="timeline-line">
               投递于 {{ formatTime(timeline.application.appliedAt) }}

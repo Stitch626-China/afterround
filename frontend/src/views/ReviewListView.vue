@@ -4,6 +4,7 @@
  * 状态轮询只在存在处理中的记录时开启，离开页面即清理。
  */
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import {
   analyzeReviewSession,
   createReviewSession,
@@ -20,6 +21,9 @@ import { listJobApplications, type JobApplicationListItem } from '@/api/applicat
 import { listCompanies, listJobPositions, type Company, type JobPositionListItem } from '@/api/jobs'
 import { listResumes, type ResumeListItem } from '@/api/resumes'
 import EmptyState from '@/components/EmptyState.vue'
+import DateTimeField from '@/components/DateTimeField.vue'
+import SegmentedTabs from '@/components/SegmentedTabs.vue'
+import ImprovementBoardView from '@/views/ImprovementBoardView.vue'
 import {
   FORMATS,
   FORMAT_TEXT,
@@ -31,6 +35,17 @@ import {
   ROUND_TYPE_TEXT,
   isProcessing,
 } from '@/utils/review'
+
+const route = useRoute()
+const router = useRouter()
+const TAB_KEYS = ['list', 'improvements'] as const
+type ReviewTab = (typeof TAB_KEYS)[number]
+const TABS = [
+  { key: 'list', label: '复盘列表' },
+  { key: 'improvements', label: '改进看板' },
+]
+const queryTab = typeof route.query.tab === 'string' ? route.query.tab : ''
+const tab = ref<string>(TAB_KEYS.includes(queryTab as ReviewTab) ? queryTab : 'list')
 
 const items = ref<ReviewSessionListItem[]>([])
 const applications = ref<JobApplicationListItem[]>([])
@@ -450,6 +465,23 @@ onMounted(() => {
   void loadOptions()
 })
 
+/** 页签与 URL query 双向同步：刷新、分享、浏览器前进后退都能回到当前页签。 */
+watch(
+  () => route.query.tab,
+  (value) => {
+    tab.value = typeof value === 'string' && TAB_KEYS.includes(value as ReviewTab)
+      ? (value as ReviewTab)
+      : 'list'
+  },
+)
+watch(tab, (value) => {
+  const nextQuery = { ...route.query }
+  if (value === 'list') delete nextQuery.tab
+  else nextQuery.tab = value
+  if (route.query.tab === nextQuery.tab) return
+  void router.replace({ path: '/reviews', query: nextQuery })
+})
+
 onBeforeUnmount(() => {
   if (timer) {
     clearInterval(timer)
@@ -465,13 +497,26 @@ onBeforeUnmount(() => {
   <div class="page">
     <header class="page-head">
       <p class="lead">
-        把真实面试变成可复盘的证据：上传录音走语音转写，或直接粘贴转写文本 / 手写笔记；分析完成后确认改进行动。
+        {{
+          tab === 'improvements'
+            ? '复盘确认后生成的行动会汇总到这里：按「待开始 → 进行中 → 已验证」推进，并在后续面试中记录验证证据。'
+            : '把真实面试变成可复盘的证据：上传录音走语音转写，或直接粘贴转写文本 / 手写笔记；分析完成后确认改进行动。'
+        }}
       </p>
-      <button type="button" class="btn" :class="formOpen ? 'ghost' : 'primary'" @click="formOpen = !formOpen">
+      <button
+        v-if="tab === 'list'"
+        type="button"
+        class="btn"
+        :class="formOpen ? 'ghost' : 'primary'"
+        @click="formOpen = !formOpen"
+      >
         {{ formOpen ? '收起' : '新建复盘' }}
       </button>
     </header>
 
+    <SegmentedTabs v-model="tab" :tabs="TABS" />
+
+    <template v-if="tab === 'list'">
     <section v-if="formOpen" class="form">
       <p class="hint">
         面试结束后直接选岗位即可，系统会自动补建投递与面试轮次；岗位还没入库时用「快速新建」，不用先导入 JD。
@@ -770,6 +815,9 @@ onBeforeUnmount(() => {
         <button type="button" class="btn ghost" :disabled="page >= pages" @click="go(1)">下一页</button>
       </div>
     </template>
+    </template>
+
+    <ImprovementBoardView v-else embedded />
   </div>
 </template>
 

@@ -608,7 +608,7 @@ onMounted(() => {
       <section class="card">
         <div class="card-head">
           <h3 class="card-title">改进闭环</h3>
-          <RouterLink to="/improvements" class="link">改进看板 →</RouterLink>
+          <RouterLink to="/reviews?tab=improvements" class="link">改进看板 →</RouterLink>
         </div>
         <div class="sample-grid compact">
           <div class="stat"><span>待开始</span><strong class="numeric">{{ data.improvements.todo }}</strong></div>

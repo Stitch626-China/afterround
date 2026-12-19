@@ -615,7 +615,7 @@ onBeforeUnmount(stopPolling)
       <section class="card">
         <div class="card-head">
           <h3 class="card-title">由本复盘生成的改进行动</h3>
-          <RouterLink to="/improvements" class="link">改进看板 →</RouterLink>
+          <RouterLink to="/reviews?tab=improvements" class="link">改进看板 →</RouterLink>
         </div>
         <ul v-if="actions.length" class="action-list">
           <li v-for="action in actions" :key="action.id" class="action-item">

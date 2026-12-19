@@ -34,11 +34,6 @@ const groups = [
         icon: 'M4 5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM8 8h8M8 12h8M8 16h5',
       },
       {
-        to: '/improvements',
-        label: '改进看板',
-        icon: 'M8 11.5l3 3 5-6M4 5a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z',
-      },
-      {
         to: '/insights',
         label: '求职洞察',
         icon: 'M3 17l6-6 4 4 7-8M17 7h4v4',

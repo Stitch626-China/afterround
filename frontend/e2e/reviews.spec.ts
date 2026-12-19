@@ -537,6 +537,8 @@ test('改进看板：状态流转、新增行动与验证证据', async ({ page 
   })
 
   await page.goto('/improvements')
+  await expect(page).toHaveURL(/\/reviews\?tab=improvements$/)
+  await expect(page.getByRole('tab', { name: '改进看板' })).toHaveAttribute('aria-selected', 'true')
   await expect(page.getByText('整理 JVM 内存模型笔记')).toBeVisible()
   await expect(page.getByText('来源复盘 #1')).toBeVisible()
 
@@ -556,7 +558,7 @@ test('改进看板：状态流转、新增行动与验证证据', async ({ page 
   await expect(page.getByText('验证于 第 2 轮')).toBeVisible()
 
   // 新增行动
-  await page.locator('.page-head').getByRole('button', { name: '新增行动' }).click()
+  await page.getByRole('button', { name: '新增行动' }).click()
   await page.locator('.form textarea').fill('复盘后补并发容器笔记')
   await page.locator('.form input').first().fill('知识点补强')
   await page.getByRole('button', { name: '保存' }).click()

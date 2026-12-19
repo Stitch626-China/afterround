@@ -56,8 +56,7 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/improvements',
     name: 'improvements',
-    component: () => import('@/views/ImprovementBoardView.vue'),
-    meta: { title: '改进看板' },
+    redirect: { path: '/reviews', query: { tab: 'improvements' } },
   },
   {
     path: '/insights',
