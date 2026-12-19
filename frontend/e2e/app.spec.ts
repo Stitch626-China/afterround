@@ -42,6 +42,7 @@ test('一级导航只含业务主线，设置抽屉与主题切换可用', async
   await page.goto('/resumes')
 
   await expect(page.getByRole('link', { name: '简历中心' })).toBeVisible()
+  await expect(page.getByRole('link', { name: '模型对话', exact: true })).toBeVisible()
   await expect(page.getByText('模拟面试')).toBeVisible()
   await expect(page.getByText('模型设置')).toHaveCount(0)
 

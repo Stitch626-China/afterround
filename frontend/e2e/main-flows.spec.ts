@@ -47,7 +47,7 @@ test('上传简历后留在列表并显示待分析入口', async ({ page }) => 
   await expect(page.getByRole('button', { name: '手动触发分析' })).toBeVisible()
 })
 
-test('模型对话页完成一次 SSE 流式回答', async ({ page }) => {
+test('模型对话页完成一次 SSE 流式回答，生成中切换页面不中断', async ({ page }) => {
   const session = {
     id: 1,
     title: '测试会话',
@@ -66,7 +66,7 @@ test('模型对话页完成一次 SSE 流式回答', async ({ page }) => {
     sortOrder: 10,
     models: [{ modelName: 'm', label: 'M', enabled: true, isDefault: true, sortOrder: 10 }],
   }
-  let sent = false
+  let completed = false
   const messages = [
     { id: 1, role: 'USER', content: '你好', llmProvider: null, llmModel: null, traceId: null, createdAt: '2026-11-13T10:00:00Z' },
     {
@@ -81,6 +81,9 @@ test('模型对话页完成一次 SSE 流式回答', async ({ page }) => {
   ]
 
   await page.route('**/api/llm/providers', (route) => route.fulfill({ json: { code: 0, message: 'ok', data: [provider] } }))
+  await page.route(/\/api\/resumes(\?|$)/, (route) => route.fulfill({
+    json: { code: 0, message: 'ok', data: { items: [], total: 0, page: 1, size: 20 } },
+  }))
   await page.route(/\/api\/chat\/sessions\?page=/, (route) => route.fulfill({
     json: { code: 0, message: 'ok', data: { items: [session], total: 1, page: 1, size: 20 } },
   }))
@@ -89,9 +92,9 @@ test('模型对话页完成一次 SSE 流式回答', async ({ page }) => {
   }))
   await page.route(/\/api\/chat\/sessions\/1\/messages$/, async (route) => {
     if (route.request().method() === 'POST') {
-      sent = true
-      // 延迟返回，先断言页面进入“生成中”再校验最终回答
-      await new Promise((resolve) => setTimeout(resolve, 600))
+      // 延迟返回，先断言页面进入“生成中”；只有流结束后消息才落库可被回读
+      await new Promise((resolve) => setTimeout(resolve, 1200))
+      completed = true
       return route.fulfill({
         status: 200,
         headers: { ...CORS, 'content-type': 'text/event-stream' },
@@ -99,7 +102,7 @@ test('模型对话页完成一次 SSE 流式回答', async ({ page }) => {
           + 'data: {"type":"done","messageId":2,"providerKey":"fake","model":"m"}\n\n',
       })
     }
-    return route.fulfill({ json: { code: 0, message: 'ok', data: sent ? messages : [] } })
+    return route.fulfill({ json: { code: 0, message: 'ok', data: completed ? messages : [] } })
   })
 
   await page.goto('/chat')
@@ -108,6 +111,11 @@ test('模型对话页完成一次 SSE 流式回答', async ({ page }) => {
   await page.getByRole('button', { name: '发送' }).click()
 
   await expect(page.locator('.status').filter({ hasText: '生成中' })).toBeVisible()
+  // 生成中切到其他页面，再从左侧导航切回：页面缓存，回答继续接收
+  await page.getByRole('link', { name: '简历中心', exact: true }).click()
+  await expect(page).toHaveURL(/\/resumes$/)
+  await page.getByRole('link', { name: '模型对话', exact: true }).click()
+  await expect(page).toHaveURL(/\/chat$/)
   await expect(page.getByText('你好，这是流式回答。').first()).toBeVisible()
   await expect(page.getByText('fake · m').first()).toBeVisible()
   await expect(page.getByText('空闲')).toBeVisible()

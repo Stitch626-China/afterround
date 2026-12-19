@@ -2,7 +2,7 @@ import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
 
 /**
  * 路由表：一级业务为简历中心与岗位库（M2）；模型配置、场景绑定与主题在左下角设置抽屉中（§6.10）。
- * 简历对比属于简历中心子页面；`/chat` 为模型能力验证载体，从设置抽屉进入。
+ * 简历对比属于简历中心子页面；`/chat` 为左侧导航「助手 · 模型对话」一级入口。
  */
 const routes: RouteRecordRaw[] = [
   { path: '/', redirect: '/resumes' },
@@ -86,7 +86,7 @@ const routes: RouteRecordRaw[] = [
     path: '/chat',
     name: 'chat',
     component: () => import('@/views/ChatView.vue'),
-    meta: { title: '模型对话（能力验证）', ownTitle: true },
+    meta: { title: '模型对话', ownTitle: true },
   },
   {
     path: '/llm-workbench',

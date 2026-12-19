@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
- * 应用外壳（§6.10 v1.15）：侧栏按「档案 / 复盘 / 决策 / 练习」分组，48px 面包屑顶栏；
- * 模型配置/主题收进左下角齿轮的右侧抽屉。
+ * 应用外壳（§6.10 v1.15）：侧栏按「档案 / 复盘 / 决策 / 助手 / 练习」分组，48px 面包屑顶栏；
+ * 模型配置/主题收进左下角齿轮的右侧抽屉；模型对话保留为一级入口并缓存页面，切走再切回不中断生成。
  */
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
@@ -47,6 +47,16 @@ const groups = [
         to: '/offers',
         label: 'Offer 决策',
         icon: 'M12 15a6 6 0 1 0 0-12 6 6 0 0 0 0 12zM8.2 13.9 7 22l5-3 5 3-1.2-8.1',
+      },
+    ],
+  },
+  {
+    label: '助手',
+    items: [
+      {
+        to: '/chat',
+        label: '模型对话',
+        icon: 'M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z',
       },
     ],
   },
@@ -181,7 +191,11 @@ function isActive(to: string): boolean {
       </header>
       <section class="content" :class="{ wide: widePage }">
         <h1 v-if="!ownTitle" class="page-title">{{ pageTitle }}</h1>
-        <RouterView />
+        <RouterView v-slot="{ Component }">
+          <KeepAlive include="ChatView">
+            <component :is="Component" />
+          </KeepAlive>
+        </RouterView>
       </section>
     </main>
 

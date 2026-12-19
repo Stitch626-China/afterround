@@ -1,9 +1,12 @@
 <script setup lang="ts">
 /**
- * 模型对话（M1 能力验证）：会话列表、Provider + Model 两级切换、SSE 流式回答。
+ * 模型对话：会话列表、Provider + Model 两级切换、SSE 流式回答。
  * 切换守卫以服务端为准：PROCESSING / LOCKED 时按钮置灰，409 时展示原因。
+ * 由应用外壳 KeepAlive 缓存：切到其他页面再回来，生成中的回答继续接收。
  */
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+
+defineOptions({ name: 'ChatView' })
 import {
   createChatSession,
   deleteChatSession,
@@ -433,7 +436,7 @@ onBeforeUnmount(cancelStream)
         </p>
 
         <div ref="messageBox" class="messages">
-          <p v-if="!messages.length && !streaming" class="muted">发一条消息，验证流式输出与模型切换。</p>
+          <p v-if="!messages.length && !streaming" class="muted">发一条消息开始对话。</p>
           <article v-for="message in messages" :key="message.id" class="message" :class="message.role.toLowerCase()">
             <p class="content">{{ message.content }}</p>
             <p v-if="message.llmModel" class="meta">{{ message.llmProvider }} · {{ message.llmModel }}</p>
@@ -461,7 +464,7 @@ onBeforeUnmount(cancelStream)
       <EmptyState
         v-else
         title="还没有选中会话"
-        hint="新建或选择一个会话，即可验证流式回答、两级切换与执行中禁切。"
+        hint="新建或选择一个会话并选择模型，即可开始对话。"
         action-label="新建会话"
         @action="createSession"
       />
