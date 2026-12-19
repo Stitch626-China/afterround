@@ -23,6 +23,8 @@ import MarketPanel from '@/components/jobs/MarketPanel.vue'
 import SegmentedTabs from '@/components/SegmentedTabs.vue'
 import ApplicationListView from '@/views/ApplicationListView.vue'
 import { useNotice } from '@/composables/useNotice'
+import { formatDateTime } from '@/utils/format'
+import { JOB_PARSE_TEXT, JOB_PARSE_TONE, JOB_STATUSES, JOB_STATUS_TEXT, JOB_STATUS_TONE } from '@/utils/job'
 
 const route = useRoute()
 const router = useRouter()
@@ -82,33 +84,6 @@ const allSelected = computed(
 )
 let timer: ReturnType<typeof setTimeout> | undefined
 let disposed = false
-
-const STATUS_TEXT: Record<string, string> = {
-  SAVED: '待跟进',
-  APPLIED: '已投递',
-  INTERVIEWING: '面试中',
-  OFFERED: '录用',
-  REJECTED: '淘汰',
-}
-const STATUS_TONE: Record<string, string> = {
-  SAVED: 'muted',
-  APPLIED: 'primary',
-  INTERVIEWING: 'warning',
-  OFFERED: 'success',
-  REJECTED: 'danger',
-}
-const PARSE_TEXT: Record<string, string> = {
-  PENDING: '待解析',
-  PROCESSING: '解析中',
-  COMPLETED: '已解析',
-  FAILED: '解析失败',
-}
-const PARSE_TONE: Record<string, string> = {
-  PENDING: 'muted',
-  PROCESSING: 'primary',
-  COMPLETED: 'success',
-  FAILED: 'danger',
-}
 
 function clearTimer(): void {
   if (timer) {
@@ -426,10 +401,6 @@ function meta(item: JobPositionListItem): string {
     .join(' · ')
 }
 
-function formatTime(value: string): string {
-  return new Date(value).toLocaleString('zh-CN', { hour12: false })
-}
-
 async function toggleMerge(): Promise<void> {
   mergeOpen.value = !mergeOpen.value
   if (!mergeOpen.value) {
@@ -666,11 +637,9 @@ onBeforeUnmount(() => {
         />
         <select v-model="filters.status" @change="search">
           <option value="">全部状态</option>
-          <option value="SAVED">待跟进</option>
-          <option value="APPLIED">已投递</option>
-          <option value="INTERVIEWING">面试中</option>
-          <option value="OFFERED">录用</option>
-          <option value="REJECTED">淘汰</option>
+          <option v-for="status in JOB_STATUSES" :key="status" :value="status">
+            {{ JOB_STATUS_TEXT[status] }}
+          </option>
         </select>
         <input v-model="filters.city" type="search" placeholder="城市（精确）" @keyup.enter="search" />
         <button type="button" class="btn ghost" @click="search">查询</button>
@@ -720,11 +689,11 @@ onBeforeUnmount(() => {
               <div class="row-title-line">
                 <strong class="row-title">{{ title(item) }}</strong>
                 <span v-if="item.sourceType === 'MANUAL'" class="tag">手动录入</span>
-                <span class="status" :class="PARSE_TONE[item.parseStatus]">
-                  {{ PARSE_TEXT[item.parseStatus] ?? item.parseStatus }}
+                <span class="status" :class="JOB_PARSE_TONE[item.parseStatus]">
+                  {{ JOB_PARSE_TEXT[item.parseStatus] ?? item.parseStatus }}
                 </span>
-                <span class="status" :class="STATUS_TONE[item.status]">
-                  {{ STATUS_TEXT[item.status] ?? item.status }}
+                <span class="status" :class="JOB_STATUS_TONE[item.status]">
+                  {{ JOB_STATUS_TEXT[item.status] ?? item.status }}
                 </span>
               </div>
               <p class="row-meta">{{ meta(item) }}</p>
@@ -776,7 +745,7 @@ onBeforeUnmount(() => {
             <input type="checkbox" :checked="allSelected" @change="toggleAll" />
             全选本页
           </label>
-          <span class="updated">最近更新 {{ formatTime(items[0]?.updatedAt ?? '') }}</span>
+          <span class="updated">最近更新 {{ formatDateTime(items[0]?.updatedAt ?? '') }}</span>
         </div>
       </template>
 

@@ -75,7 +75,11 @@ onBeforeUnmount(() => {
           />
 
           <div class="drawer-body">
-            <ModelSettings v-if="settingsTab === 'model'" @navigate="openChat" />
+            <ModelSettings
+              v-if="settingsTab === 'model'"
+              @navigate="openChat"
+              @open-workbench="openWorkbench"
+            />
             <AppearanceSettings v-else />
           </div>
 

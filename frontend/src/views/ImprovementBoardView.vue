@@ -21,6 +21,7 @@ import {
 } from '@/utils/review'
 import EmptyState from '@/components/EmptyState.vue'
 import DateTimeField from '@/components/DateTimeField.vue'
+import { formatDate } from '@/utils/format'
 
 withDefaults(defineProps<{ embedded?: boolean }>(), { embedded: false })
 
@@ -163,10 +164,6 @@ const verifiedEvents = computed(() => {
   return map
 })
 
-function dayText(value: string): string {
-  return new Date(value).toLocaleDateString('zh-CN')
-}
-
 async function remove(item: ImprovementAction): Promise<void> {
   error.value = ''
   try {
@@ -197,7 +194,8 @@ function go(delta: number): void {
 }
 
 function dueText(value: string | null | undefined): string {
-  return value ? `截止 ${new Date(value).toLocaleDateString('zh-CN')}` : ''
+  const day = formatDate(value, '')
+  return day ? `截止 ${day}` : ''
 }
 
 onMounted(load)
@@ -293,7 +291,7 @@ onMounted(load)
             <p v-if="item.verifiedEventId" class="row-evidence">
               <template v-if="verifiedEvents[item.id]">
                 验证于 第 {{ verifiedEvents[item.id].roundNo }} 轮 ·
-                {{ dayText(verifiedEvents[item.id].interviewTime) }}
+                {{ formatDate(verifiedEvents[item.id].interviewTime) }}
                 <RouterLink
                   v-if="verifiedEvents[item.id].reviewSessionId"
                   :to="`/reviews/${verifiedEvents[item.id].reviewSessionId}`"
@@ -315,7 +313,7 @@ onMounted(load)
                     :value="event.id"
                   >
                     第 {{ event.roundNo }} 轮 · {{ ROUND_TYPE_TEXT[event.roundType] ?? event.roundType }} ·
-                    {{ dayText(event.interviewTime) }}
+                    {{ formatDate(event.interviewTime) }}
                   </option>
                 </select>
               </label>

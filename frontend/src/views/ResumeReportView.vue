@@ -15,6 +15,7 @@ import {
 import ReportContent from '@/components/report/ReportContent.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import { openModelSettings } from '@/composables/useSettings'
+import { formatDateTime } from '@/utils/format'
 
 const route = useRoute()
 const router = useRouter()
@@ -78,11 +79,6 @@ const statusTone = computed(() => {
       return 'muted'
   }
 })
-
-function formatTime(value?: string | null): string {
-  if (!value) return '—'
-  return new Date(value).toLocaleString('zh-CN', { hour12: false })
-}
 
 function clearTimer(): void {
   if (timer) {
@@ -175,7 +171,7 @@ onBeforeUnmount(() => {
           <span class="status" :class="statusTone">{{ statusText }}</span>
         </div>
         <p class="meta">
-          上传于 {{ formatTime(resume?.createdAt) }}
+          上传于 {{ formatDateTime(resume?.createdAt) }}
           <span v-if="resume?.fileType" class="meta-sep">·</span>
           <span v-if="resume?.fileType">{{ resume.fileType }}</span>
           <span v-if="resume?.fileSize" class="meta-sep">·</span>

@@ -24,6 +24,7 @@ import EmptyState from '@/components/EmptyState.vue'
 import DateTimeField from '@/components/DateTimeField.vue'
 import SegmentedTabs from '@/components/SegmentedTabs.vue'
 import ImprovementBoardView from '@/views/ImprovementBoardView.vue'
+import { formatDateTime } from '@/utils/format'
 import {
   FORMATS,
   FORMAT_TEXT,
@@ -65,16 +66,16 @@ const statusFilter = ref<ReviewStatus | ''>('')
 const keyword = ref('')
 const formOpen = ref(false)
 const confirmId = ref<number | null>(null)
-const sourceMode = ref<'JOB' | 'APPLICATION' | 'QUICK'>('JOB')
+const sourceMode = ref<'JOB' | 'QUICK'>('JOB')
 const SOURCE_TABS = [
   { key: 'JOB', label: '按岗位' },
-  { key: 'APPLICATION', label: '按投递' },
   { key: 'QUICK', label: '快速新建' },
 ]
+/** 从投递进度跳转带入的投递：保留精确关联，不单独占一种录入模式。 */
+const presetApplication = ref<JobApplicationListItem | null>(null)
 const INPUT_TABS = INPUT_TYPES.map((type) => ({ key: type, label: INPUT_TYPE_TEXT[type] ?? type }))
 
 const draft = reactive<{
-  applicationId: number | null
   jobPositionId: number | null
   roundNo: number
   roundType: InterviewRoundType
@@ -86,7 +87,6 @@ const draft = reactive<{
   notes: string
   audio: File | null
 }>({
-  applicationId: null,
   jobPositionId: null,
   roundNo: 1,
   roundType: 'TECH',
@@ -182,6 +182,25 @@ async function loadOptions(): Promise<void> {
   if (resumeResult.status === 'fulfilled') {
     resumes.value = resumeResult.value.items
   }
+  applyPresetApplication()
+}
+
+/** 从投递时间线跳转（?applicationId=）时自动带入岗位、打开表单并关联该投递。 */
+function applyPresetApplication(): void {
+  const raw = route.query.applicationId
+  const id = typeof raw === 'string' ? Number(raw) : NaN
+  if (!Number.isInteger(id) || id <= 0) {
+    return
+  }
+  const application = applications.value.find((item) => item.id === id)
+  if (!application) {
+    return
+  }
+  presetApplication.value = application
+  sourceMode.value = 'JOB'
+  draft.jobPositionId = application.jobPositionId
+  formOpen.value = true
+  void onJobChange()
 }
 
 /** 公司联想（FR5.3）：输入时远端检索候选，只提示复用，不自动合并。 */
@@ -203,19 +222,19 @@ function searchCompanySuggestions(): void {
   }, 250)
 }
 
-function switchSource(mode: 'JOB' | 'APPLICATION' | 'QUICK'): void {
+function switchSource(mode: 'JOB' | 'QUICK'): void {
   if (sourceMode.value === mode) {
     return
   }
   sourceMode.value = mode
-  draft.applicationId = null
+  presetApplication.value = null
   draft.jobPositionId = null
   draft.roundNo = 1
   matchedRounds.value = null
 }
 
 function onSourceChange(value: string): void {
-  if (value === 'JOB' || value === 'APPLICATION' || value === 'QUICK') {
+  if (value === 'JOB' || value === 'QUICK') {
     switchSource(value)
   }
 }
@@ -257,7 +276,14 @@ function useMatchedJob(): void {
     return
   }
   sourceMode.value = 'JOB'
+  presetApplication.value = null
   draft.jobPositionId = job.id
+  void onJobChange()
+}
+
+/** 用户手动切换岗位：清除投递带入的精确关联，改按岗位最近一条投递关联。 */
+function onJobSelect(): void {
+  presetApplication.value = null
   void onJobChange()
 }
 
@@ -279,13 +305,6 @@ async function onJobChange(): Promise<void> {
   }
 }
 
-function onApplicationChange(): void {
-  const application = applications.value.find((item) => item.id === draft.applicationId)
-  if (application) {
-    draft.roundNo = (application.latestRoundNo ?? 0) + 1
-  }
-}
-
 function onFile(event: Event): void {
   const file = (event.target as HTMLInputElement).files?.[0] ?? null
   if (file && file.size > 100 * 1024 * 1024) {
@@ -299,7 +318,7 @@ function onFile(event: Event): void {
 
 function resetDraft(): void {
   sourceMode.value = 'JOB'
-  draft.applicationId = null
+  presetApplication.value = null
   draft.jobPositionId = null
   draft.roundNo = 1
   draft.roundType = 'TECH'
@@ -321,10 +340,6 @@ function resetDraft(): void {
 async function create(): Promise<void> {
   if (sourceMode.value === 'JOB' && !draft.jobPositionId) {
     error.value = '请选择岗位'
-    return
-  }
-  if (sourceMode.value === 'APPLICATION' && !draft.applicationId) {
-    error.value = '请选择投递记录'
     return
   }
   if (sourceMode.value === 'QUICK' && !quick.companyName.trim()) {
@@ -359,7 +374,7 @@ async function create(): Promise<void> {
       audio: draft.inputType === 'AUDIO' ? draft.audio : null,
       transcript: draft.inputType === 'TEXT' ? draft.transcript.trim() : undefined,
       notes: draft.inputType === 'NOTES' ? draft.notes.trim() : undefined,
-      applicationId: sourceMode.value === 'APPLICATION' ? draft.applicationId : null,
+      applicationId: presetApplication.value?.id ?? null,
       jobPositionId: sourceMode.value === 'JOB' ? draft.jobPositionId : null,
       companyId: quickMode ? matchedCompany.value?.id ?? null : null,
       companyName: quickMode && !matchedCompany.value ? quick.companyName.trim() : undefined,
@@ -455,14 +470,10 @@ function meta(item: ReviewSessionListItem): string {
     item.roundNo ? `第 ${item.roundNo} 轮` : '',
     item.roundType ? (ROUND_TYPE_TEXT[item.roundType] ?? item.roundType) : '',
     INPUT_TYPE_TEXT[item.inputType] ?? item.inputType,
-    formatTime(item.createdAt),
+    formatDateTime(item.createdAt),
   ]
     .filter(Boolean)
     .join(' · ')
-}
-
-function formatTime(value: string): string {
-  return new Date(value).toLocaleString('zh-CN', { hour12: false })
 }
 
 /** 命中片段高亮：按关键词切分后再转义，避免 v-html 注入。 */
@@ -537,7 +548,7 @@ onBeforeUnmount(() => {
     <template v-if="tab === 'list'">
     <section v-if="formOpen" class="form">
       <p class="hint">
-        面试结束后直接选岗位即可，系统会自动补建投递与面试轮次；岗位还没入库时用「快速新建」，不用先导入 JD。
+        面试结束后直接选岗位即可，系统会自动复用或补建投递与面试轮次；岗位还没入库时用「快速新建」，不用先导入 JD。
       </p>
       <SegmentedTabs
         :model-value="sourceMode"
@@ -570,26 +581,12 @@ onBeforeUnmount(() => {
             />
           </label>
         </template>
-        <label v-else-if="sourceMode === 'JOB'">
+        <label v-else>
           岗位
-          <select v-model.number="draft.jobPositionId" aria-label="选择岗位" @change="onJobChange">
+          <select v-model.number="draft.jobPositionId" aria-label="选择岗位" @change="onJobSelect">
             <option :value="null" disabled>选择岗位</option>
             <option v-for="job in jobs" :key="job.id" :value="job.id">
               {{ job.title || '未命名岗位' }}{{ job.companyName ? ` · ${job.companyName}` : '' }}
-            </option>
-          </select>
-        </label>
-        <label v-else>
-          投递记录
-          <select
-            v-model.number="draft.applicationId"
-            aria-label="选择投递"
-            @change="onApplicationChange"
-          >
-            <option :value="null" disabled>选择投递</option>
-            <option v-for="application in applications" :key="application.id" :value="application.id">
-              {{ application.jobTitle || '未命名岗位' }}
-              {{ application.companyName ? ` · ${application.companyName}` : '' }}
             </option>
           </select>
         </label>
@@ -623,6 +620,12 @@ onBeforeUnmount(() => {
           <DateTimeField v-model="draft.interviewTime" />
         </label>
       </div>
+
+      <p v-if="sourceMode === 'JOB' && presetApplication" class="preset-hint">
+        已从投递进度带入「{{ presetApplication.companyName || '未填公司' }} ·
+        {{ presetApplication.jobTitle || '未命名岗位' }}」，将关联到该投递（第 {{ draft.roundNo }} 轮）；
+        切换岗位则改为关联该岗位最近一条投递。
+      </p>
 
       <div v-if="sourceMode === 'QUICK'" class="quick-hint">
         <div v-if="matchedJob" class="banner info split">
@@ -702,9 +705,6 @@ onBeforeUnmount(() => {
       <div v-if="sourceMode === 'JOB' && !jobs.length" class="banner warning">
         还没有岗位；请先到「岗位库」导入 JD，再回来创建复盘。
         <RouterLink to="/jobs" class="link">去岗位库 →</RouterLink>
-      </div>
-      <div v-else-if="sourceMode === 'APPLICATION' && !applications.length" class="banner warning">
-        还没有投递记录；可以切换到「按岗位」直接创建，或先到「岗位库 → 投递进度」记录投递。
       </div>
 
       <div class="actions">
@@ -905,6 +905,16 @@ onBeforeUnmount(() => {
 .polling {
   margin: 0;
   color: var(--text-3);
+  font-size: var(--fs-sm);
+}
+
+.preset-hint {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-left: 3px solid var(--primary);
+  border-radius: var(--radius-btn);
+  background: var(--primary-soft);
+  color: var(--text-2);
   font-size: var(--fs-sm);
 }
 

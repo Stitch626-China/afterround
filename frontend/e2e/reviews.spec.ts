@@ -200,6 +200,47 @@ test('复盘列表：关键词检索并高亮命中片段', async ({ page }) => 
   await expect(page.getByText('Java 后端开发工程师').first()).toBeVisible()
 })
 
+test('从投递时间线带入创建复盘：按岗位模式精确关联该投递', async ({ page }) => {
+  let createBody = ''
+
+  await page.route('**/api/review-taxonomy', (route) => route.fulfill(ok(taxonomy)))
+  await page.route(/\/api\/job-positions\?/, (route) =>
+    route.fulfill(ok({ items: [job], total: 1, page: 1, size: 100 })),
+  )
+  await page.route(/\/api\/job-applications\?/, (route) =>
+    route.fulfill(ok({ items: [application], total: 1, page: 1, size: 100 })),
+  )
+  await page.route(/\/api\/companies\?/, (route) =>
+    route.fulfill(ok({ items: [], total: 0, page: 1, size: 100 })),
+  )
+  await page.route(/\/api\/resumes\?/, (route) =>
+    route.fulfill(ok({ items: [], total: 0, page: 1, size: 100 })),
+  )
+  await page.route(/\/api\/review-sessions(\?|$)/, (route) => {
+    if (route.request().method() === 'POST') {
+      createBody = route.request().postData() ?? ''
+      return route.fulfill(ok(listItem({ id: 3 })))
+    }
+    return route.fulfill(ok({ items: [], total: 0, page: 1, size: 20 }))
+  })
+
+  await page.goto('/reviews?applicationId=5')
+  // 录入模式只保留「按岗位 / 快速新建」，投递带入不占用独立模式
+  await expect(page.getByRole('tab', { name: '按投递' })).toHaveCount(0)
+  await expect(page.getByRole('tab', { name: '按岗位' })).toHaveAttribute('aria-selected', 'true')
+  await expect(page.getByText('已从投递进度带入')).toBeVisible()
+  await expect(page.getByLabel('选择岗位')).toHaveValue('3')
+  await expect(page.locator('.form label').filter({ hasText: '轮次号' }).locator('input')).toHaveValue('2')
+
+  await page.getByRole('tab', { name: '转写文本' }).click()
+  await page.getByPlaceholder('粘贴完整转写文本（建议保留面试官 / 候选人说话人标记）').fill('面试官：讲讲 JVM 内存模型。')
+  await page.getByRole('button', { name: '创建复盘' }).click()
+
+  await expect.poll(() => createBody).toContain('name="applicationId"')
+  await expect.poll(() => createBody).toContain('name="jobPositionId"')
+  await expect(page.getByText('已创建复盘，分析进行中')).toBeVisible()
+})
+
 test('复盘快速新建：无需先建岗位，录入公司与岗位名即可', async ({ page }) => {
   let createBody = ''
 

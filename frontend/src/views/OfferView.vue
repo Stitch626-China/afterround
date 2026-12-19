@@ -22,6 +22,7 @@ import { listCompanies, listJobPositions, type Company, type JobPositionListItem
 import { listJobApplications, type JobApplicationListItem } from '@/api/applications'
 import EmptyState from '@/components/EmptyState.vue'
 import SegmentedTabs from '@/components/SegmentedTabs.vue'
+import { formatDateTime } from '@/utils/format'
 import {
   emptyOfferForm,
   extractionToForm,
@@ -366,10 +367,6 @@ function jobLabel(offer: Offer): string {
   return [offer.companyName, offer.jobPositionTitle].filter(Boolean).join(' · ') || '公司 / 岗位未填写'
 }
 
-function formatTime(value: string): string {
-  return new Date(value).toLocaleString('zh-CN', { hour12: false })
-}
-
 onMounted(() => {
   void loadOptions()
   void load()
@@ -593,7 +590,7 @@ onMounted(() => {
               <p class="row-salary">{{ salaryText(item) }}</p>
               <p class="row-meta">
                 双休：{{ item.twoDayWeekend == null ? '未填写' : item.twoDayWeekend ? '是' : '否' }}
-                · 更新时间 {{ formatTime(item.updatedAt) }}
+                · 更新时间 {{ formatDateTime(item.updatedAt) }}
               </p>
               <p v-if="item.decisionPriorities" class="row-remark">
                 当时看重：{{ item.decisionPriorities }}

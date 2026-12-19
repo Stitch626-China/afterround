@@ -23,7 +23,7 @@ import {
   type UpstreamModelList,
 } from '@/api/llm'
 
-const emit = defineEmits<{ navigate: [] }>()
+const emit = defineEmits<{ navigate: []; 'open-workbench': [] }>()
 
 const providers = ref<LlmProvider[]>([])
 const global = ref<GlobalSetting>({ defaultProviderKey: null, defaultModel: null })
@@ -90,17 +90,6 @@ function draftFor(key: string): { modelName: string; label: string } {
 function modelsOf(provider: LlmProvider): LlmModel[] {
   return provider.models ?? []
 }
-
-/** 第一个可用模型：未设置全局默认时提供一键设置入口。 */
-const firstAvailable = computed(() => {
-  for (const provider of providers.value) {
-    const model = modelsOf(provider).find((item) => item.enabled !== false)
-    if (model) {
-      return { provider, model }
-    }
-  }
-  return null
-})
 
 /** 上游有、本地还没有登记的模型。 */
 function addableUpstream(provider: LlmProvider): string[] {
@@ -334,7 +323,7 @@ async function addSelectedUpstream(provider: LlmProvider): Promise<void> {
         return
       }
     }
-    notice.value = `已添加 ${names.length} 个模型，可在模型行点「设为默认」`
+    notice.value = `已添加 ${names.length} 个模型；全局默认可在 LLM 工作台「模型与绑定」设置`
   } catch (ex) {
     fail(ex)
   } finally {
@@ -410,30 +399,6 @@ async function toggleModel(provider: LlmProvider, model: LlmModel): Promise<void
   }
 }
 
-async function setGlobal(provider: LlmProvider, model: LlmModel): Promise<void> {
-  busy.value = true
-  error.value = ''
-  try {
-    global.value = await updateGlobalSetting({
-      defaultProviderKey: provider.providerKey,
-      defaultModel: model.modelName,
-    })
-    notice.value = `全局默认已切换为 ${provider.label} · ${model.label}`
-  } catch (ex) {
-    fail(ex)
-  } finally {
-    busy.value = false
-  }
-}
-
-/** 未设置全局默认时的一键入口：用第一个可用模型。 */
-async function setFirstGlobal(): Promise<void> {
-  if (!firstAvailable.value) {
-    return
-  }
-  await setGlobal(firstAvailable.value.provider, firstAvailable.value.model)
-}
-
 onMounted(load)
 </script>
 
@@ -447,12 +412,14 @@ onMounted(load)
       </template>
       <template v-else>
         <span class="global-empty">未设置 · 简历分析前必须设置</span>
-        <button v-if="firstAvailable" type="button" class="link" :disabled="busy" @click="setFirstGlobal">
-          用 {{ firstAvailable.model.label }} 设为默认
-        </button>
       </template>
+      <button type="button" class="link global-link" @click="emit('open-workbench')">
+        {{ globalProvider && global.defaultModel ? '去 LLM 工作台修改' : '去 LLM 工作台设置' }}
+      </button>
     </section>
-    <p class="global-hint">全局默认用于简历分析，以及对话未单独指定模型的场景。</p>
+    <p class="global-hint">
+      全局默认用于简历分析，以及对话未单独指定模型的场景；修改入口统一在 LLM 工作台「模型与绑定」。
+    </p>
 
     <div class="toolbar">
       <button type="button" class="btn primary" @click="openCreate">新增服务商</button>
@@ -558,9 +525,6 @@ onMounted(load)
               <button type="button" class="link" @click="editingModelKey = ''">取消</button>
             </template>
             <template v-else>
-              <button v-if="!isGlobal(provider, model)" type="button" class="link" :disabled="busy" @click="setGlobal(provider, model)">
-                设为默认
-              </button>
               <button type="button" class="link" :disabled="busy" @click="beginEditModel(provider, model)">
                 编辑
               </button>
@@ -673,6 +637,10 @@ onMounted(load)
 
 .global-empty {
   color: var(--text-3);
+}
+
+.global-link {
+  margin-left: auto;
 }
 
 .global-hint {

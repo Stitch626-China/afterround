@@ -17,6 +17,7 @@ import { listCompanies, type Company } from '@/api/jobs'
 import { getReviewTaxonomy, type ReviewTaxonomy } from '@/api/reviews'
 import EmptyState from '@/components/EmptyState.vue'
 import SegmentedTabs from '@/components/SegmentedTabs.vue'
+import { formatDate } from '@/utils/format'
 import {
   INSIGHT_WINDOWS,
   barWidth,
@@ -179,10 +180,6 @@ async function loadTaxonomy(): Promise<void> {
   }
 }
 
-function formatTime(value: string | null | undefined): string {
-  return value ? new Date(value).toLocaleDateString('zh-CN') : '—'
-}
-
 onMounted(() => {
   void load()
   void loadCompanies()
@@ -328,7 +325,7 @@ watch(tab, (value) => {
             <div v-for="item in data.lossTags" :key="item.tag" class="metric-row">
               <div class="metric-label">
                 <span>{{ item.label }}</span>
-                <span class="meta">最近 {{ formatTime(item.lastSeenAt) }}</span>
+                <span class="meta">最近 {{ formatDate(item.lastSeenAt) }}</span>
               </div>
               <div class="bar">
                 <div
@@ -377,7 +374,7 @@ watch(tab, (value) => {
                 <strong>{{ company.companyName }}</strong>
                 <span class="meta">
                   {{ company.interviewCount }} 场 · 通过 {{ company.passCount }} · 失败 {{ company.failCount }} ·
-                  最近 {{ formatTime(company.lastInterviewAt) }}
+                  最近 {{ formatDate(company.lastInterviewAt) }}
                 </span>
               </div>
               <div class="tag-line">
@@ -408,7 +405,7 @@ watch(tab, (value) => {
           <ol v-if="data.topQuestions.length" class="question-list">
             <li v-for="item in data.topQuestions" :key="item.question">
               <span class="question-text">{{ item.question }}</span>
-              <span class="meta">{{ item.askedCount }} 次 · 最近 {{ formatTime(item.lastAskedAt) }}</span>
+              <span class="meta">{{ item.askedCount }} 次 · 最近 {{ formatDate(item.lastAskedAt) }}</span>
             </li>
           </ol>
           <p v-else class="empty-line">暂无问题记录。</p>
@@ -613,7 +610,7 @@ watch(tab, (value) => {
                 <span class="status" :class="RESULT_TONE[item.result]">
                   {{ INTERVIEW_RESULT_TEXT[item.result] ?? item.result }}
                 </span>
-                <span class="meta">{{ formatTime(item.interviewTime) }}</span>
+                <span class="meta">{{ formatDate(item.interviewTime) }}</span>
                 <span v-for="topic in item.topics" :key="topic.tag" class="tag primary">
                   {{ topic.label }}
                 </span>
@@ -660,7 +657,7 @@ watch(tab, (value) => {
           <div v-for="item in data.improvements.staleActions" :key="item.id" class="stale-row">
             <span>{{ item.action }}</span>
             <span class="tag">{{ ACTION_STATUS_TEXT[item.status] ?? item.status }}</span>
-            <span class="meta">{{ formatTime(item.createdAt) }}</span>
+            <span class="meta">{{ formatDate(item.createdAt) }}</span>
           </div>
         </div>
         <p v-else class="empty-line">没有长期未验证的行动。</p>

@@ -6,6 +6,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { getMarketInsights, type CountItem, type JobMarketInsights, type SkillCountItem } from '@/api/jobs'
 import EmptyState from '@/components/EmptyState.vue'
+import { formatDateTime } from '@/utils/format'
 
 const data = ref<JobMarketInsights | null>(null)
 const loading = ref(true)
@@ -41,10 +42,6 @@ function top(items: CountItem[], size = 10): CountItem[] {
   return items.slice(0, size)
 }
 
-function formatTime(value: string): string {
-  return new Date(value).toLocaleString('zh-CN', { hour12: false })
-}
-
 onMounted(load)
 </script>
 
@@ -56,7 +53,7 @@ onMounted(load)
       </p>
       <div class="head-actions">
         <span v-if="data" class="meta numeric">
-          样本 {{ data.sampleSize }} 份 · {{ formatTime(data.generatedAt) }}
+          样本 {{ data.sampleSize }} 份 · {{ formatDateTime(data.generatedAt) }}
         </span>
         <button type="button" class="btn ghost" :disabled="loading" @click="load">刷新</button>
       </div>

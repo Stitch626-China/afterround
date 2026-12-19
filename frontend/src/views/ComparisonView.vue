@@ -12,6 +12,7 @@ import {
   type ResumeListItem,
 } from '@/api/resumes'
 import EmptyState from '@/components/EmptyState.vue'
+import { formatDateTime } from '@/utils/format'
 
 const route = useRoute()
 const router = useRouter()
@@ -72,10 +73,6 @@ async function run(): Promise<void> {
 
 function label(item: ResumeListItem): string {
   return `${item.fileName || `简历 #${item.id}`}${item.overallScore != null ? ` · ${item.overallScore} 分` : ''}`
-}
-
-function formatTime(value: string): string {
-  return new Date(value).toLocaleString('zh-CN', { hour12: false })
 }
 
 function signed(value: number): string {
@@ -152,7 +149,7 @@ onMounted(load)
             <span class="side-tag">基准</span>
             <strong>{{ result.base.fileName || `简历 #${result.base.resumeId}` }}</strong>
             <span class="side-score numeric">{{ result.base.overallScore }}</span>
-            <p class="side-meta">{{ formatTime(result.base.analyzedAt) }}</p>
+            <p class="side-meta">{{ formatDateTime(result.base.analyzedAt) }}</p>
             <p class="side-meta">
               {{ result.base.llmProvider }} · {{ result.base.llmModel }}
               <template v-if="result.base.promptVersion"> · {{ result.base.promptVersion }}</template>
@@ -162,7 +159,7 @@ onMounted(load)
             <span class="side-tag target">对比</span>
             <strong>{{ result.target.fileName || `简历 #${result.target.resumeId}` }}</strong>
             <span class="side-score numeric">{{ result.target.overallScore }}</span>
-            <p class="side-meta">{{ formatTime(result.target.analyzedAt) }}</p>
+            <p class="side-meta">{{ formatDateTime(result.target.analyzedAt) }}</p>
             <p class="side-meta">
               {{ result.target.llmProvider }} · {{ result.target.llmModel }}
               <template v-if="result.target.promptVersion"> · {{ result.target.promptVersion }}</template>

@@ -36,6 +36,7 @@ import {
   emptyDraft,
   isProcessing,
 } from '@/utils/review'
+import { formatDateTime } from '@/utils/format'
 
 const route = useRoute()
 const router = useRouter()
@@ -353,10 +354,6 @@ async function clearAudio(): Promise<void> {
   }
 }
 
-function formatTime(value: string | null | undefined): string {
-  return value ? new Date(value).toLocaleString('zh-CN', { hour12: false }) : '-'
-}
-
 onMounted(() => {
   void load()
   void loadTaxonomy()
@@ -436,7 +433,7 @@ onBeforeUnmount(stopPolling)
             </option>
           </select>
         </label>
-        <span class="meta">创建于 {{ formatTime(detail.createdAt) }}</span>
+        <span class="meta">创建于 {{ formatDateTime(detail.createdAt) }}</span>
         <span v-if="processing" class="meta">处理中，自动刷新…</span>
       </div>
 

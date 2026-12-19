@@ -26,6 +26,8 @@ import ScoreBar from '@/components/report/ScoreBar.vue'
 import DateTimeField from '@/components/DateTimeField.vue'
 import { useNotice } from '@/composables/useNotice'
 import { OWNERSHIP_OPTIONS, type OwnershipType } from '@/utils/company'
+import { formatDateTime } from '@/utils/format'
+import { JOB_PARSE_TEXT, JOB_PARSE_TONE, JOB_STATUSES, JOB_STATUS_TEXT } from '@/utils/job'
 
 const route = useRoute()
 const router = useRouter()
@@ -100,25 +102,6 @@ const matchRunning = computed(
 const completedResumes = computed(() => resumes.value.filter((item) => item.analyzeStatus === 'COMPLETED'))
 const canMatch = computed(() => job.value?.parseStatus === 'COMPLETED' && selectedResumeId.value != null)
 
-const PARSE_TEXT: Record<string, string> = {
-  PENDING: '待解析',
-  PROCESSING: '解析中',
-  COMPLETED: '已解析',
-  FAILED: '解析失败',
-}
-const PARSE_TONE: Record<string, string> = {
-  PENDING: 'muted',
-  PROCESSING: 'primary',
-  COMPLETED: 'success',
-  FAILED: 'danger',
-}
-const STATUS_TEXT: Record<string, string> = {
-  SAVED: '待跟进',
-  APPLIED: '已投递',
-  INTERVIEWING: '面试中',
-  OFFERED: '录用',
-  REJECTED: '淘汰',
-}
 const MATCH_TEXT: Record<string, string> = {
   PENDING: '排队中',
   PROCESSING: '匹配中',
@@ -466,10 +449,6 @@ function back(): void {
   void router.push('/jobs')
 }
 
-function formatTime(value: string): string {
-  return new Date(value).toLocaleString('zh-CN', { hour12: false })
-}
-
 function resumeLabel(item: ResumeListItem): string {
   return `${item.fileName || `简历 #${item.id}`}${item.overallScore != null ? ` · ${item.overallScore} 分` : ''}`
 }
@@ -505,10 +484,10 @@ onBeforeUnmount(() => {
         </div>
         <div class="badges">
           <span v-if="job.sourceType === 'MANUAL'" class="tag">手动录入</span>
-          <span class="status" :class="PARSE_TONE[job.parseStatus]">
-            {{ PARSE_TEXT[job.parseStatus] ?? job.parseStatus }}
+          <span class="status" :class="JOB_PARSE_TONE[job.parseStatus]">
+            {{ JOB_PARSE_TEXT[job.parseStatus] ?? job.parseStatus }}
           </span>
-          <span class="status muted">{{ STATUS_TEXT[job.status] ?? job.status }}</span>
+          <span class="status muted">{{ JOB_STATUS_TEXT[job.status] ?? job.status }}</span>
           <span v-if="job.llmProvider" class="tag">{{ job.llmProvider }} · {{ job.llmModel }}</span>
           <button type="button" class="btn ghost quiet" @click="applyOpen = !applyOpen">
             {{ applyOpen ? '收起投递' : '记录投递' }}
@@ -613,11 +592,9 @@ onBeforeUnmount(() => {
             <label>
               <span>生命周期</span>
               <select v-model="form.status" @change="formDirty = true">
-                <option value="SAVED">待跟进</option>
-                <option value="APPLIED">已投递</option>
-                <option value="INTERVIEWING">面试中</option>
-                <option value="OFFERED">录用</option>
-                <option value="REJECTED">淘汰</option>
+                <option v-for="status in JOB_STATUSES" :key="status" :value="status">
+                  {{ JOB_STATUS_TEXT[status] }}
+                </option>
               </select>
             </label>
             <label class="full">
@@ -732,7 +709,7 @@ onBeforeUnmount(() => {
                 </div>
               </div>
               <p class="match-meta">
-                {{ currentMatch.llmProvider }} · {{ currentMatch.llmModel }} · {{ formatTime(currentMatch.updatedAt) }}
+                {{ currentMatch.llmProvider }} · {{ currentMatch.llmModel }} · {{ formatDateTime(currentMatch.updatedAt) }}
               </p>
             </div>
 
@@ -749,7 +726,7 @@ onBeforeUnmount(() => {
                 <button type="button" class="link" @click="selectMatch(item)">
                   #{{ item.id }} · {{ MATCH_TEXT[item.status] ?? item.status }}
                   <template v-if="item.overallScore != null"> · {{ item.overallScore }} 分</template>
-                  · {{ formatTime(item.createdAt) }}
+                  · {{ formatDateTime(item.createdAt) }}
                 </button>
               </li>
             </ul>

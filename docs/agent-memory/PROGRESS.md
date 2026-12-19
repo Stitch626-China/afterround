@@ -7,10 +7,11 @@
 
 - 产品：面后（AfterRound），个人求职档案与决策系统（真实面试复盘 → 跨场归因 → 改进闭环 → Offer 决策）
 - 形态：个人自用版，免登录、单用户，本地 Docker Compose
-- 阶段：**v1.1.0 结项稳定版（2026-11-30）**；M1 / M2 / M3 与 P1-P3 全部完成；需求文档 **v1.28**，契约 **1.28.0**（**110 端点全部实现**）；后端 **307 tests**（CI 含真实 PostgreSQL 集成测试，本机无 Docker 时 36 个跳过），前端 Vitest **43**、Playwright **24**；CI run `46369488497` 三 job 全绿；tag `v1.1.0` 与 GitHub Release 已创建；保留 2026-11-25 的 v1.0.0 预览版
+- 阶段：**v1.1.0 结项稳定版（2026-11-30）**；M1 / M2 / M3 与 P1-P3 全部完成；需求文档 **v1.29**，契约 **1.28.0**（**110 端点全部实现**）；后端 **307 tests**（CI 含真实 PostgreSQL 集成测试，本机无 Docker 时 36 个跳过），前端 Vitest **47**、Playwright **25**；CI run `46369488497` 三 job 全绿；tag `v1.1.0` 与 GitHub Release 已创建；保留 2026-11-25 的 v1.0.0 预览版
 
 ## 当前状态
 
+- **代码层去重与入口收敛（2026-12-19，HOMEPC）**：`formatTime` 全部替换为公共工具 `utils/format.ts`（`formatDateTime` / `formatDate`，空值兜底统一「—」；新增 4 个单测）；岗位状态 / 解析状态字典与下拉顺序收进 `utils/job.ts`，`JobListView` / `JobDetailView` 共用；设置抽屉 `ModelSettings` 删除「设为默认 / 一键设为默认」，全局默认改为只读展示 + 「去 LLM 工作台修改 / 设置」跳转（首次添加模型仍自动设默认，不改后端）；复盘新建表单去掉可见的「按投递」模式，只留「按岗位 / 快速新建」，从投递时间线进入（`?applicationId=`）自动带入岗位与该投递并精确关联（切换岗位则改关联该岗位最近一条投递）。验证：`npm run build` 通过、Vitest **47 passed**、Playwright **25 passed**（新增投递带入复盘 E2E 与设置抽屉只读断言）、浏览器实测设置抽屉只读全局默认并跳转 `/llm-workbench`、`/reviews?applicationId=1` 带入表单且无「按投递」页签。需求文档升 v1.29；登记弃用台账 D-10。
 - **统一页签组件（2026-12-19，HOMEPC）**：将剩余 4 处手写 `.tabs` 全部替换为 `SegmentedTabs`——Offer 决策（Offer 列表 / 保留组对比）、LLM 工作台（模型与绑定 / 提示词 / 评测运行 / 基线对比 / 调用统计）、设置抽屉（模型服务 / 外观，保留抽屉左右内边距）、面试复盘新建表单（来源模式「按岗位 / 按投递 / 快速新建」与输入类型「录音 / 转写文本 / 手动笔记」）；各页删除重复 `.tabs` / `.tab` 样式，`SegmentedTabs` 补 `overflow-y: hidden` 并下划线改 `bottom: 0` 消除 1px 纵向滚动条；E2E 选择器由 button 同步为 tab。验证：前端构建通过、Vitest **43**、Playwright **24**；浏览器实测复盘表单两组页签、设置抽屉页签对齐、控制台 0 warning / 0 error。
 - **求职洞察拆为四个页签（2026-12-19，HOMEPC）**：`InsightsView` 顶部固定时间窗口 / 公司筛选 / 样本卡 / 样本提示，下方用 `SegmentedTabs` 分「归因分析 / 漏斗与渠道 / 面试明细 / 改进闭环」四页签；归因分析含归因总结、知识点 × 结果、失分类型频次、轮次通过率、公司画像、高频问题与跨场趋势；漏斗与渠道含投递/简历漏斗和渠道/行业对比；当前页签与 `route.query.tab` 双向同步（刷新 / 分享 / 前进后退保持页签）；无已确认复盘时仅在归因分析页签展示空态引导。不改接口与统计口径。验证：前端构建通过、Vitest **43**、`npx playwright test e2e/insights.spec.ts` 2 passed、全量 Playwright **24 passed**；浏览器实测四页签切换、只显示当前页签卡片、URL 持久化、控制台 0 warning / 0 error。需求文档升 v1.28。
 - **改进看板并入面试复盘（2026-12-19，HOMEPC）**：延续 v1.26 入口合并——面试复盘页顶部两页签「复盘列表 / 改进看板」（复用 `SegmentedTabs`，`tab` 与 `route.query.tab` 双向同步，刷新 / 分享 / 前进后退保持页签）；`ImprovementBoardView` 增加 `embedded` 模式（隐藏页级标题，新增行动按钮移到筛选栏右侧）复用到面试复盘；侧栏「复盘」分组删除「改进看板」，`/improvements` 重定向到 `/reviews?tab=improvements`；复盘详情 / 洞察 / 投递时间线的「改进看板 →」「去验证 →」链接同步改为新地址。顺带修复面试复盘新建表单缺 `DateTimeField` 导入导致「面试时间」日期控件未渲染的问题。验证：前端构建通过、Vitest **43**、Playwright **24**；浏览器实测侧栏无「改进看板」、两页签切换与 URL 同步、旧地址自动跳转、日期控件正常且无 Vue 警告。需求文档升 v1.27。
@@ -117,6 +118,7 @@
   - **M1-d 收尾完成（2026-11-12）**：模型对话页（会话列表 / 新建删除 / Provider + Model 两级切换 / SSE 流式 / 消息级追溯 / 生成中状态）、`api/chat.ts` + `api/sse.ts` 纯函数解析、Vitest 9 个单测、Playwright 2 个 E2E（接口 mock 自包含，使用本机 Edge）；真实链路联调（临时 PostgreSQL 5433 + 假 OpenAI 上游）PASS：新建会话 → 发送 → 流式返回「你好，这是流式回答。」→ 状态回空闲，控制台 0 error
 - 阻塞（本机，已解决 2026-11-27）：Docker Desktop 升级 29.9.3 后 Testcontainers 1.21 无法探测 Docker；根因是用户级 `~/.testcontainers.properties` 固定了旧的 `docker_engine` 策略。**解决方式**：不改用户级文件，运行时设置 `DOCKER_HOST=npipe:////./pipe/dockerDesktopLinuxEngine` 并在非沙箱模式执行 Maven；`clean test` 261 tests、0 skipped、JaCoCo 门禁全部通过。
 - 阻塞（本机 HOMEPC，2026-11-30）：未安装 Docker，36 个 Testcontainers 集成测试按 `@EnabledIf` 跳过，JaCoCo 行覆盖门禁需加 `-Djacoco.skip=true`；功能验证改用本机 PostgreSQL 18 + 真实前端。Flyway 对 PG18 仅提示「未验证」警告，V1~V14 全部 success。
+- 无新增阻塞（2026-12-19）：本轮仅前端代码去重与入口收敛，构建、单测、E2E 与浏览器验收全部通过。
 
 ## 下一步
 
@@ -136,6 +138,7 @@
    - 中价值：公司 `create/update` 的并发重复键分支与标签 JSON 兜底；岗位 `importJd/parse` 的 Tika/IO 异常与循环自然退出分支；`JobMatchService.toResponse` 的详情解析失败兜底；JSON 兜底异常（`skillsJson` / `skills` / `parseList` / `write`）；`LlmGlobalSettingService` 部分分支；Provider/Model 删除的 HTTP 层；`GlobalExceptionHandler` 的 413/500。
    - 可接受不补：`LlmBootstrapRunner`（环境变量种子）、`main`、DTO、Prompt 资源缺失异常、`AesGcmCipher.deriveKey` 分支。
 12. **本机个人数据验证（2026-11-30 HOMEPC）**：PostgreSQL 18 本机运行，`EVAL_CORPUS_DIR=D:/AfterRoundData/llm-eval/cases`；用户将手动导入自己的简历、4 家公司 JD（可附公司介绍截图）、投递与面试复盘，验证真实链路；AI 只给步骤，不代操作 UI。若曾发布过 JD 解析提示词，请在 LLM 工作台恢复内置或发布新版，否则新字段（任职要求 / 公司资料）不会输出。
+13. **入口简化与代码层去重（2026-12-19 完成）**：v1.26 投递并入岗位库、v1.27 改进看板并入面试复盘、v1.28 求职洞察拆四页签、v1.29 全局默认单一编辑入口 + 复盘新建收为「按岗位 / 快速新建」+ `formatTime` / 岗位状态字典提取公共工具；前端构建、Vitest **47**、Playwright **25**、浏览器实测通过；弃用台账 D-10。
 13. **LLM 评测集（27 份语料 + 执行器 + v3 基线已完成，2026-11-27）**：`review-analyze` 8 份、`jd-parse` 9 份、`resume-analysis` 10 份分别在 `backend/src/test/resources/llm-eval/cases/<scene>/`，共 27 份。执行器复用生产 `PromptFactory` 与 `StructuredOutputInvoker`，默认 `mvn test` 排除 `llm-eval` tag。简历 Prompt 升 `resume-analysis-v3` 后，首版基线（内网 `Qwen3.8-27B`，8192 token / 300s / repeat=1）L1 全通过、L2 通过率 95.6%；复盘分数已改为 `questionIndex` 对齐。P2 将把执行器迁入运行时并由工作台主动触发。
 
 ## 关键决策
@@ -201,3 +204,4 @@
 | 2026-11-27 | 评测运行**同一时间只允许一个**，DB 部分唯一索引 + 服务预检双保险 | 评测跑满 27 例耗时长，并发会抢上游限流且结果难以归因 |
 | 2026-11-27 | 质量失败（FAIL）与执行错误（ERROR）**分开计数**，ERROR 计入 L1/L2 失败 | 「模型没答好」和「模型没调通」是两类问题，混在一起会误判 |
 | 2026-11-27 | 评测使用**启动快照**（模型 / 提示词全文 / 参数 / 语料 hash），运行中改配置不影响本次 | 否则一次运行内前后用例标准不一致，结果不可解释 |
+| 2026-12-19 | 全局默认只保留 LLM 工作台一个编辑入口；复盘新建来源只留「按岗位 / 快速新建」，投递关联改由时间线 `?applicationId=` 带入 | 消除双写入口与重叠模式；能力不丢失（首次添加模型仍自动设默认、按岗位自动复用最近投递） |

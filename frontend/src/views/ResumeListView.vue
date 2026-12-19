@@ -14,6 +14,7 @@ import {
 } from '@/api/resumes'
 import EmptyState from '@/components/EmptyState.vue'
 import { openModelSettings } from '@/composables/useSettings'
+import { formatDateTime } from '@/utils/format'
 
 const router = useRouter()
 
@@ -190,10 +191,6 @@ function openReport(item: ResumeListItem): void {
   void router.push(`/resumes/${item.id}/report`)
 }
 
-function formatTime(value: string): string {
-  return new Date(value).toLocaleString('zh-CN', { hour12: false })
-}
-
 function formatSize(value?: number | null): string {
   if (!value) {
     return ''
@@ -204,7 +201,7 @@ function formatSize(value?: number | null): string {
 }
 
 function meta(item: ResumeListItem): string {
-  return [item.fileType, formatSize(item.fileSize), formatTime(item.createdAt)]
+  return [item.fileType, formatSize(item.fileSize), formatDateTime(item.createdAt)]
     .filter(Boolean)
     .join(' · ')
 }

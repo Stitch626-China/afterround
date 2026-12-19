@@ -25,6 +25,7 @@ import {
 import { listResumes, type ResumeListItem } from '@/api/resumes'
 import EmptyState from '@/components/EmptyState.vue'
 import DateTimeField from '@/components/DateTimeField.vue'
+import { formatDateTime } from '@/utils/format'
 import {
   FORMATS,
   FORMAT_TEXT,
@@ -324,13 +325,9 @@ async function removeEvent(event: InterviewEventListItem): Promise<void> {
 }
 
 function meta(item: JobApplicationListItem): string {
-  return [item.companyName, item.channel, formatTime(item.appliedAt), item.resumeFileName]
+  return [item.companyName, item.channel, formatDateTime(item.appliedAt), item.resumeFileName]
     .filter(Boolean)
     .join(' · ')
-}
-
-function formatTime(value: string): string {
-  return new Date(value).toLocaleString('zh-CN', { hour12: false })
 }
 
 function statusText(status: string): string {
@@ -485,7 +482,7 @@ function onEmptyAction(): void {
               <RouterLink to="/reviews?tab=improvements" class="link">去验证 →</RouterLink>
             </div>
             <p class="timeline-line">
-              投递于 {{ formatTime(timeline.application.appliedAt) }}
+              投递于 {{ formatDateTime(timeline.application.appliedAt) }}
               <span v-if="timeline.application.channel"> · {{ timeline.application.channel }}</span>
             </p>
             <div v-if="timeline.offer" class="timeline-offer">
@@ -509,7 +506,7 @@ function onEmptyAction(): void {
                   <span class="status" :class="EVENT_RESULT_TONE[event.result]">
                     {{ INTERVIEW_RESULT_TEXT[event.result] ?? event.result }}
                   </span>
-                  <span class="meta">{{ formatTime(event.interviewTime) }}</span>
+                  <span class="meta">{{ formatDateTime(event.interviewTime) }}</span>
                   <span v-if="event.interviewerRole" class="meta">{{ event.interviewerRole }}</span>
                   <span v-if="event.format" class="meta">{{ FORMAT_TEXT[event.format] ?? event.format }}</span>
                   <button
@@ -591,7 +588,13 @@ function onEmptyAction(): void {
                 </RouterLink>
               </li>
             </ul>
-            <RouterLink v-else to="/reviews" class="link">还没有复盘，去创建 →</RouterLink>
+            <RouterLink
+              v-else
+              :to="{ path: '/reviews', query: { applicationId: String(item.id) } }"
+              class="link"
+            >
+              还没有复盘，去创建 →
+            </RouterLink>
           </div>
         </li>
       </ul>

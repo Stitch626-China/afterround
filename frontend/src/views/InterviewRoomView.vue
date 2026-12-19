@@ -18,6 +18,7 @@ import {
   type InterviewSessionDetail,
 } from '@/api/interview'
 import { listProviders, type LlmProvider } from '@/api/llm'
+import { formatDateTime } from '@/utils/format'
 import {
   DIFFICULTY_TEXT,
   QUESTION_TYPE_TEXT,
@@ -269,10 +270,6 @@ function refs(): string {
   return parts.length ? parts.join(' · ') : '仅方向出题'
 }
 
-function formatTime(value: string | null | undefined): string {
-  return value ? new Date(value).toLocaleString('zh-CN', { hour12: false }) : '—'
-}
-
 onMounted(async () => {
   await Promise.all([refresh(true), loadProviders()])
 })
@@ -501,7 +498,7 @@ onBeforeUnmount(() => {
       </div>
 
       <p class="hint">
-        {{ report.llmProvider }} / {{ report.llmModel }} · {{ formatTime(report.evaluatedAt) }}
+        {{ report.llmProvider }} / {{ report.llmModel }} · {{ formatDateTime(report.evaluatedAt) }}
       </p>
 
       <section class="review">

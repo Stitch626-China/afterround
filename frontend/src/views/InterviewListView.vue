@@ -17,6 +17,7 @@ import {
 import { listJobPositions, type JobPositionListItem } from '@/api/jobs'
 import { listResumes, type ResumeListItem } from '@/api/resumes'
 import EmptyState from '@/components/EmptyState.vue'
+import { formatDateTime } from '@/utils/format'
 import { SESSION_STATUS_TEXT, SESSION_STATUS_TONE } from '@/utils/interview'
 
 const router = useRouter()
@@ -191,10 +192,6 @@ function refs(item: InterviewSession): string {
   return parts.length ? parts.join(' · ') : '仅方向出题'
 }
 
-function formatTime(value: string): string {
-  return new Date(value).toLocaleString('zh-CN', { hour12: false })
-}
-
 onMounted(() => {
   void loadOptions()
   void load()
@@ -326,7 +323,7 @@ onBeforeUnmount(() => {
             <p class="row-meta">{{ refs(item) }}</p>
             <p class="row-progress numeric">
               已答 {{ item.answeredCount }} / 主问题 {{ item.questionCount }} · 每题追问 {{ item.followUpCount }}
-              · {{ formatTime(item.createdAt) }}
+              · {{ formatDateTime(item.createdAt) }}
             </p>
             <p v-if="item.status === 'FAILED'" class="row-error">出题失败，可进入详情重试。</p>
           </div>

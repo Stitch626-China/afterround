@@ -89,6 +89,8 @@ test('投递时间线：编辑并删除无复盘的面试轮次', async ({ page 
   const timeline = page.locator('.timeline')
   await expect(timeline.getByText('第 1 轮面试已记录，有 1 条旧行动待验证')).toBeVisible()
   await expect(timeline.getByRole('link', { name: '去验证 →' })).toBeVisible()
+  await expect(timeline.getByRole('link', { name: '还没有复盘，去创建 →' }))
+    .toHaveAttribute('href', '/reviews?applicationId=5')
   await expect(timeline.getByText('技术负责人')).toBeVisible()
   await timeline.getByRole('button', { name: '编辑' }).click()
   await page.getByPlaceholder('如 技术负责人').fill('HRBP')
