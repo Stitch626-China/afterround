@@ -23,7 +23,7 @@ import {
   type UpstreamModelList,
 } from '@/api/llm'
 
-const emit = defineEmits<{ navigate: []; 'open-workbench': [] }>()
+const emit = defineEmits<{ 'open-workbench': [] }>()
 
 const providers = ref<LlmProvider[]>([])
 const global = ref<GlobalSetting>({ defaultProviderKey: null, defaultModel: null })
@@ -424,7 +424,6 @@ onMounted(load)
     <div class="toolbar">
       <button type="button" class="btn primary" @click="openCreate">新增服务商</button>
       <button type="button" class="btn ghost" @click="load">刷新</button>
-      <button type="button" class="btn ghost" @click="emit('navigate')">打开模型对话</button>
     </div>
 
     <p v-if="error" class="banner danger">{{ error }}</p>

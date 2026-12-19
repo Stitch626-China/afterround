@@ -28,12 +28,6 @@ function onTabChange(value: string): void {
   }
 }
 
-/** 关闭抽屉并跳转到模型对话页（M1 能力验证入口）。 */
-function openChat(): void {
-  emit('close')
-  void router.push('/chat')
-}
-
 /** 调用统计统一收口到 LLM 工作台。 */
 function openWorkbench(): void {
   emit('close')
@@ -77,7 +71,6 @@ onBeforeUnmount(() => {
           <div class="drawer-body">
             <ModelSettings
               v-if="settingsTab === 'model'"
-              @navigate="openChat"
               @open-workbench="openWorkbench"
             />
             <AppearanceSettings v-else />

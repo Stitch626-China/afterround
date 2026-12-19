@@ -1,15 +1,14 @@
 <script setup lang="ts">
 /**
- * 模型对话：会话列表、Provider + Model 两级切换、SSE 流式回答。
- * 切换守卫以服务端为准：PROCESSING / LOCKED 时按钮置灰，409 时展示原因。
+ * 模型对话：会话列表、输入框内模型选择（按提供商分组，选中即切换）、SSE 流式回答。
+ * 切换守卫以服务端为准：PROCESSING / LOCKED 时选择器禁用，409 时展示原因。
  * 由应用外壳 KeepAlive 缓存：切到其他页面再回来，生成中的回答继续接收。
  */
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from 'vue'
 
 defineOptions({ name: 'ChatView' })
 import {
   createChatSession,
-  deleteChatSession,
   getChatSession,
   listChatMessages,
   listChatSessions,
@@ -20,6 +19,13 @@ import {
 } from '@/api/chat'
 import { listProviders, type LlmModel, type LlmProvider } from '@/api/llm'
 import EmptyState from '@/components/EmptyState.vue'
+import { openSettings } from '@/composables/useSettings'
+
+interface ModelGroup {
+  providerKey: string
+  providerLabel: string
+  models: LlmModel[]
+}
 
 const sessions = ref<ChatSession[]>([])
 const session = ref<ChatSession | null>(null)
@@ -29,39 +35,69 @@ const total = ref(0)
 const page = ref(1)
 const size = 20
 
-const selectedProvider = ref('')
-const selectedModel = ref('')
 const input = ref('')
 const draft = ref('')
 const streaming = ref(false)
 const loading = ref(true)
 const busy = ref(false)
-const confirming = ref(false)
 const error = ref('')
 const notice = ref('')
 const messageBox = ref<HTMLElement | null>(null)
+const modelPicker = ref<HTMLElement | null>(null)
+const modelMenuOpen = ref(false)
+const modelQuery = ref('')
+const searchInput = ref<HTMLInputElement | null>(null)
 let controller: AbortController | null = null
-/** 会话世代：切换 / 删除 / 翻页 / 离页后让旧请求的迟到响应失效。 */
+/** 会话世代：切换会话 / 翻页 / 离页后让旧请求的迟到响应失效。 */
 let epoch = 0
 /** 列表请求序号：避免较慢的旧列表响应覆盖新列表。 */
 let listSeq = 0
 
 const pages = computed(() => Math.max(1, Math.ceil(total.value / size)))
-const models = computed<LlmModel[]>(() => {
-  const provider = providers.value.find((item) => item.providerKey === selectedProvider.value)
-  return (provider?.models ?? []).filter((model) => model.enabled !== false)
+const enabledGroups = computed<ModelGroup[]>(() => providers.value
+  .filter((provider) => provider.enabled !== false)
+  .map((provider) => ({
+    providerKey: provider.providerKey,
+    providerLabel: provider.label || provider.providerKey,
+    models: (provider.models ?? []).filter((model) => model.enabled !== false),
+  }))
+  .filter((group) => group.models.length > 0))
+const filteredGroups = computed<ModelGroup[]>(() => {
+  const keyword = modelQuery.value.trim().toLowerCase()
+  if (!keyword) {
+    return enabledGroups.value
+  }
+  return enabledGroups.value
+    .map((group) => {
+      const providerHit = group.providerLabel.toLowerCase().includes(keyword)
+        || group.providerKey.toLowerCase().includes(keyword)
+      const models = providerHit
+        ? group.models
+        : group.models.filter((model) => (model.label || '').toLowerCase().includes(keyword)
+          || model.modelName.toLowerCase().includes(keyword))
+      return { ...group, models }
+    })
+    .filter((group) => group.models.length > 0)
 })
-const editable = computed(() => !!session.value && session.value.status === 'IDLE' && !streaming.value)
-const canSwitch = computed(() =>
-  editable.value
-  && !!selectedProvider.value
-  && !!selectedModel.value
-  && (selectedProvider.value !== session.value?.currentProviderKey
-    || selectedModel.value !== session.value?.currentModel),
-)
+const editable = computed(() => !!session.value && session.value.status === 'IDLE'
+  && !streaming.value && !busy.value)
 const canSend = computed(() =>
   editable.value && input.value.trim().length > 0,
 )
+const currentModelLabel = computed(() => {
+  const current = session.value
+  if (!current?.currentModel) {
+    return '选择模型'
+  }
+  return modelLabelOf(current.currentProviderKey, current.currentModel)
+})
+const currentModelTitle = computed(() => {
+  const current = session.value
+  if (!current?.currentModel) {
+    return '选择模型'
+  }
+  return `${providerLabelOf(current.currentProviderKey)} · ${current.currentModel}`
+})
 
 const STATUS_TEXT: Record<string, string> = {
   IDLE: '空闲',
@@ -78,9 +114,88 @@ function fail(ex: unknown): void {
   error.value = ex instanceof Error ? ex.message : '操作失败'
 }
 
-function syncSelectors(value: ChatSession): void {
-  selectedProvider.value = value.currentProviderKey ?? ''
-  selectedModel.value = value.currentModel ?? ''
+function providerLabelOf(providerKey: string | null | undefined): string {
+  if (!providerKey) {
+    return '未选择'
+  }
+  return providers.value.find((item) => item.providerKey === providerKey)?.label || providerKey
+}
+
+function modelLabelOf(providerKey: string | null | undefined, modelName: string | null | undefined): string {
+  if (!modelName) {
+    return '选择模型'
+  }
+  const provider = providers.value.find((item) => item.providerKey === providerKey)
+  const model = provider?.models?.find((item) => item.modelName === modelName)
+  return model?.label || modelName
+}
+
+function isCurrentModel(providerKey: string, model: LlmModel): boolean {
+  return session.value?.currentProviderKey === providerKey
+    && session.value?.currentModel === model.modelName
+}
+
+function closeModelMenu(): void {
+  modelMenuOpen.value = false
+  modelQuery.value = ''
+}
+
+async function toggleModelMenu(): Promise<void> {
+  if (!editable.value) {
+    return
+  }
+  if (modelMenuOpen.value) {
+    closeModelMenu()
+    return
+  }
+  modelMenuOpen.value = true
+  modelQuery.value = ''
+  await nextTick()
+  searchInput.value?.focus()
+}
+
+/** 选中模型即连同所属提供商一起切换；执行中由 editable 禁用。 */
+async function chooseModel(providerKey: string, modelName: string): Promise<void> {
+  closeModelMenu()
+  if (!session.value || !editable.value) {
+    return
+  }
+  if (session.value.currentProviderKey === providerKey && session.value.currentModel === modelName) {
+    return
+  }
+  const current = epoch
+  const id = session.value.id
+  busy.value = true
+  error.value = ''
+  notice.value = ''
+  try {
+    const updated = await switchChatModel(id, { providerKey, model: modelName })
+    if (current !== epoch || session.value?.id !== id) {
+      return
+    }
+    session.value = updated
+    notice.value = `已切换到 ${providerLabelOf(providerKey)} · ${modelLabelOf(providerKey, modelName)}`
+  } catch (ex) {
+    if (current === epoch) {
+      fail(ex)
+    }
+  } finally {
+    busy.value = false
+  }
+}
+
+function manageModels(): void {
+  closeModelMenu()
+  openSettings('model')
+}
+
+function onDocumentPointerDown(event: MouseEvent): void {
+  if (!modelMenuOpen.value) {
+    return
+  }
+  if (modelPicker.value && !modelPicker.value.contains(event.target as Node)) {
+    closeModelMenu()
+  }
 }
 
 async function loadSessions(preferredId?: number): Promise<void> {
@@ -138,6 +253,7 @@ function cancelStream(): void {
 async function selectSession(id: number): Promise<void> {
   const current = ++epoch
   cancelStream()
+  closeModelMenu()
   try {
     const [detail, history] = await Promise.all([getChatSession(id), listChatMessages(id)])
     if (current !== epoch) {
@@ -145,8 +261,6 @@ async function selectSession(id: number): Promise<void> {
     }
     session.value = detail
     messages.value = history
-    syncSelectors(detail)
-    confirming.value = false
     error.value = ''
     await scrollToBottom()
   } catch (ex) {
@@ -172,7 +286,6 @@ async function refreshActive(id?: number): Promise<void> {
     }
     session.value = detail
     messages.value = history
-    syncSelectors(detail)
   } catch (ex) {
     if (current === epoch) {
       fail(ex)
@@ -183,6 +296,7 @@ async function refreshActive(id?: number): Promise<void> {
 async function createSession(): Promise<void> {
   epoch += 1
   cancelStream()
+  closeModelMenu()
   busy.value = true
   error.value = ''
   try {
@@ -192,68 +306,6 @@ async function createSession(): Promise<void> {
     notice.value = '已新建会话'
   } catch (ex) {
     fail(ex)
-  } finally {
-    busy.value = false
-  }
-}
-
-async function removeSession(): Promise<void> {
-  if (!session.value) {
-    return
-  }
-  const id = session.value.id
-  const lastOnPage = sessions.value.length === 1
-  epoch += 1
-  cancelStream()
-  busy.value = true
-  error.value = ''
-  try {
-    await deleteChatSession(id)
-    confirming.value = false
-    session.value = null
-    messages.value = []
-    // 删除末页唯一会话后回到上一页，避免停在空页无法分页
-    if (lastOnPage && page.value > 1) {
-      page.value -= 1
-    }
-    await loadSessions()
-  } catch (ex) {
-    fail(ex)
-  } finally {
-    busy.value = false
-  }
-}
-
-function onProviderChange(): void {
-  selectedModel.value = models.value[0]?.modelName ?? ''
-}
-
-async function applySwitch(): Promise<void> {
-  if (!session.value || !canSwitch.value) {
-    return
-  }
-  const current = epoch
-  const id = session.value.id
-  busy.value = true
-  error.value = ''
-  try {
-    const updated = await switchChatModel(id, {
-      providerKey: selectedProvider.value,
-      model: selectedModel.value,
-    })
-    if (current !== epoch || session.value?.id !== id) {
-      return
-    }
-    session.value = updated
-    syncSelectors(updated)
-    notice.value = `已切换到 ${selectedProvider.value} · ${selectedModel.value}`
-  } catch (ex) {
-    if (current === epoch) {
-      fail(ex)
-      if (session.value) {
-        syncSelectors(session.value)
-      }
-    }
   } finally {
     busy.value = false
   }
@@ -283,7 +335,7 @@ async function send(): Promise<void> {
 
   try {
     await streamChatMessage(id, content, (event) => {
-      // 慢流期间切换/删除会话时丢弃旧会话的增量，避免串写到当前会话
+      // 慢流期间切换会话时丢弃旧会话的增量，避免串写到当前会话
       if (session.value?.id !== id) {
         return
       }
@@ -340,6 +392,7 @@ async function go(delta: number): Promise<void> {
     return
   }
   cancelStream()
+  closeModelMenu()
   epoch += 1
   listSeq += 1
   page.value = next
@@ -352,6 +405,7 @@ async function go(delta: number): Promise<void> {
 watch([() => messages.value.length, draft], () => void scrollToBottom())
 
 onMounted(async () => {
+  document.addEventListener('mousedown', onDocumentPointerDown)
   try {
     providers.value = await listProviders()
   } catch (ex) {
@@ -360,7 +414,12 @@ onMounted(async () => {
   await loadSessions()
 })
 
-onBeforeUnmount(cancelStream)
+onDeactivated(closeModelMenu)
+
+onBeforeUnmount(() => {
+  document.removeEventListener('mousedown', onDocumentPointerDown)
+  cancelStream()
+})
 </script>
 
 <template>
@@ -406,27 +465,6 @@ onBeforeUnmount(cancelStream)
               {{ STATUS_TEXT[session.status] ?? session.status }}
             </span>
           </div>
-
-          <div class="selectors">
-            <select v-model="selectedProvider" :disabled="!editable" @change="onProviderChange">
-              <option value="">选择服务商</option>
-              <option v-for="provider in providers" :key="provider.providerKey" :value="provider.providerKey">
-                {{ provider.label }}
-              </option>
-            </select>
-            <select v-model="selectedModel" :disabled="!editable">
-              <option value="">选择模型</option>
-              <option v-for="model in models" :key="model.modelName" :value="model.modelName">
-                {{ model.label }}（{{ model.modelName }}）
-              </option>
-            </select>
-            <button type="button" class="btn ghost" :disabled="!canSwitch || busy" @click="applySwitch">切换</button>
-            <template v-if="confirming">
-              <button type="button" class="btn danger" :disabled="busy" @click="removeSession">确认删除</button>
-              <button type="button" class="btn ghost" @click="confirming = false">取消</button>
-            </template>
-            <button v-else type="button" class="btn ghost" @click="confirming = true">删除</button>
-          </div>
         </header>
 
         <p v-if="error" class="banner danger">{{ error }}</p>
@@ -455,9 +493,148 @@ onBeforeUnmount(cancelStream)
             placeholder="输入问题，Enter 发送，Shift + Enter 换行"
             @keydown.enter.exact.prevent="send"
           />
-          <button type="submit" class="btn primary" :disabled="!canSend">
-            {{ streaming ? '生成中…' : '发送' }}
-          </button>
+          <div class="composer-bar">
+            <div ref="modelPicker" class="model-picker">
+              <button
+                type="button"
+                class="model-trigger"
+                :disabled="!editable"
+                :title="editable ? currentModelTitle : '生成中不可切换模型'"
+                aria-label="选择模型"
+                aria-haspopup="listbox"
+                :aria-expanded="modelMenuOpen"
+                @click="toggleModelMenu"
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  width="14"
+                  height="14"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.6"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+                </svg>
+                <span class="model-trigger-label">{{ currentModelLabel }}</span>
+                <svg
+                  class="chevron"
+                  viewBox="0 0 24 24"
+                  width="13"
+                  height="13"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M6 9l6 6 6-6" />
+                </svg>
+              </button>
+
+              <div v-if="modelMenuOpen" class="model-menu" role="menu" aria-label="模型列表">
+                <div class="model-search">
+                  <svg
+                    viewBox="0 0 24 24"
+                    width="14"
+                    height="14"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.6"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                  >
+                    <circle cx="11" cy="11" r="7" />
+                    <path d="M21 21l-4.3-4.3" />
+                  </svg>
+                  <input
+                    ref="searchInput"
+                    v-model="modelQuery"
+                    type="search"
+                    placeholder="搜索模型"
+                    aria-label="搜索模型"
+                    @keydown.esc.stop="closeModelMenu"
+                  />
+                </div>
+                <div class="model-groups">
+                  <p v-if="!filteredGroups.length" class="model-empty">
+                    {{ modelQuery.trim() ? '没有匹配的模型' : '还没有可用模型，请先在设置中添加' }}
+                  </p>
+                  <section v-for="group in filteredGroups" :key="group.providerKey" class="model-group">
+                    <p class="model-group-label">
+                      {{ group.providerLabel }}
+                      <code v-if="group.providerLabel !== group.providerKey">{{ group.providerKey }}</code>
+                    </p>
+                    <button
+                      v-for="model in group.models"
+                      :key="model.modelName"
+                      type="button"
+                      class="model-option"
+                      :class="{ current: isCurrentModel(group.providerKey, model) }"
+                      role="menuitem"
+                      :disabled="busy"
+                      :aria-label="`${model.label || model.modelName}（${group.providerLabel}）`"
+                      @click="chooseModel(group.providerKey, model.modelName)"
+                    >
+                      <span class="model-option-name">{{ model.label || model.modelName }}</span>
+                      <code v-if="model.label && model.label !== model.modelName">{{ model.modelName }}</code>
+                      <svg
+                        v-if="isCurrentModel(group.providerKey, model)"
+                        class="check"
+                        viewBox="0 0 24 24"
+                        width="14"
+                        height="14"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        aria-hidden="true"
+                      >
+                        <path d="M20 6L9 17l-5-5" />
+                      </svg>
+                    </button>
+                  </section>
+                </div>
+                <button type="button" class="model-manage" @click="manageModels">
+                  <svg
+                    viewBox="0 0 24 24"
+                    width="14"
+                    height="14"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.6"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6" />
+                  </svg>
+                  管理模型
+                </button>
+              </div>
+            </div>
+
+            <button type="submit" class="send-btn" :disabled="!canSend" aria-label="发送">
+              <svg
+                viewBox="0 0 24 24"
+                width="16"
+                height="16"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.8"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M12 19V5M5 12l7-7 7 7" />
+              </svg>
+            </button>
+          </div>
         </form>
       </template>
 
@@ -584,28 +761,8 @@ onBeforeUnmount(cancelStream)
   font-size: 14px;
 }
 
-.selectors {
-  display: flex;
-  gap: var(--space-2);
-  flex-wrap: wrap;
-  align-items: center;
-}
-
-.selectors select {
-  height: 32px;
-  max-width: 220px;
-  padding: 0 10px;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-btn);
-  background: var(--surface);
-  color: var(--text);
-  font-size: var(--fs-sm);
-}
-
-.selectors select:focus-visible,
-.composer textarea:focus-visible {
-  outline: 1px solid var(--primary);
-  outline-offset: 0;
+.composer:focus-within {
+  border-color: var(--primary);
   box-shadow: 0 0 0 3px var(--primary-soft);
 }
 
@@ -647,22 +804,254 @@ onBeforeUnmount(cancelStream)
 
 .composer {
   display: flex;
+  flex-direction: column;
   gap: var(--space-2);
-  align-items: flex-end;
-  padding-top: var(--space-3);
-  border-top: 1px solid var(--border);
+  padding: var(--space-3);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  transition: border-color var(--dur-1) var(--ease), box-shadow var(--dur-1) var(--ease);
 }
 
 .composer textarea {
-  flex: 1;
+  width: 100%;
+  min-height: 48px;
   resize: none;
-  padding: var(--space-3);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-btn);
-  background: var(--surface);
+  padding: 0;
+  border: none;
+  background: transparent;
   color: var(--text);
   font-family: var(--font-sans);
-  font-size: 13px;
+  font-size: 13.5px;
+  line-height: 1.6;
+}
+
+.composer textarea:focus-visible {
+  outline: none;
+}
+
+.composer textarea:disabled {
+  cursor: not-allowed;
+}
+
+.composer-bar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+.model-picker {
+  position: relative;
+}
+
+.model-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  max-width: 260px;
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-btn);
+  background: var(--surface-muted);
+  color: var(--text-2);
+  font-family: var(--font-sans);
+  font-size: var(--fs-sm);
+  transition: background var(--dur-1) var(--ease), color var(--dur-1) var(--ease), border-color var(--dur-1) var(--ease);
+}
+
+.model-trigger:hover:not(:disabled) {
+  border-color: var(--border);
+  color: var(--text);
+}
+
+.model-trigger:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.model-trigger .chevron {
+  flex: 0 0 auto;
+  color: var(--text-3);
+}
+
+.model-trigger-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.model-menu {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 8px);
+  z-index: 20;
+  width: 320px;
+  max-width: calc(100vw - 48px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  box-shadow: var(--shadow-float);
+}
+
+.model-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border);
+  color: var(--text-3);
+}
+
+.model-search input {
+  flex: 1;
+  min-width: 0;
+  height: 26px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: var(--fs-sm);
+}
+
+.model-search input:focus-visible {
+  outline: none;
+}
+
+.model-groups {
+  max-height: 260px;
+  overflow-y: auto;
+  padding: 6px;
+}
+
+.model-empty {
+  margin: 0;
+  padding: 12px 8px;
+  color: var(--text-3);
+  font-size: var(--fs-sm);
+  text-align: center;
+}
+
+.model-group + .model-group {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+}
+
+.model-group-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 4px 8px;
+  color: var(--text-3);
+  font-size: var(--fs-xs);
+  font-weight: 500;
+}
+
+.model-group-label code {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-3);
+}
+
+.model-option {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px;
+  border: none;
+  border-radius: var(--radius-btn);
+  background: none;
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: var(--fs-sm);
+  text-align: left;
+  transition: background var(--dur-1) var(--ease);
+}
+
+.model-option:hover:not(:disabled) {
+  background: var(--surface-muted);
+}
+
+.model-option.current {
+  background: var(--primary-soft);
+  color: var(--primary);
+  font-weight: 500;
+}
+
+.model-option:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.model-option-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.model-option code {
+  flex: 0 0 auto;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-3);
+}
+
+.model-option .check {
+  flex: 0 0 auto;
+  margin-left: auto;
+  color: var(--primary);
+}
+
+.model-manage {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border: none;
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-2);
+  font-family: var(--font-sans);
+  font-size: var(--fs-sm);
+  text-align: left;
+}
+
+.model-manage:hover {
+  background: var(--surface-muted);
+  color: var(--text);
+}
+
+.send-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  flex: 0 0 32px;
+  padding: 0;
+  border: none;
+  border-radius: 10px;
+  background: var(--primary-solid);
+  color: var(--on-primary);
+  transition: background var(--dur-1) var(--ease), opacity var(--dur-1) var(--ease);
+}
+
+.send-btn:hover:not(:disabled) {
+  background: var(--primary-solid-hover);
+}
+
+.send-btn:disabled {
+  background: var(--border);
+  color: var(--text-3);
+  opacity: 0.8;
+  cursor: not-allowed;
 }
 
 .muted {

@@ -121,6 +121,87 @@ test('模型对话页完成一次 SSE 流式回答，生成中切换页面不中
   await expect(page.getByText('空闲')).toBeVisible()
 })
 
+test('模型对话：输入框内选模型即切换，提供商随模型归属，无删除入口', async ({ page }) => {
+  let session = {
+    id: 1,
+    title: '测试会话',
+    currentProviderKey: 'fake',
+    currentModel: 'm',
+    status: 'IDLE',
+    createdAt: '2026-11-13T10:00:00Z',
+    updatedAt: '2026-11-13T10:00:00Z',
+  }
+  const providers = [
+    {
+      providerKey: 'fake',
+      label: '假上游',
+      baseUrl: 'http://fake:3000/v1',
+      apiKeyMasked: 'sk-****fake',
+      enabled: true,
+      sortOrder: 10,
+      models: [
+        { modelName: 'm', label: 'M', enabled: true, isDefault: true, sortOrder: 10 },
+        { modelName: 'm-disabled', label: '停用模型', enabled: false, isDefault: false, sortOrder: 20 },
+      ],
+    },
+    {
+      providerKey: 'alt',
+      label: '备用网关',
+      baseUrl: 'http://alt:3000/v1',
+      apiKeyMasked: 'sk-****alt',
+      enabled: true,
+      sortOrder: 20,
+      models: [
+        { modelName: 'alt-model', label: 'AltModel', enabled: true, isDefault: true, sortOrder: 10 },
+      ],
+    },
+  ]
+  let switchPayload: Record<string, unknown> | null = null
+
+  await page.route('**/api/llm/providers', (route) =>
+    route.fulfill({ json: { code: 0, message: 'ok', data: providers } }))
+  await page.route(/\/api\/chat\/sessions\?page=/, (route) => route.fulfill({
+    json: { code: 0, message: 'ok', data: { items: [session], total: 1, page: 1, size: 20 } },
+  }))
+  await page.route(/\/api\/chat\/sessions\/1$/, (route) => route.fulfill({
+    json: { code: 0, message: 'ok', data: session },
+  }))
+  await page.route(/\/api\/chat\/sessions\/1\/messages$/, (route) => route.fulfill({
+    json: { code: 0, message: 'ok', data: [] },
+  }))
+  await page.route(/\/api\/chat\/sessions\/1\/model$/, (route) => {
+    switchPayload = route.request().postDataJSON() as Record<string, unknown>
+    session = {
+      ...session,
+      currentProviderKey: switchPayload.providerKey as string,
+      currentModel: switchPayload.model as string,
+    }
+    return route.fulfill({ json: { code: 0, message: 'ok', data: session } })
+  })
+
+  await page.goto('/chat')
+  await expect(page.getByText('测试会话').first()).toBeVisible()
+  // 对话页不再暴露删除与单独提供商下拉 / 切换按钮
+  await expect(page.getByRole('button', { name: '删除' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: '切换' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: '选择模型' })).toContainText('M')
+
+  await page.getByRole('button', { name: '选择模型' }).click()
+  await expect(page.getByPlaceholder('搜索模型')).toBeVisible()
+  await expect(page.locator('.model-group-label').filter({ hasText: '假上游' })).toBeVisible()
+  await expect(page.locator('.model-group-label').filter({ hasText: '备用网关' })).toBeVisible()
+  await expect(page.getByRole('menuitem', { name: /停用模型/ })).toHaveCount(0)
+
+  // 搜索过滤，选中即携带所属提供商切换
+  await page.getByPlaceholder('搜索模型').fill('Alt')
+  await expect(page.getByRole('menuitem', { name: /M（假上游）/ })).toHaveCount(0)
+  await page.getByRole('menuitem', { name: /AltModel/ }).click()
+  await expect.poll(() => switchPayload).toEqual({ providerKey: 'alt', model: 'alt-model' })
+  await expect(page.getByRole('button', { name: '选择模型' })).toContainText('AltModel')
+  await expect(page.getByText('已切换到 备用网关 · AltModel')).toBeVisible()
+  await expect(page.getByRole('menu', { name: '模型列表' })).toHaveCount(0)
+})
+
 test('设置抽屉新增服务商后自动拉取模型并设为全局默认', async ({ page }) => {
   const created = {
     providerKey: 'corp',
@@ -179,10 +260,6 @@ test('设置抽屉新增服务商后自动拉取模型并设为全局默认', as
     })
   })
 
-  await page.route(/\/api\/chat\/sessions\?/, (route) => route.fulfill({
-    json: { code: 0, message: 'ok', data: { items: [], total: 0, page: 1, size: 20 } },
-  }))
-
   await page.goto('/resumes')
   await page.getByRole('button', { name: '设置' }).click()
   await page.getByRole('tab', { name: '模型服务' }).click()
@@ -204,12 +281,8 @@ test('设置抽屉新增服务商后自动拉取模型并设为全局默认', as
   await expect(page.locator('.tag.primary').filter({ hasText: '全局默认' })).toBeVisible()
   await expect(page.locator('.provider').filter({ hasText: '公司内网网关' })).toBeVisible()
 
-  // 设置抽屉只读展示全局默认，修改入口统一跳转 LLM 工作台
+  // 设置抽屉只读展示全局默认，修改入口统一跳转 LLM 工作台；模型对话已入左侧导航，不再提供抽屉快捷入口
   await expect(page.getByRole('button', { name: '设为默认' })).toHaveCount(0)
   await expect(page.getByRole('button', { name: '去 LLM 工作台修改' })).toBeVisible()
-
-  // 「打开模型对话」应关闭抽屉并跳转到 /chat
-  await page.getByRole('button', { name: '打开模型对话' }).click()
-  await expect(page).toHaveURL(/\/chat$/)
-  await expect(page.getByRole('dialog', { name: '设置' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: '打开模型对话' })).toHaveCount(0)
 })
