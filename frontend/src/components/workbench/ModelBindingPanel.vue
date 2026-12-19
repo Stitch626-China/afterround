@@ -272,7 +272,7 @@ onMounted(load)
       <section class="block">
         <div class="block-head">
           <h3>评测场景生效模型</h3>
-          <span class="meta">评测跟随场景绑定；单独绑定将在评测运行上线后提供</span>
+          <span class="meta">评测场景跟随对应业务场景的生效模型；JD 解析跟随全局默认</span>
         </div>
         <table class="table">
           <thead>

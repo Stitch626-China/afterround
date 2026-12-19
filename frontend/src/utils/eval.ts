@@ -2,7 +2,7 @@
  * 评测面板纯函数：进度、状态文案、耗时/成本格式化与质量失败 / 执行错误区分。
  * 口径：FAIL 为质量失败，ERROR 为执行错误，两者分开计数。
  */
-import type { EvalCaseResult, EvalRunSummary } from '@/api/eval'
+import type { EvalCaseResult, EvalRunCompare, EvalRunSummary } from '@/api/eval'
 
 const TERMINAL = ['COMPLETED', 'FAILED', 'CANCELLED']
 
@@ -82,9 +82,77 @@ export function formatRate(value: number | null | undefined): string {
   return value == null ? '—' : `${(value * 100).toFixed(1)}%`
 }
 
+export interface EvalCaseCounts {
+  total: number
+  passed: number
+  failed: number
+  errors: number
+  skipped: number
+}
+
+/** 通过（含优雅降级）/ 质量失败 / 执行错误 / 未完成或跳过 分开计数。 */
+export function caseCounts(cases: EvalCaseResult[]): EvalCaseCounts {
+  const passed = cases.filter((item) => item.status === 'PASS' || item.status === 'GRACEFUL').length
+  const failed = cases.filter((item) => item.status === 'FAIL').length
+  const errors = cases.filter((item) => item.status === 'ERROR').length
+  return { total: cases.length, passed, failed, errors, skipped: cases.length - passed - failed - errors }
+}
+
 export function failureCounts(cases: EvalCaseResult[]): { failed: number; errors: number } {
-  return {
-    failed: cases.filter((item) => item.status === 'FAIL').length,
-    errors: cases.filter((item) => item.status === 'ERROR').length,
+  const counts = caseCounts(cases)
+  return { failed: counts.failed, errors: counts.errors }
+}
+
+export interface EvalCompareVerdict {
+  tone: 'neutral' | 'success' | 'warning' | 'danger'
+  title: string
+  items: string[]
+}
+
+/** 把四维对比压成一句人读结论；不可比时返回 null，由页面只展示原因。 */
+export function compareVerdict(compare: EvalRunCompare): EvalCompareVerdict | null {
+  if (!compare.comparable) {
+    return null
   }
+  const fixed = compare.regression?.fixedCases ?? 0
+  const regressed = compare.regression?.newFailedCases ?? 0
+  const l1 = compare.quality?.l1Delta ?? null
+  const l1Changed = l1 !== null && Math.abs(l1) >= 0.0005
+  const items: string[] = []
+  if (fixed > 0) {
+    items.push(`修复 ${fixed} 例`)
+  }
+  if (regressed > 0) {
+    items.push(`新增失败 ${regressed} 例`)
+  }
+  if (l1 !== null && l1Changed) {
+    items.push(`L1 通过率 ${l1 > 0 ? '+' : ''}${(l1 * 100).toFixed(1)}pp`)
+  }
+  let tone: EvalCompareVerdict['tone'] = 'neutral'
+  let title = '质量持平'
+  if (regressed > 0 && fixed > 0) {
+    tone = 'warning'
+    title = '有修复也有回归'
+  } else if (regressed > 0) {
+    tone = 'danger'
+    title = '出现回归'
+  } else if (fixed > 0 || (l1 !== null && l1 > 0.0005)) {
+    tone = 'success'
+    title = '质量提升'
+  } else if (l1 !== null && l1 < -0.0005) {
+    tone = 'danger'
+    title = '质量下降'
+  }
+  if (!fixed && !regressed && !l1Changed) {
+    items.push('质量无显著变化')
+  }
+  const tokens = compare.cost?.delta ?? null
+  if (tokens != null && tokens !== 0) {
+    items.push(`成本 ${tokens > 0 ? '+' : ''}${tokens.toLocaleString('zh-CN')} tokens`)
+  }
+  const avg = compare.latency?.avgDelta ?? null
+  if (avg != null && avg !== 0) {
+    items.push(`平均耗时 ${avg > 0 ? '+' : '-'}${formatDuration(Math.abs(avg))}`)
+  }
+  return { tone, title, items }
 }

@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import {
+  caseCounts,
   caseStatusLabel,
   changeLabel,
+  compareVerdict,
   failureCounts,
   formatDuration,
   formatRate,
@@ -10,6 +12,7 @@ import {
   progressPercent,
   runStatusLabel,
 } from './eval'
+import type { EvalRunCompare } from '@/api/eval'
 
 describe('eval 纯函数', () => {
   it('进度百分比按已完成 / 总数，总数 0 时为 0', () => {
@@ -57,5 +60,48 @@ describe('eval 纯函数', () => {
     expect(changeLabel('SCORE_DRIFT')).toBe('分数漂移')
     expect(changeLabel('TAG_CHANGED')).toBe('标签变化')
     expect(changeLabel('UNKNOWN')).toBe('UNKNOWN')
+  })
+
+  it('逐用例计数区分通过、质量失败、执行错误与跳过', () => {
+    const cases = [
+      { status: 'PASS' },
+      { status: 'GRACEFUL' },
+      { status: 'FAIL' },
+      { status: 'ERROR' },
+      { status: 'SKIPPED' },
+    ] as never
+    expect(caseCounts(cases)).toEqual({ total: 5, passed: 2, failed: 1, errors: 1, skipped: 1 })
+  })
+
+  it('对比结论：不可比返回 null，质量提升与回归给出人读摘要', () => {
+    const base = {
+      comparable: true,
+      reasons: [],
+      warnings: [],
+      applicableDimensions: ['QUALITY', 'COST', 'LATENCY'],
+      scene: 'resume-analysis',
+    } as unknown as EvalRunCompare
+    expect(compareVerdict({ ...base, comparable: false })).toBeNull()
+    const better = compareVerdict({
+      ...base,
+      quality: { l1Delta: 0.1, l2Delta: 0.05 },
+      regression: { fixedCases: 1, newFailedCases: 0, scoreDriftCases: 0, tagChangedCases: 0 },
+      cost: { delta: 1000 },
+      latency: { avgDelta: -1000 },
+    } as EvalRunCompare)
+    expect(better?.tone).toBe('success')
+    expect(better?.title).toBe('质量提升')
+    expect(better?.items).toEqual(['修复 1 例', 'L1 通过率 +10.0pp', '成本 +1,000 tokens', '平均耗时 -1.0s'])
+
+    const worse = compareVerdict({
+      ...base,
+      quality: { l1Delta: -0.05, l2Delta: 0 },
+      regression: { fixedCases: 0, newFailedCases: 2, scoreDriftCases: 0, tagChangedCases: 0 },
+      cost: { delta: 0 },
+      latency: { avgDelta: 0 },
+    } as EvalRunCompare)
+    expect(worse?.tone).toBe('danger')
+    expect(worse?.title).toBe('出现回归')
+    expect(worse?.items).toEqual(['新增失败 2 例', 'L1 通过率 -5.0pp'])
   })
 })

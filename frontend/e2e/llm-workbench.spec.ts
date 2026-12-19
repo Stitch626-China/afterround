@@ -270,11 +270,11 @@ test('LLM 工作台：模型保存确认、提示词编辑/拦截/发布、调�
 })
 
 /**
- * 评测运行 E2E（接口全 mock）：
- * 未配置模型场景禁用 → 勾选简历 → 二次确认开始 → 进度 60% → 取消确认后继续 →
- * 完成详情展示 L1/L2、模型/提示词快照与逐用例结果。
+ * 评测与基线 E2E（接口全 mock）：
+ * 全选切换 → 未配置模型场景禁用 → 勾选简历 → 二次确认开始 → 进度 60% → 取消确认后继续 →
+ * 完成详情展示 L1/L2、模型/提示词快照与问题用例筛选。
  */
-test('评测运行：模型缺失禁用、手动开始、进度、取消确认与完成详情', async ({ page }) => {
+test('评测与基线：全选切换、模型缺失禁用、手动开始、进度、取消确认与完成详情', async ({ page }) => {
   const dialogs: string[] = []
   page.on('dialog', async (dialog) => {
     dialogs.push(dialog.message())
@@ -425,18 +425,32 @@ test('评测运行：模型缺失禁用、手动开始、进度、取消确认�
     return route.fulfill({ status: 404, json: { code: 40401, message: 'not mocked' } })
   })
   await page.route('**/api/llm/eval/scenes', (route) => route.fulfill({ json: envelope(evalScenes) }))
+  await page.route('**/api/llm/eval/baselines**', (route) =>
+    route.fulfill({ json: envelope({ items: [], total: 0, page: 1, size: 20 }) }))
 
   await page.goto('/llm-workbench')
-  await page.getByRole('tab', { name: '评测运行' }).click()
+  await page.getByRole('tab', { name: '评测与基线' }).click()
 
-  await expect(page.getByRole('heading', { name: '选择场景' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '发起评测' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '与基线对比' })).toBeVisible()
   await expect(page.getByLabel('选择JD 解析')).toBeDisabled()
   await expect(page.getByText('未配置模型').first()).toBeVisible()
   await expect(page.getByRole('button', { name: '去配置' }).first()).toBeVisible()
 
+  // 全量按钮再次点击应取消全选（未配置模型的场景不参与勾选）
+  await page.getByRole('button', { name: '全量 27 例' }).click()
+  await expect(page.getByLabel('选择简历分析')).toBeChecked()
+  await expect(page.getByLabel('选择复盘分析')).toBeChecked()
+  await expect(page.getByText('2 个场景 · 18 例')).toBeVisible()
+  await page.getByRole('button', { name: '取消全选' }).click()
+  await expect(page.getByLabel('选择简历分析')).not.toBeChecked()
+  await expect(page.getByText('0 个场景 · 0 例')).toBeVisible()
+  await expect(page.getByRole('button', { name: '全量 27 例' })).toBeVisible()
+
   await page.getByLabel('选择简历分析').check()
   await expect(page.getByText('1 个场景 · 10 例')).toBeVisible()
   await page.getByRole('button', { name: '开始运行' }).click()
+  await expect(page.getByRole('dialog', { name: '开始评测' })).toBeVisible()
   await page.getByRole('dialog', { name: '开始评测' }).getByRole('button', { name: '开始运行' }).click()
   await expect.poll(() => created).toBe(true)
 
@@ -448,9 +462,13 @@ test('评测运行：模型缺失禁用、手动开始、进度、取消确认�
   await expect(page.getByText('已完成', { exact: false }).first()).toBeVisible({ timeout: 10000 })
   await expect(page.getByText('L1 通过率')).toBeVisible()
   await expect(page.getByText('90.0%')).toBeVisible()
-  await expect(page.getByText('模型快照')).toBeVisible()
-  await expect(page.getByText('001-backend-java-ai')).toBeVisible()
+  await expect(page.getByText('模型与提示词快照')).toBeVisible()
+  // 结果默认只列问题用例，可切换全部查看
   await expect(page.getByText('002-ai-rag-platform')).toBeVisible()
+  await expect(page.getByText('003-newgrad-java-intern')).toBeVisible()
+  await expect(page.getByText('001-backend-java-ai')).toHaveCount(0)
+  await page.getByLabel('结果筛选').selectOption('ALL')
+  await expect(page.getByText('001-backend-java-ai')).toBeVisible()
   await expect(page.getByRole('button', { name: '设为基线' })).toBeDisabled()
 })
 
@@ -459,11 +477,11 @@ function toSummaryOf(detail: ReturnType<typeof detailOf>) {
 }
 
 /**
- * 基线与对比 E2E（接口全 mock）：
- * 发布后「基线已过期」→ 去评测只预选受影响场景 → 设为基线（不重跑）→
- * 基线对比四维指标与用例变化 → 设为当前只切换标记。
+ * 评测与基线 E2E（接口全 mock）：
+ * 发布后「基线已过期」→ 去评测只预选受影响场景 → 自动匹配基线并对比 →
+ * 设为基线（不重跑）→ 四维指标与用例变化 → 设为当前只切换标记。
  */
-test('基线对比：过期徽标、去评测预选、设为基线与四维对比', async ({ page }) => {
+test('评测与基线：过期徽标、去评测预选、自动对比、设为基线与切换当前', async ({ page }) => {
   const resumeDetail = {
     ...detailOf(resumeSummary, resumeSystem, resumeUser),
     suggestedEvalScenes: [{
@@ -630,31 +648,36 @@ test('基线对比：过期徽标、去评测预选、设为基线与四维对�
   await page.goto('/llm-workbench?tab=prompts')
   await expect(page.getByText('基线已过期', { exact: true })).toBeVisible()
   await page.getByRole('button', { name: '去评测' }).click()
-  await expect(page.getByRole('heading', { name: '选择场景' })).toBeVisible()
+  await expect(page.getByRole('tab', { name: '评测与基线' })).toHaveAttribute('aria-selected', 'true')
+  await expect(page.getByRole('heading', { name: '发起评测' })).toBeVisible()
   await expect(page.getByLabel('选择简历分析')).toBeChecked()
   await expect(page.getByText('1 个场景 · 10 例')).toBeVisible()
 
+  // 自动选中最近运行 #8，并与当前基线 #7 自动对比
+  await expect(page.getByRole('heading', { name: /运行 #8/ })).toBeVisible()
+  await expect(page.locator('.verdict')).toContainText('质量提升')
+  await expect(page.getByText('80.0% → 90.0%')).toBeVisible()
+  await expect(page.getByText('001-backend-java-ai')).toBeVisible()
+  await expect(page.getByText('FAIL → PASS，已修复')).toBeVisible()
+  await expect(page.getByText('右高 5.0')).toBeVisible()
+
+  // 打开历史运行 #7 并设为基线
   await page.locator('tr.clickable').nth(1).click()
+  await expect(page.getByRole('heading', { name: /运行 #7/ })).toBeVisible()
   await page.getByRole('button', { name: '设为基线' }).click()
   await page.getByLabel('基线备注').fill('v3 复测')
   await page.getByRole('dialog', { name: '设为基线' }).getByRole('button', { name: '设为基线' }).click()
   await expect(page.getByText('已设为基线', { exact: false })).toBeVisible()
 
-  await page.getByRole('tab', { name: '基线对比' }).click()
-  await expect(page.getByRole('heading', { name: '选择对比' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '基线记录' })).toBeVisible()
   await expect(page.getByRole('cell', { name: 'v3 复测', exact: true })).toBeVisible()
-  await page.getByRole('button', { name: '开始对比' }).click()
-  await expect(page.getByText('修复 1')).toBeVisible()
-  await expect(page.getByText('80.0% → 90.0%')).toBeVisible()
-  await expect(page.getByText('001-backend-java-ai')).toBeVisible()
-  await expect(page.getByText('FAIL → PASS，已修复')).toBeVisible()
-  await expect(page.getByText('右高 5.0')).toBeVisible()
+  await expect(page.locator('.compare-block .metric').filter({ hasText: '回归' })).toContainText('修复 1 · 新增失败 0')
   await page.getByRole('button', { name: '设为当前' }).last().click()
   await expect(page.getByText('已将「复测」设为当前基线')).toBeVisible()
 })
 
-/** 无基线 / 不可比：只显示原因，不伪造指标。 */
-test('基线对比：尚无基线与不可比原因', async ({ page }) => {
+/** 无基线 / 不可比：旧深链兼容、自动配对，只显示原因，不伪造指标。 */
+test('评测与基线：旧页签深链兼容、自动配对与不可比原因', async ({ page }) => {
   const runs = [8, 7].map((id) => ({
     id,
     status: 'COMPLETED',
@@ -668,6 +691,13 @@ test('基线对比：尚无基线与不可比原因', async ({ page }) => {
     startedAt: '2026-11-27T10:00:01Z',
     finishedAt: '2026-11-27T10:03:00Z',
   }))
+  const runDetail = {
+    ...runs[0],
+    cases: [],
+    models: [{ scene: 'resume-analysis', providerKey: 'stub', model: 'Qwen3.8-27B' }],
+    prompts: [{ scene: 'resume-analysis', promptKey: 'resume-analysis', promptVersion: 'resume-analysis-v3', promptHash: 'h' }],
+    metrics: { l1Total: 10, l1Failed: 0, l1PassRate: 1, l2Total: 45, l2Failed: 0, l2PassRate: 1, totalTokens: 30000, avgTokens: 3000, avgElapsedMs: 12000, p95ElapsedMs: 25000 },
+  }
   const scenes = [{
     scene: 'resume-analysis',
     name: '简历分析',
@@ -693,6 +723,12 @@ test('基线对比：尚无基线与不可比原因', async ({ page }) => {
   await page.route('**/api/llm/eval/scenes', (route) => route.fulfill({ json: envelope(scenes) }))
   await page.route('**/api/llm/eval/runs**', (route) => {
     const url = new URL(route.request().url())
+    if (url.pathname === '/api/llm/eval/runs/8') {
+      return route.fulfill({ json: envelope(runDetail) })
+    }
+    if (url.pathname === '/api/llm/eval/runs/7') {
+      return route.fulfill({ json: envelope({ ...runDetail, id: 7 }) })
+    }
     return route.fulfill({ json: envelope({ items: runs, total: runs.length, page: 1, size: 50 }) })
   })
   await page.route(/\/api\/llm\/eval\/runs\/compare.*/, (route) =>
@@ -713,11 +749,13 @@ test('基线对比：尚无基线与不可比原因', async ({ page }) => {
   await page.route('**/api/llm/eval/baselines**', (route) =>
     route.fulfill({ json: envelope({ items: [], total: 0, page: 1, size: 20 }) }))
 
+  // 旧深链 ?tab=baseline 兼容到「评测与基线」页签
   await page.goto('/llm-workbench?tab=baseline')
-  await expect(page.getByRole('heading', { name: '选择对比' })).toBeVisible()
-  await expect(page.getByText('尚无基线', { exact: false })).toBeVisible()
-  await page.getByLabel('左侧运行').selectOption('7')
-  await page.getByRole('button', { name: '开始对比' }).click()
+  await expect(page.getByRole('tab', { name: '评测与基线' })).toHaveAttribute('aria-selected', 'true')
+  await expect(page.getByRole('heading', { name: '与基线对比' })).toBeVisible()
+  await expect(page.locator('.compare-block').getByText('尚无基线', { exact: false })).toBeVisible()
+  await expect(page.getByLabel('左侧运行')).toHaveValue('7')
+  await expect(page.getByLabel('右侧运行')).toHaveValue('8')
   await expect(page.getByText('不可比：场景不同', { exact: false })).toBeVisible()
 })
 

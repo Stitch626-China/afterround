@@ -11,7 +11,7 @@
 4. 每个 case 至少写三个文件：`input.txt`、`meta.json`、`expect.json`；
 5. 设置 `EVAL_CORPUS_DIR` 指向该私有目录，按第 7 节自查隐私、按附录 B 逐项自检；
 6. 公开仓库只提交**合成 / 占位**样例（当前 4 份），不得出现真实学校、学院、公司、姓名与联系方式；
-7. 产品内「评测运行」会自动加载 `EVAL_CORPUS_DIR`；CLI 方式按第 12 节运行并生成基线。
+7. 产品内「评测与基线」会自动加载 `EVAL_CORPUS_DIR`；CLI 方式按第 12 节运行并生成基线。
 
 先做 `review-analyze` 一个场景（8 份），跑通后再做另外两个场景。
 
@@ -416,7 +416,7 @@ Get-ChildItem -Recurse -File backend/src/main/resources/llm-eval/cases |
 ### 8.4 CLI 与运行时的边界
 
 - CLI 执行器（`LlmEvalTest`）优先读 `EVAL_CORPUS_DIR`，未配置时读 classpath 语料；基线优先读 `EVAL_BASELINE_DIR`，未配置时读 classpath `baselines/`；报告 / 新基线写到 `backend/target/llm-eval/`（`EVAL_BASELINE_OUT` 可覆盖），**不写源码目录、不写数据库**；
-- 产品内「评测运行」只走数据库，模型 / 提示词 / 参数 / 语料 hash / 引擎版本都在启动时快照；
+- 产品内「评测与基线」只走数据库，模型 / 提示词 / 参数 / 语料 hash / 引擎版本都在启动时快照；
 - 两者共用同一套语料、断言引擎与 prompt 生成器，避免口径分叉。
 
 ## 9. 建库完整流程
@@ -428,7 +428,7 @@ Get-ChildItem -Recurse -File backend/src/main/resources/llm-eval/cases |
 5. 每份：脱敏 → 写 `input.txt` → 写 `meta.json` → 人工标注 → 写 `expect.json`；
 6. 按第 7 节搜索隐私关键词，按附录 B 逐项自检；
 7. 在 `backend/src/main/resources/llm-eval/cases/` 只补合成样例（如确需入仓），真实语料保持在 `EVAL_CORPUS_DIR`；
-8. 设置 `EVAL_CORPUS_DIR` 后启动后端，在「评测运行」确认场景用例数为 8；
+8. 设置 `EVAL_CORPUS_DIR` 后启动后端，在「评测与基线」确认场景用例数为 8；
 9. 跑完一次后「设为基线」；CLI 方式则用 `EVAL_BASELINE_DIR` 指向私有基线目录。
 
 ## 10. 交付与协作方式
