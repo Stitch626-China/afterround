@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 
 /**
  * LLM 工作台 E2E（接口全 mock）：
- * 侧栏入口 → 模型保存确认 → 提示词 diff/恢复内置/未保存拦截/发布/历史 → 调用统计只读。
+ * 侧栏入口 → 模型保存确认 → 提示词 diff/恢复内置/未保存拦截/发布/历史；调用统计已迁回设置抽屉。
  */
 const envelope = (data: unknown) => ({ code: 0, message: 'ok', data })
 
@@ -95,7 +95,7 @@ const emptyUsage = {
   daily: [],
 }
 
-test('LLM 工作台：模型保存确认、提示词编辑/拦截/发布、调用统计只读', async ({ page }) => {
+test('LLM 工作台：模型保存确认、提示词编辑/拦截/发布', async ({ page }) => {
   const dialogs: string[] = []
   page.on('dialog', async (dialog) => {
     dialogs.push(dialog.message())
@@ -264,9 +264,8 @@ test('LLM 工作台：模型保存确认、提示词编辑/拦截/发布、调�
   await page.getByRole('button', { name: '版本历史' }).click()
   await expect(page.getByText('生效中', { exact: false })).toBeVisible()
 
-  // 调用统计：只读空态
-  await page.getByRole('tab', { name: '调用统计' }).click()
-  await expect(page.getByText('近 30 天还没有模型调用记录', { exact: false })).toBeVisible()
+  // 场景绑定与提示词管理留在工作台，调用统计已迁回设置抽屉
+  await expect(page.getByRole('tab', { name: '调用统计' })).toHaveCount(0)
 })
 
 /**

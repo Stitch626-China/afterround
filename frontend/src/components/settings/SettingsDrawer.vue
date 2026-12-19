@@ -1,11 +1,12 @@
 <script setup lang="ts">
 /**
  * 设置抽屉（§6.10）：左下角齿轮唤起，右侧滑出，不打断当前页面。
- * 两个 Tab：模型服务 / 外观；场景绑定与调用统计统一在 LLM 工作台。
+ * 三个 Tab：模型服务 / 调用统计 / 外观；场景绑定与提示词管理统一在 LLM 工作台。
  */
 import { onBeforeUnmount, onMounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import ModelSettings from './ModelSettings.vue'
+import UsageSettings from './UsageSettings.vue'
 import AppearanceSettings from './AppearanceSettings.vue'
 import SegmentedTabs from '@/components/SegmentedTabs.vue'
 import { settingsTab, type SettingsTab } from '@/composables/useSettings'
@@ -15,6 +16,7 @@ const emit = defineEmits<{ close: [] }>()
 const router = useRouter()
 const SETTINGS_TABS: { key: SettingsTab; label: string }[] = [
   { key: 'model', label: '模型服务' },
+  { key: 'usage', label: '调用统计' },
   { key: 'appearance', label: '外观' },
 ]
 
@@ -23,12 +25,12 @@ function selectTab(tab: SettingsTab): void {
 }
 
 function onTabChange(value: string): void {
-  if (value === 'model' || value === 'appearance') {
+  if (value === 'model' || value === 'usage' || value === 'appearance') {
     selectTab(value)
   }
 }
 
-/** 调用统计统一收口到 LLM 工作台。 */
+/** 场景绑定与提示词管理统一收口到 LLM 工作台。 */
 function openWorkbench(): void {
   emit('close')
   void router.push('/llm-workbench')
@@ -73,11 +75,12 @@ onBeforeUnmount(() => {
               v-if="settingsTab === 'model'"
               @open-workbench="openWorkbench"
             />
+            <UsageSettings v-else-if="settingsTab === 'usage'" />
             <AppearanceSettings v-else />
           </div>
 
           <footer class="drawer-foot">
-            <button type="button" class="link" @click="openWorkbench">场景绑定与调用统计已迁至 LLM 工作台</button>
+            <button type="button" class="link" @click="openWorkbench">场景绑定与提示词管理在 LLM 工作台</button>
           </footer>
         </aside>
       </div>

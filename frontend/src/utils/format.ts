@@ -15,3 +15,20 @@ export function formatDate(value: string | null | undefined, fallback = '—'): 
   }
   return new Date(value).toLocaleDateString('zh-CN')
 }
+
+/** 耗时：ms / s / m s，缺失显示短横线。 */
+export function formatDuration(ms: number | null | undefined): string {
+  if (ms == null) {
+    return '—'
+  }
+  if (ms < 1000) {
+    return `${Math.round(ms)}ms`
+  }
+  const seconds = ms / 1000
+  if (seconds < 60) {
+    return `${seconds.toFixed(seconds < 10 ? 1 : 0)}s`
+  }
+  const minutes = Math.floor(seconds / 60)
+  const rest = Math.round(seconds % 60)
+  return rest ? `${minutes}m ${rest}s` : `${minutes}m`
+}

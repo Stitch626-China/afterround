@@ -57,9 +57,75 @@ test('一级导航只含业务主线，设置抽屉与主题切换可用', async
   await page.getByRole('button', { name: /Light/ }).click()
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
 
-  // 场景绑定与调用统计已迁至 LLM 工作台，设置抽屉只保留两个 Tab
-  await expect(page.getByRole('tab', { name: '调用统计', exact: true })).toHaveCount(0)
-  await expect(page.getByRole('button', { name: '场景绑定与调用统计已迁至 LLM 工作台', exact: true })).toBeVisible()
+  // 设置抽屉三个 Tab：模型服务 / 调用统计 / 外观；场景绑定与提示词在 LLM 工作台
+  await expect(page.getByRole('tab', { name: '调用统计', exact: true })).toBeVisible()
+  await page.getByRole('tab', { name: '调用统计', exact: true }).click()
+  await expect(page.getByText('近 30 天还没有模型调用记录', { exact: false })).toBeVisible()
+  await expect(page.getByRole('button', { name: '场景绑定与提示词管理在 LLM 工作台', exact: true })).toBeVisible()
+})
+
+test('设置抽屉调用统计：汇总卡片、每日 Token 图表与时间窗口切换', async ({ page }) => {
+  let requestedDays = ''
+  await page.route('**/api/llm/usage**', (route) => {
+    const url = new URL(route.request().url())
+    const days = Number(url.searchParams.get('days') ?? 30)
+    requestedDays = String(days)
+    const daily = days === 90
+      ? [{ date: '2026-11-25', calls: 3, totalTokens: 6000 }]
+      : [
+          { date: '2026-12-01', calls: 4, totalTokens: 8000 },
+          { date: '2026-12-20', calls: 8, totalTokens: 16000 },
+        ]
+    return route.fulfill({
+      json: {
+        code: 0,
+        message: 'ok',
+        data: {
+          days,
+          generatedAt: '2026-12-20T12:00:00Z',
+          summary: {
+            calls: 12,
+            successCalls: 11,
+            successRate: 0.9167,
+            promptTokens: 18000,
+            completionTokens: 6000,
+            totalTokens: 24000,
+            avgDurationMs: 1250,
+          },
+          scenes: [
+            { scene: 'RESUME_ANALYSIS', label: '简历分析', calls: 5, successCalls: 5, successRate: 1, totalTokens: 12000, avgDurationMs: 1500 },
+            { scene: 'CHAT', label: '模型对话', calls: 7, successCalls: 6, successRate: 0.8571, totalTokens: 12000, avgDurationMs: 1050 },
+          ],
+          models: [{ providerKey: 'deepseek', model: 'deepseek-flash', calls: 12, totalTokens: 24000 }],
+          daily,
+        },
+      },
+    })
+  })
+
+  await page.goto('/resumes')
+  await page.getByRole('button', { name: '设置' }).click()
+  await page.getByRole('tab', { name: '调用统计', exact: true }).click()
+
+  await expect(page.getByText('每日 Token')).toBeVisible()
+  await expect(page.locator('.summary-card').filter({ hasText: '调用次数' })).toContainText('12')
+  await expect(page.locator('.summary-card').filter({ hasText: '成功率' })).toContainText('91.7%')
+  await expect(page.locator('.summary-card').filter({ hasText: '总 Tokens' })).toContainText('24,000')
+  await expect(page.locator('.summary-card').filter({ hasText: '平均耗时' })).toContainText('1.3s')
+  await expect(page.locator('.bars .bar-col')).toHaveCount(30)
+  await expect(page.locator('.x-axis')).toContainText('12/20')
+  await expect(page.locator('.breakdown-row').filter({ hasText: '简历分析' })).toContainText('12,000')
+  await expect(page.locator('.breakdown-row').filter({ hasText: 'deepseek-flash' })).toContainText('12 次调用')
+
+  // 悬停柱状图展示当日调用与 token
+  await page.locator('.bars .bar-col').last().hover()
+  await expect(page.locator('.hover-info')).toContainText('12/20 · 8 次')
+  await expect(page.locator('.hover-info')).toContainText('16,000 tokens')
+
+  // 切换统计窗口为近 90 天，图表按 90 天重新铺满
+  await page.getByRole('button', { name: '近 90 天' }).click()
+  await expect.poll(() => requestedDays).toBe('90')
+  await expect(page.locator('.bars .bar-col')).toHaveCount(90)
 })
 
 test('简历页展示上传区与空状态', async ({ page }) => {
