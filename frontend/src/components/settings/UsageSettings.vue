@@ -1,12 +1,12 @@
 <script setup lang="ts">
 /**
  * 调用统计（NFR6）：只读聚合 llm_call_logs，入口在设置抽屉「调用统计」。
- * 汇总卡片 + 每日 Token 柱状图 + 按场景 / 按模型分布；无调用时给明确空态而不是 0%。
+ * 汇总卡片 + Token 柱状图（近 30 天日柱 / 近 90 天按周聚合）+ 按场景 / 按模型分布；无调用时给明确空态而不是 0%。
  */
 import { computed, onMounted, ref } from 'vue'
 import { getLlmUsage, type LlmUsage } from '@/api/llm'
 import { formatDuration } from '@/utils/format'
-import { buildDailySeries, formatCompactNumber, niceMax } from '@/utils/usage'
+import { buildUsageBars, formatCompactNumber, niceMax, type UsageBar } from '@/utils/usage'
 
 const WINDOWS = [30, 90] as const
 
@@ -16,11 +16,12 @@ const loading = ref(true)
 const error = ref('')
 const hoverIndex = ref<number | null>(null)
 
-const series = computed(() => (usage.value ? buildDailySeries(usage.value) : []))
-const dailyPeak = computed(() => series.value.reduce((max, day) => Math.max(max, day.totalTokens), 0))
+const chart = computed(() => (usage.value ? buildUsageBars(usage.value) : { weekly: false, bars: [] }))
+const bars = computed(() => chart.value.bars)
+const dailyPeak = computed(() => bars.value.reduce((max, bar) => Math.max(max, bar.totalTokens), 0))
 const chartMax = computed(() => niceMax(dailyPeak.value))
 const xLabels = computed(() => {
-  const list = series.value
+  const list = bars.value
   if (!list.length) {
     return []
   }
@@ -30,9 +31,9 @@ const xLabels = computed(() => {
     Math.round(((list.length - 1) * 2) / 3),
     list.length - 1,
   ])]
-  return indexes.map((index) => shortDate(list[index].date))
+  return indexes.map((index) => shortDate(list[index].startDate))
 })
-const hoverDay = computed(() => (hoverIndex.value == null ? null : series.value[hoverIndex.value] ?? null))
+const hoverBar = computed(() => (hoverIndex.value == null ? null : bars.value[hoverIndex.value] ?? null))
 const sceneMaxTokens = computed(() => Math.max(1, ...(usage.value?.scenes ?? []).map((item) => item.totalTokens)))
 const modelMaxTokens = computed(() => Math.max(1, ...(usage.value?.models ?? []).map((item) => item.totalTokens)))
 
@@ -52,6 +53,12 @@ async function load(window: number): Promise<void> {
 
 function shortDate(date: string): string {
   return date.slice(5).replace('-', '/')
+}
+
+function barRange(bar: UsageBar): string {
+  const start = shortDate(bar.startDate)
+  const end = shortDate(bar.endDate)
+  return start === end ? start : `${start}–${end}`
 }
 
 function percent(rate: number | null | undefined): string {
@@ -146,14 +153,17 @@ onMounted(() => void load(30))
         <section class="panel chart-panel">
           <header class="panel-head">
             <div>
-              <h3>每日 Token</h3>
-              <p class="meta">近 {{ usage.days }} 天 · 峰值 {{ formatCompactNumber(dailyPeak) }} tokens</p>
+              <h3>{{ chart.weekly ? '每周 Token' : '每日 Token' }}</h3>
+              <p class="meta">
+                近 {{ usage.days }} 天{{ chart.weekly ? ' · 按周聚合' : '' }} · 峰值
+                {{ formatCompactNumber(dailyPeak) }} tokens
+              </p>
             </div>
-            <span v-if="hoverDay" class="hover-info">
-              {{ shortDate(hoverDay.date) }} · {{ hoverDay.calls }} 次 ·
-              {{ hoverDay.totalTokens.toLocaleString('zh-CN') }} tokens
+            <span v-if="hoverBar" class="hover-info">
+              {{ barRange(hoverBar) }} · {{ hoverBar.calls }} 次 ·
+              {{ hoverBar.totalTokens.toLocaleString('zh-CN') }} tokens
             </span>
-            <span v-else class="meta">悬停查看某天</span>
+            <span v-else class="meta">{{ chart.weekly ? '悬停查看某周' : '悬停查看某天' }}</span>
           </header>
 
           <p v-if="!dailyPeak" class="meta">该时间窗口内没有 token 消耗记录。</p>
@@ -164,22 +174,26 @@ onMounted(() => void load(30))
               <span>0</span>
             </div>
             <div class="chart-area">
-              <div class="bars" :class="{ dense: series.length > 45 }" role="img" :aria-label="`每日 Token 柱状图，近 ${usage.days} 天`">
+              <div
+                class="bars"
+                role="img"
+                :aria-label="`${chart.weekly ? '每周' : '每日'} Token 柱状图，近 ${usage.days} 天`"
+              >
                 <div class="grid-lines" aria-hidden="true">
                   <i />
                   <i />
                   <i />
                 </div>
                 <div
-                  v-for="(day, index) in series"
-                  :key="day.date"
+                  v-for="(bar, index) in bars"
+                  :key="bar.startDate"
                   class="bar-col"
                   :class="{ active: hoverIndex === index }"
-                  :title="`${day.date}：${day.calls} 次调用，${day.totalTokens.toLocaleString('zh-CN')} tokens`"
+                  :title="`${barRange(bar)}：${bar.calls} 次调用，${bar.totalTokens.toLocaleString('zh-CN')} tokens`"
                   @mouseenter="hoverIndex = index"
                   @mouseleave="hoverIndex = null"
                 >
-                  <i class="bar" :style="{ height: barHeight(day.totalTokens) }" />
+                  <i class="bar" :style="{ height: barHeight(bar.totalTokens) }" />
                 </div>
               </div>
               <div class="x-axis" aria-hidden="true">
@@ -438,10 +452,6 @@ onMounted(() => void load(30))
   align-items: flex-end;
   gap: 2px;
   height: 140px;
-}
-
-.bars.dense {
-  gap: 1px;
 }
 
 .grid-lines {

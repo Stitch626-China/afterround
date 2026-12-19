@@ -2,6 +2,7 @@
 /**
  * 设置抽屉（§6.10）：左下角齿轮唤起，右侧滑出，不打断当前页面。
  * 三个 Tab：模型服务 / 调用统计 / 外观；场景绑定与提示词管理统一在 LLM 工作台。
+ * 调用统计 Tab 需要展示汇总卡、柱状图与分布列表，抽屉加宽到 560px，其余 Tab 保持 480px。
  */
 import { onBeforeUnmount, onMounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
@@ -57,7 +58,7 @@ onBeforeUnmount(() => {
   <Teleport to="body">
     <Transition name="fade">
       <div v-if="open" class="mask" @click.self="emit('close')">
-        <aside class="drawer" role="dialog" aria-label="设置">
+        <aside class="drawer" :class="{ wide: settingsTab === 'usage' }" role="dialog" aria-label="设置">
           <header class="drawer-head">
             <h2>设置</h2>
             <button type="button" class="close" @click="emit('close')">关闭</button>
@@ -107,6 +108,11 @@ onBeforeUnmount(() => {
   background: var(--surface);
   border-left: 1px solid var(--border);
   box-shadow: var(--shadow-float);
+  transition: width var(--dur-2) var(--ease);
+}
+
+.drawer.wide {
+  width: 560px;
 }
 
 .drawer-head {

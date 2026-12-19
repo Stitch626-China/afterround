@@ -64,14 +64,18 @@ test('一级导航只含业务主线，设置抽屉与主题切换可用', async
   await expect(page.getByRole('button', { name: '场景绑定与提示词管理在 LLM 工作台', exact: true })).toBeVisible()
 })
 
-test('设置抽屉调用统计：汇总卡片、每日 Token 图表与时间窗口切换', async ({ page }) => {
+test('设置抽屉调用统计：汇总卡片、Token 图表（90 天按周聚合）与时间窗口切换', async ({ page }) => {
   let requestedDays = ''
   await page.route('**/api/llm/usage**', (route) => {
     const url = new URL(route.request().url())
     const days = Number(url.searchParams.get('days') ?? 30)
     requestedDays = String(days)
     const daily = days === 90
-      ? [{ date: '2026-11-25', calls: 3, totalTokens: 6000 }]
+      ? [
+          { date: '2026-11-25', calls: 3, totalTokens: 6000 },
+          { date: '2026-12-14', calls: 2, totalTokens: 3000 },
+          { date: '2026-12-20', calls: 8, totalTokens: 16000 },
+        ]
       : [
           { date: '2026-12-01', calls: 4, totalTokens: 8000 },
           { date: '2026-12-20', calls: 8, totalTokens: 16000 },
@@ -107,6 +111,8 @@ test('设置抽屉调用统计：汇总卡片、每日 Token 图表与时间窗�
   await page.getByRole('button', { name: '设置' }).click()
   await page.getByRole('tab', { name: '调用统计', exact: true }).click()
 
+  // 调用统计 Tab 抽屉加宽到 560px，其他 Tab 保持 480px
+  await expect.poll(async () => (await page.locator('.drawer').boundingBox())?.width).toBe(560)
   await expect(page.getByText('每日 Token')).toBeVisible()
   await expect(page.locator('.summary-card').filter({ hasText: '调用次数' })).toContainText('12')
   await expect(page.locator('.summary-card').filter({ hasText: '成功率' })).toContainText('91.7%')
@@ -122,10 +128,15 @@ test('设置抽屉调用统计：汇总卡片、每日 Token 图表与时间窗�
   await expect(page.locator('.hover-info')).toContainText('12/20 · 8 次')
   await expect(page.locator('.hover-info')).toContainText('16,000 tokens')
 
-  // 切换统计窗口为近 90 天，图表按 90 天重新铺满
+  // 切换统计窗口为近 90 天：按周聚合为 13 根柱，悬停展示周区间与合计
   await page.getByRole('button', { name: '近 90 天' }).click()
   await expect.poll(() => requestedDays).toBe('90')
-  await expect(page.locator('.bars .bar-col')).toHaveCount(90)
+  await expect(page.getByText('每周 Token')).toBeVisible()
+  await expect(page.locator('.bars .bar-col')).toHaveCount(13)
+  await expect(page.locator('.x-axis')).toContainText('12/14')
+  await page.locator('.bars .bar-col').last().hover()
+  await expect(page.locator('.hover-info')).toContainText('12/14–12/20 · 10 次')
+  await expect(page.locator('.hover-info')).toContainText('19,000 tokens')
 })
 
 test('简历页展示上传区与空状态', async ({ page }) => {
