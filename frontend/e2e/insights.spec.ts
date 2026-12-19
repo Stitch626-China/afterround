@@ -187,10 +187,12 @@ test('求职洞察：样本不足提示、聚合区块与窗口筛选', async ({
   )
 
   await page.goto('/insights')
+  await expect(page.getByRole('tab', { name: '归因分析' })).toHaveAttribute('aria-selected', 'true')
   await expect(page.getByText('已确认复盘 3 份 · 门槛 5 份')).toBeVisible()
   await expect(page.getByText('样本不足（N < 5）：只展示原始统计，不输出因果结论。')).toBeVisible()
   await expect(page.getByText('暂不输出因果结论', { exact: false })).toBeVisible()
 
+  // 归因分析页签
   await expect(page.getByText('JVM 与 GC').first()).toBeVisible()
   await expect(page.getByText('67%').first()).toBeVisible()
   await expect(page.getByText('深度不足').first()).toBeVisible()
@@ -198,14 +200,6 @@ test('求职洞察：样本不足提示、聚合区块与窗口筛选', async ({
   await expect(page.getByText('33%').first()).toBeVisible()
   await expect(page.locator('.company strong').filter({ hasText: '字节跳动' })).toBeVisible()
   await expect(page.getByText('讲讲 JVM 内存模型')).toBeVisible()
-  await expect(page.getByText('面试邀约率 60%', { exact: false })).toBeVisible()
-  await expect(page.getByText('resume-v3.pdf')).toBeVisible()
-  await expect(page.getByText('按渠道')).toBeVisible()
-  await expect(page.getByText('BOSS')).toBeVisible()
-  await expect(page.getByText('企业服务')).toBeVisible()
-  await expect(page.getByText('所选条件下没有面试记录。')).toBeVisible()
-  await expect(page.getByText('验证率 33%', { exact: false })).toBeVisible()
-  await expect(page.getByText('补 JVM 笔记')).toBeVisible()
   await expect(page.getByText('+2')).toBeVisible()
 
   // AI 总结（FR5.8 可选）：成功后展示模型总结与来源
@@ -213,6 +207,27 @@ test('求职洞察：样本不足提示、聚合区块与窗口筛选', async ({
   await expect.poll(() => summaryBody).toContain('"days":90')
   await expect(page.getByText('整体表现稳定，优先补 JVM 深度。')).toBeVisible()
   await expect(page.getByText('模型：corp / flash')).toBeVisible()
+
+  // 漏斗与渠道页签
+  await page.getByRole('tab', { name: '漏斗与渠道' }).click()
+  await expect(page).toHaveURL(/\/insights\?tab=funnel$/)
+  await expect(page.getByRole('tab', { name: '漏斗与渠道' })).toHaveAttribute('aria-selected', 'true')
+  await expect(page.getByText('面试邀约率 60%', { exact: false })).toBeVisible()
+  await expect(page.getByText('resume-v3.pdf')).toBeVisible()
+  await expect(page.getByText('按渠道')).toBeVisible()
+  await expect(page.getByText('BOSS')).toBeVisible()
+  await expect(page.getByText('企业服务')).toBeVisible()
+
+  // 面试明细页签
+  await page.getByRole('tab', { name: '面试明细' }).click()
+  await expect(page).toHaveURL(/\/insights\?tab=detail$/)
+  await expect(page.getByText('所选条件下没有面试记录。')).toBeVisible()
+
+  // 改进闭环页签
+  await page.getByRole('tab', { name: '改进闭环' }).click()
+  await expect(page).toHaveURL(/\/insights\?tab=improvements$/)
+  await expect(page.getByText('验证率 33%', { exact: false })).toBeVisible()
+  await expect(page.getByText('补 JVM 笔记')).toBeVisible()
 
   await page.getByLabel('统计窗口').selectOption('30')
   await expect.poll(() => lastQuery).toContain('days=30')

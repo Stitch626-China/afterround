@@ -1,10 +1,10 @@
 <script setup lang="ts">
 /**
- * 跨场洞察（F5）：知识点 × 结果、失分频次、轮次通过率、公司画像、高频问题、
- * 投递 / 简历漏斗、改进闭环与趋势。样本不足时只展示原始统计，不输出因果结论。
+ * 跨场洞察（F5）：按「归因分析 / 漏斗与渠道 / 面试明细 / 改进闭环」四个页签分组，
+ * 页签写入地址 query；样本不足时只展示原始统计，不输出因果结论。
  */
-import { computed, onMounted, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { computed, onMounted, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import {
   getInsights,
   listInsightInterviewEvents,
@@ -16,6 +16,7 @@ import {
 import { listCompanies, type Company } from '@/api/jobs'
 import { getReviewTaxonomy, type ReviewTaxonomy } from '@/api/reviews'
 import EmptyState from '@/components/EmptyState.vue'
+import SegmentedTabs from '@/components/SegmentedTabs.vue'
 import {
   INSIGHT_WINDOWS,
   barWidth,
@@ -27,7 +28,19 @@ import {
 } from '@/utils/insights'
 import { ACTION_STATUS_TEXT, INTERVIEW_RESULT_TEXT, ROUND_TYPE_TEXT } from '@/utils/review'
 
+const route = useRoute()
 const router = useRouter()
+const TAB_KEYS = ['attribution', 'funnel', 'detail', 'improvements'] as const
+type InsightTab = (typeof TAB_KEYS)[number]
+const TABS = [
+  { key: 'attribution', label: '归因分析' },
+  { key: 'funnel', label: '漏斗与渠道' },
+  { key: 'detail', label: '面试明细' },
+  { key: 'improvements', label: '改进闭环' },
+]
+const queryTab = typeof route.query.tab === 'string' ? route.query.tab : ''
+const tab = ref<string>(TAB_KEYS.includes(queryTab as InsightTab) ? queryTab : 'attribution')
+
 const data = ref<InsightsOverview | null>(null)
 const companies = ref<Company[]>([])
 const loading = ref(true)
@@ -175,6 +188,23 @@ onMounted(() => {
   void loadCompanies()
   void loadTaxonomy()
 })
+
+/** 页签与 URL query 双向同步：刷新、分享、浏览器前进后退都能回到当前页签。 */
+watch(
+  () => route.query.tab,
+  (value) => {
+    tab.value = typeof value === 'string' && TAB_KEYS.includes(value as InsightTab)
+      ? (value as InsightTab)
+      : 'attribution'
+  },
+)
+watch(tab, (value) => {
+  const nextQuery = { ...route.query }
+  if (value === 'attribution') delete nextQuery.tab
+  else nextQuery.tab = value
+  if (route.query.tab === nextQuery.tab) return
+  void router.replace({ path: '/insights', query: nextQuery })
+})
 </script>
 
 <template>
@@ -229,6 +259,9 @@ onMounted(() => {
         <span>{{ sampleHint(data.sample) }}</span>
       </div>
 
+      <SegmentedTabs v-model="tab" :tabs="TABS" />
+
+      <template v-if="tab === 'attribution'">
       <section class="card summary">
         <div class="card-head">
           <h3 class="card-title">归因总结</h3>
@@ -404,7 +437,9 @@ onMounted(() => {
           <p v-else class="empty-line">暂无可对比的失分类型。</p>
         </section>
       </template>
+      </template>
 
+      <template v-else-if="tab === 'funnel'">
       <section class="card">
         <div class="card-head">
           <h3 class="card-title">投递与简历漏斗</h3>
@@ -534,8 +569,9 @@ onMounted(() => {
           <p v-else class="empty-line">暂无公司行业数据；可在岗位详情维护公司资料。</p>
         </div>
       </section>
+      </template>
 
-      <section class="card">
+      <section v-else-if="tab === 'detail'" class="card">
         <div class="card-head">
           <h3 class="card-title">面试明细</h3>
           <span class="meta">按公司 → 岗位 → 轮次浏览，或按结果 / 轮次 / 知识点筛选</span>
@@ -605,7 +641,7 @@ onMounted(() => {
         </div>
       </section>
 
-      <section class="card">
+      <section v-else class="card">
         <div class="card-head">
           <h3 class="card-title">改进闭环</h3>
           <RouterLink to="/reviews?tab=improvements" class="link">改进看板 →</RouterLink>
