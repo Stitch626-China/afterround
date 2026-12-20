@@ -94,18 +94,23 @@ onMounted(load)
 
 <template>
   <div class="page">
-    <button type="button" class="back" @click="back">← 返回简历中心</button>
-
-    <header>
-      <h1>简历版本对比</h1>
-      <p class="lead">
-        选择两份已完成分析的简历，查看分数、五维、优势短板与岗位方向的变化；点评由模型生成，失败时只展示本地对比。
-      </p>
+    <header class="page-head">
+      <div class="head-main">
+        <button type="button" class="back" @click="back">← 返回简历中心</button>
+        <h1>简历版本对比</h1>
+        <p class="lead">
+          选择两份已完成分析的简历，查看分数、五维、优势短板与岗位方向的变化；点评由模型生成，失败时只展示本地对比。
+        </p>
+      </div>
     </header>
 
     <div v-if="error" class="banner danger">{{ error }}</div>
 
-    <section v-if="loading" class="skeleton" />
+    <section v-if="loading" class="skeleton">
+      <div class="skeleton-row tall" />
+      <div class="skeleton-row" />
+      <div class="skeleton-row" />
+    </section>
 
     <EmptyState
       v-else-if="completed.length < 2"
@@ -117,19 +122,19 @@ onMounted(load)
 
     <template v-else>
       <section class="picker">
-        <label>
-          <span>基准简历（较早版本）</span>
-          <select v-model="baseId" @change="result = null">
+        <div class="field">
+          <label class="field-label" for="compare-base">基准简历（较早版本）</label>
+          <select id="compare-base" v-model="baseId" class="select" @change="result = null">
             <option v-for="item in completed" :key="item.id" :value="item.id">{{ label(item) }}</option>
           </select>
-        </label>
-        <label>
-          <span>对比简历（较新版本）</span>
-          <select v-model="targetId" @change="result = null">
+        </div>
+        <div class="field">
+          <label class="field-label" for="compare-target">对比简历（较新版本）</label>
+          <select id="compare-target" v-model="targetId" class="select" @change="result = null">
             <option v-for="item in completed" :key="item.id" :value="item.id">{{ label(item) }}</option>
           </select>
-        </label>
-        <button type="button" class="btn primary" :disabled="!canCompare || comparing" @click="run">
+        </div>
+        <button type="button" class="btn primary compare-btn" :disabled="!canCompare || comparing" @click="run">
           {{ comparing ? '对比中…' : '开始对比' }}
         </button>
       </section>
@@ -147,7 +152,7 @@ onMounted(load)
         <section class="sides">
           <article class="side-card">
             <span class="side-tag">基准</span>
-            <strong>{{ result.base.fileName || `简历 #${result.base.resumeId}` }}</strong>
+            <strong class="side-name">{{ result.base.fileName || `简历 #${result.base.resumeId}` }}</strong>
             <span class="side-score numeric">{{ result.base.overallScore }}</span>
             <p class="side-meta">{{ formatDateTime(result.base.analyzedAt) }}</p>
             <p class="side-meta">
@@ -155,9 +160,9 @@ onMounted(load)
               <template v-if="result.base.promptVersion"> · {{ result.base.promptVersion }}</template>
             </p>
           </article>
-          <article class="side-card">
+          <article class="side-card target">
             <span class="side-tag target">对比</span>
-            <strong>{{ result.target.fileName || `简历 #${result.target.resumeId}` }}</strong>
+            <strong class="side-name">{{ result.target.fileName || `简历 #${result.target.resumeId}` }}</strong>
             <span class="side-score numeric">{{ result.target.overallScore }}</span>
             <p class="side-meta">{{ formatDateTime(result.target.analyzedAt) }}</p>
             <p class="side-meta">
@@ -170,10 +175,11 @@ onMounted(load)
             <span class="delta-value numeric" :class="deltaTone(result.overallScoreDelta)">
               {{ signed(result.overallScoreDelta) }}
             </span>
+            <span class="delta-hint">对比 − 基准</span>
           </div>
         </section>
 
-        <section class="card">
+        <section class="card dims-card">
           <h3 class="card-title">五维变化</h3>
           <p class="hint">浅色为基准，深色为对比；右侧为差值。</p>
           <div class="dims">
@@ -196,7 +202,7 @@ onMounted(load)
         </section>
 
         <section class="changes">
-          <article class="card">
+          <article class="card change-card">
             <h3 class="card-title">优势变化</h3>
             <h4 class="up">新增</h4>
             <ul v-if="result.strengthsAdded?.length" class="plain">
@@ -212,7 +218,7 @@ onMounted(load)
             <p v-else class="hint">没有减少的优势</p>
           </article>
 
-          <article class="card">
+          <article class="card change-card">
             <h3 class="card-title">短板变化</h3>
             <h4 class="down">新增短板</h4>
             <ul v-if="result.weaknessesAdded?.length" class="plain">
@@ -228,7 +234,7 @@ onMounted(load)
             <p v-else class="hint">没有消除的短板</p>
           </article>
 
-          <article class="card">
+          <article class="card change-card">
             <h3 class="card-title">岗位方向变化</h3>
             <h4 class="up">新增方向</h4>
             <p v-if="result.directionsAdded?.length" class="chips">
@@ -260,9 +266,11 @@ onMounted(load)
 
 <style scoped>
 .page {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-5);
+  gap: 24px;
+}
+
+.head-main {
+  min-width: 0;
 }
 
 .back {
@@ -272,74 +280,61 @@ onMounted(load)
   background: none;
   color: var(--text-3);
   font-size: var(--fs-sm);
+  cursor: pointer;
+  transition: color var(--dur-1) var(--ease);
 }
 
 .back:hover {
-  color: var(--text);
+  color: var(--primary);
 }
 
-.lead {
-  margin: 4px 0 0;
-  max-width: 680px;
-  color: var(--text-2);
+.head-main h1 {
+  margin: 8px 0 0;
+  color: var(--text);
+  line-height: 1.25;
+}
+
+.head-main .lead {
+  margin: 6px 0 0;
+  line-height: 1.7;
 }
 
 .skeleton-row.tall {
-  height: 140px;
+  height: 120px;
 }
 
 .picker {
-  display: flex;
-  align-items: flex-end;
-  gap: var(--space-3);
-  padding: var(--space-5);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 12px 14px;
+  padding: 20px 24px;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-card);
+  box-shadow: var(--shadow-rest);
 }
 
-.picker label {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  font-size: var(--fs-overline);
-  font-weight: 500;
-  letter-spacing: 0.04em;
-  color: var(--text-3);
-}
-
-.picker select {
-  height: 34px;
-  padding: 0 var(--space-3);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-btn);
-  background: var(--surface);
-  color: var(--text);
-  font-family: var(--font-sans);
-  font-size: var(--fs-sm);
-}
-
-.picker select:focus-visible {
-  outline: 1px solid var(--primary);
-  outline-offset: 0;
-  box-shadow: 0 0 0 3px var(--primary-soft);
+.compare-btn {
+  height: 36px;
 }
 
 .hint {
-  margin: 4px 0 var(--space-2);
-  font-size: var(--fs-sm);
+  margin: 0;
   color: var(--text-3);
+  font-size: var(--fs-sm);
+  line-height: 1.6;
 }
 
 .hint.danger-text {
   color: var(--danger);
+  font-weight: 500;
 }
 
 .sides {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-3);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 200px;
+  gap: 14px;
 }
 
 .side-card,
@@ -347,21 +342,23 @@ onMounted(load)
   display: flex;
   flex-direction: column;
   gap: 4px;
-  padding: var(--space-4);
+  padding: 20px 22px;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-card);
+  box-shadow: var(--shadow-rest);
 }
 
 .side-tag {
   align-self: flex-start;
-  padding: 0 6px;
+  margin-bottom: 6px;
+  padding: 1px 8px;
   border-radius: var(--radius-tag);
   background: var(--surface-muted);
-  color: var(--text-3);
-  font-size: var(--fs-overline);
+  color: var(--text-2);
+  font-size: var(--fs-sm);
   font-weight: 500;
-  letter-spacing: 0.04em;
+  line-height: 1.6;
 }
 
 .side-tag.target {
@@ -369,38 +366,66 @@ onMounted(load)
   color: var(--primary);
 }
 
-.side-score {
-  font-size: 28px;
+.side-name {
+  color: var(--text);
+  font-family: var(--font-serif);
+  font-size: 18px;
   font-weight: 600;
-  line-height: 1.1;
+  line-height: 1.45;
   letter-spacing: -0.01em;
-  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.side-score {
+  margin-top: 6px;
+  color: var(--text);
+  font-family: var(--font-serif);
+  font-size: 40px;
+  font-weight: 600;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+  font-variant-numeric: lining-nums tabular-nums;
 }
 
 .side-meta {
   margin: 0;
-  font-size: var(--fs-xs);
   color: var(--text-3);
+  font-size: var(--fs-sm);
+  line-height: 1.55;
+}
+
+.side-card.target .side-score {
+  color: var(--primary);
 }
 
 .delta-card {
   justify-content: center;
   align-items: flex-start;
+  background: var(--surface-muted);
+  border-color: var(--border);
+  box-shadow: none;
 }
 
 .delta-label {
   color: var(--text-3);
-  font-size: var(--fs-overline);
+  font-size: var(--fs-sm);
   font-weight: 500;
-  letter-spacing: 0.06em;
 }
 
 .delta-value {
-  font-size: var(--fs-hero);
+  margin-top: 4px;
+  font-family: var(--font-serif);
+  font-size: 56px;
   font-weight: 600;
-  line-height: 1.1;
-  letter-spacing: -0.02em;
-  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+.delta-hint {
+  margin-top: 6px;
+  color: var(--text-3);
+  font-size: var(--fs-sm);
 }
 
 .up {
@@ -415,39 +440,59 @@ onMounted(load)
   color: var(--text-3);
 }
 
-.card h3 {
-  margin-bottom: var(--space-2);
+.card {
+  padding: 24px 26px;
+}
+
+.card .card-title {
+  margin: 0 0 8px;
 }
 
 .card h4 {
-  margin: var(--space-3) 0 var(--space-1);
-  font-size: 13px;
+  margin: 16px 0 6px;
+  font-size: var(--fs-sm);
   font-weight: 600;
+}
+
+.card h4:first-of-type {
+  margin-top: 10px;
 }
 
 .dims {
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
+  gap: 18px;
+  margin-top: 16px;
+}
+
+.dim {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
 }
 
 .dim-head {
   display: flex;
   justify-content: space-between;
   align-items: baseline;
-  font-size: var(--fs-sm);
+  gap: 12px;
   color: var(--text-2);
+  font-size: var(--fs-sm);
+}
+
+.dim-values {
+  color: var(--text);
+  font-weight: 500;
 }
 
 .dim-values em {
-  margin-left: var(--space-2);
+  margin-left: 8px;
   font-style: normal;
   font-weight: 600;
 }
 
 .track {
   height: 6px;
-  margin-top: 4px;
   border-radius: 999px;
   background: var(--surface-muted);
   overflow: hidden;
@@ -456,6 +501,7 @@ onMounted(load)
 .fill {
   height: 100%;
   border-radius: 999px;
+  transition: width var(--dur-3) var(--ease);
 }
 
 .fill.base {
@@ -469,7 +515,11 @@ onMounted(load)
 .changes {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-3);
+  gap: 14px;
+}
+
+.change-card {
+  padding: 22px 24px;
 }
 
 .plain {
@@ -478,47 +528,52 @@ onMounted(load)
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
-  font-size: var(--fs-sm);
+  gap: 4px;
   color: var(--text-2);
+  font-size: var(--fs-sm);
+  line-height: 1.7;
+}
+
+.plain li {
+  position: relative;
+  padding-left: 12px;
 }
 
 .plain li::before {
   content: '·';
-  margin-right: 6px;
+  position: absolute;
+  left: 0;
   color: var(--text-3);
 }
 
 .chips {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-2);
+  gap: 8px;
   margin: 0;
 }
 
-.summary-text {
-  margin: var(--space-2) 0 0;
-  font-size: 13.5px;
-  line-height: 1.7;
-  color: var(--text-2);
+.summary .summary-text {
+  margin: 4px 0 0;
+  max-width: var(--measure-read);
+  padding: 4px 0 4px 14px;
+  border-left: 2px solid var(--accent);
+  color: var(--text);
+  font-family: var(--font-serif);
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 1.8;
   white-space: pre-wrap;
+}
+
+.summary .banner {
+  margin-top: 4px;
 }
 
 .max-delta-hint {
   margin: 0;
-  font-size: var(--fs-xs);
   color: var(--text-3);
-}
-
-@media (max-width: 960px) {
-  .sides,
-  .changes {
-    grid-template-columns: 1fr;
-  }
-
-  .picker {
-    flex-direction: column;
-    align-items: stretch;
-  }
+  font-size: var(--fs-sm);
 }
 </style>
+
