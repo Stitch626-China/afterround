@@ -154,6 +154,18 @@ async function saveSalary(payload: {
   }
 }
 
+/** 打印 / 存为 PDF：临时把文档标题设为简历名，浏览器默认文件名更可读。 */
+function printReport(): void {
+  const previous = document.title
+  const base = resume.value?.fileName?.replace(/\.[^.]+$/, '') || '简历'
+  document.title = `${base} · 分析报告`
+  try {
+    window.print()
+  } finally {
+    document.title = previous
+  }
+}
+
 onMounted(load)
 onBeforeUnmount(() => {
   disposed = true
@@ -195,6 +207,9 @@ onBeforeUnmount(() => {
         </p>
       </div>
       <div class="head-actions">
+        <button v-if="report" type="button" class="btn ghost print-btn" @click="printReport">
+          打印 / 存为 PDF
+        </button>
         <button type="button" class="btn primary" :disabled="busy || running" @click="reanalyze">
           {{ actionText }}
         </button>
@@ -266,6 +281,8 @@ onBeforeUnmount(() => {
       action-label="手动触发分析"
       @action="reanalyze"
     />
+
+    <p class="print-foot" aria-hidden="true">面后 AfterRound · 简历分析报告</p>
   </div>
 </template>
 
@@ -493,6 +510,54 @@ onBeforeUnmount(() => {
   }
   to {
     background-position: 0 0;
+  }
+}
+
+.print-foot {
+  display: none;
+}
+
+/* ---------- 打印 / 存为 PDF（P3-lite）：只保留报告抬头与正文 ---------- */
+@media print {
+  .report-page {
+    gap: 16px;
+  }
+
+  .report-head {
+    gap: 12px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--border-strong);
+  }
+
+  .head-main {
+    gap: 6px;
+  }
+
+  .back,
+  .head-actions,
+  .banner {
+    display: none !important;
+  }
+
+  .title-row h1 {
+    max-width: none;
+    font-size: 24px;
+    line-height: 1.35;
+  }
+
+  .report-head .meta {
+    color: var(--text-2);
+    font-size: 13px;
+  }
+
+  .print-foot {
+    display: block;
+    margin: 4px 0 0;
+    padding-top: 10px;
+    border-top: 1px solid var(--border);
+    color: var(--text-3);
+    font-size: 13px;
+    text-align: right;
   }
 }
 </style>

@@ -1,0 +1,68 @@
+/*
+ * 打印稿（P3-lite）：只负责文档级规则与隐藏应用外壳。
+ * 分析报告的细节排版在 ResumeReportView / ReportContent 的 @media print 中收口。
+ */
+
+@page {
+  size: A4;
+  margin: 14mm 14mm 16mm;
+}
+
+@media print {
+  html,
+  body,
+  #app {
+    height: auto !important;
+    min-width: 0 !important;
+  }
+
+  body {
+    background: var(--bg) !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  /* 打印时停掉所有进入 / 展开动效，避免评分条停在起点或内容未显示 */
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  /* 去掉应用外壳，只打印页面内容区 */
+  .layout {
+    display: block !important;
+    height: auto !important;
+  }
+
+  .sidebar,
+  .topbar {
+    display: none !important;
+  }
+
+  .main {
+    display: block !important;
+    min-width: 0 !important;
+  }
+
+  .content {
+    max-width: none !important;
+    overflow: visible !important;
+    padding: 0 !important;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    break-after: avoid;
+  }
+
+  p,
+  li,
+  tr {
+    orphans: 3;
+    widows: 3;
+  }
+}

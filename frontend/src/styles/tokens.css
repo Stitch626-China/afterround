@@ -146,6 +146,55 @@
   --shadow-float: 0 28px 64px -16px rgba(0, 0, 0, 0.65);
 }
 
+/* 打印稿：强制浅色白纸，暗色主题下也不会打出深底；色值只在令牌层定义 */
+@media print {
+  :root,
+  [data-theme='light'],
+  [data-theme='dark'] {
+    color-scheme: light;
+
+    --bg: #ffffff;
+    --surface: #ffffff;
+    --surface-muted: #f7f5ef;
+    --border: #d8d1c2;
+    --border-strong: #b8ae9b;
+
+    --text: #171512;
+    --text-2: #3f3a32;
+    --text-3: #5c5548;
+
+    --primary: #23476f;
+    --primary-soft: #edf2f7;
+    --primary-solid: #1b1916;
+    --primary-solid-hover: #2f2b24;
+    --on-primary: #fdfbf6;
+    --accent: #b33d27;
+    --accent-soft: #f5e5df;
+    --on-accent: #fffaf3;
+
+    --success: #1f644c;
+    --success-soft: #e6f0eb;
+    --warning: #7a4e0c;
+    --warning-soft: #f6ecdd;
+    --danger: #9a2b22;
+    --danger-soft: #f7e7e4;
+
+    --score-low: #9a2b22;
+    --score-mid: #83530f;
+    --score-high: #1f644c;
+
+    --chart-1: #23476f;
+    --chart-2: #587692;
+    --chart-3: #92703f;
+    --chart-4: #56705e;
+    --chart-5: #8d5f5b;
+
+    --shadow-rest: none;
+    --shadow-hover: none;
+    --shadow-float: none;
+  }
+}
+
 * {
   box-sizing: border-box;
 }

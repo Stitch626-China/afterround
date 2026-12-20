@@ -719,4 +719,164 @@ watch(() => props.saving, (now, before) => {
 .warning-text {
   color: var(--warning);
 }
+
+/* ---------- 打印 / 存为 PDF（P3-lite）：A4 单栏紧凑排版 ---------- */
+@media print {
+  .report {
+    gap: 20px;
+  }
+
+  .cover {
+    grid-template-columns: 190px minmax(0, 1fr);
+    padding: 18px 22px;
+    border-radius: 0;
+    box-shadow: none;
+    break-inside: avoid;
+  }
+
+  .cover-score {
+    gap: 4px;
+    padding-right: 22px;
+  }
+
+  .cover .overall-score {
+    font-size: 64px;
+  }
+
+  .overall-max {
+    font-size: 15px;
+  }
+
+  .cover-dims {
+    gap: 10px;
+    padding-left: 22px;
+  }
+
+  .cover-lead {
+    gap: 2px;
+    margin-top: 4px;
+    padding-top: 8px;
+  }
+
+  .meta-band {
+    gap: 12px 20px;
+    padding: 12px 0;
+    break-inside: avoid;
+  }
+
+  .meta-grid {
+    flex: 1 1 100%;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .salary-zone {
+    display: none;
+  }
+
+  .section-head {
+    padding-bottom: 8px;
+  }
+
+  .section-title {
+    font-size: 18px;
+  }
+
+  .evidence-grid {
+    break-inside: avoid;
+  }
+
+  .evidence-col {
+    padding: 0 20px;
+  }
+
+  .quote {
+    padding: 12px 0;
+    break-inside: avoid;
+  }
+
+  .quote-text {
+    font-size: 14px;
+    line-height: 1.65;
+  }
+
+  .quote-comment {
+    margin-top: 6px;
+    padding-left: 10px;
+    font-size: 13px;
+    line-height: 1.6;
+  }
+
+  .sheet {
+    padding: 18px 22px;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  .suggestion {
+    padding: 14px 0;
+    break-inside: avoid;
+  }
+
+  .diff-grid {
+    gap: 18px;
+  }
+
+  .improved-col {
+    padding-left: 18px;
+  }
+
+  .original,
+  .improved {
+    padding-left: 10px;
+    font-size: 14px;
+    line-height: 1.7;
+  }
+
+  .reason {
+    margin-top: 8px;
+    font-size: 13px;
+  }
+
+  .directions-section {
+    break-inside: avoid;
+  }
+
+  .directions-note {
+    margin-top: 8px;
+    font-size: 13px;
+  }
+
+  .directions {
+    grid-template-columns: 1fr;
+  }
+
+  .direction {
+    gap: 6px;
+    padding: 12px 0 0;
+    border-top: 1px solid var(--border);
+    border-left: none;
+    break-inside: avoid;
+  }
+
+  .direction:first-child {
+    padding-top: 12px;
+    border-top: none;
+  }
+
+  .direction-title {
+    font-size: 16px;
+  }
+
+  .direction-reason {
+    font-size: 13px;
+    line-height: 1.65;
+  }
+
+  .direction-meta {
+    gap: 8px;
+    padding-top: 8px;
+    font-size: 13px;
+  }
+}
 </style>

@@ -6,5 +6,6 @@ import router from './router'
 import './styles/tokens.css'
 import './styles/ui.css'
 import './styles/datepicker.css'
+import './styles/print.css'
 
 createApp(App).use(router).mount('#app')
