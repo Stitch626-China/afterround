@@ -479,7 +479,7 @@ onBeforeUnmount(() => {
         <button
           type="button"
           class="btn"
-          :class="importOpen ? 'ghost' : 'primary'"
+          :class="importOpen || mergeOpen || (!loading && !items.length) ? 'ghost' : 'primary'"
           :disabled="importing"
           @click="importOpen = !importOpen"
         >
@@ -489,19 +489,23 @@ onBeforeUnmount(() => {
     </header>
 
     <section v-if="mergeOpen" class="import">
+      <div class="card-head panel-head">
+        <h2 class="card-title">合并公司</h2>
+        <span class="meta">FR5.3 · 手动合并，避免同一公司重复计数</span>
+      </div>
       <div class="merge-grid">
-        <label>
-          源公司（合并后删除）
-          <select v-model.number="mergeSource">
+        <label class="field">
+          <span class="field-label">源公司（合并后删除）</span>
+          <select v-model.number="mergeSource" class="select">
             <option :value="null" disabled>选择源公司</option>
             <option v-for="company in companyOptions" :key="company.id" :value="company.id">
               {{ company.name }}
             </option>
           </select>
         </label>
-        <label>
-          目标公司（保留）
-          <select v-model.number="mergeTarget">
+        <label class="field">
+          <span class="field-label">目标公司（保留）</span>
+          <select v-model.number="mergeTarget" class="select">
             <option :value="null" disabled>选择目标公司</option>
             <option v-for="company in companyOptions" :key="company.id" :value="company.id">
               {{ company.name }}
@@ -534,6 +538,11 @@ onBeforeUnmount(() => {
 
     <template v-if="tab === 'list'">
       <section v-if="importOpen" class="import">
+        <div class="card-head panel-head">
+          <h2 class="card-title">导入 JD</h2>
+          <span class="meta">解析在后台异步执行，完成后可发起简历匹配</span>
+        </div>
+
         <div class="import-switch">
           <button type="button" :class="{ active: importMode === 'file' }" :disabled="importing" @click="importMode = 'file'">文件</button>
           <button type="button" :class="{ active: importMode === 'text' }" :disabled="importing" @click="importMode = 'text'">粘贴文本</button>
@@ -581,7 +590,7 @@ onBeforeUnmount(() => {
           </button>
         </template>
         <template v-else-if="importMode === 'text'">
-          <textarea v-model="importText" rows="6" placeholder="把招聘 JD 粘贴到这里…" />
+          <textarea v-model="importText" class="textarea" rows="6" placeholder="把招聘 JD 粘贴到这里…" />
           <div class="import-actions">
             <button type="button" class="btn primary" :disabled="importing" @click="importPasted">
               {{ importing ? '导入中…' : '导入并解析' }}
@@ -631,19 +640,26 @@ onBeforeUnmount(() => {
       <div class="filters">
         <input
           v-model="filters.keyword"
+          class="input filter-keyword"
           type="search"
           placeholder="搜索岗位名或公司"
           @keyup.enter="search"
         />
-        <select v-model="filters.status" @change="search">
+        <select v-model="filters.status" class="select filter-status" @change="search">
           <option value="">全部状态</option>
           <option v-for="status in JOB_STATUSES" :key="status" :value="status">
             {{ JOB_STATUS_TEXT[status] }}
           </option>
         </select>
-        <input v-model="filters.city" type="search" placeholder="城市（精确）" @keyup.enter="search" />
+        <input
+          v-model="filters.city"
+          class="input filter-city"
+          type="search"
+          placeholder="城市（精确）"
+          @keyup.enter="search"
+        />
         <button type="button" class="btn ghost" @click="search">查询</button>
-        <button type="button" class="btn ghost" @click="reset">重置</button>
+        <button type="button" class="btn quiet" @click="reset">重置</button>
       </div>
 
       <div v-if="error" class="banner danger">{{ error }}</div>
@@ -676,76 +692,84 @@ onBeforeUnmount(() => {
       />
 
       <template v-else>
-        <ul class="list">
-          <li v-for="item in items" :key="item.id" class="row">
-            <input
-              type="checkbox"
-              class="check"
-              :checked="selected.includes(item.id)"
-              :aria-label="`选择 ${title(item)}`"
-              @change="toggleItem(item.id)"
-            />
-            <div class="row-main" @click="openDetail(item)">
-              <div class="row-title-line">
-                <strong class="row-title">{{ title(item) }}</strong>
-                <span v-if="item.sourceType === 'MANUAL'" class="tag">手动录入</span>
-                <span class="status" :class="JOB_PARSE_TONE[item.parseStatus]">
-                  {{ JOB_PARSE_TEXT[item.parseStatus] ?? item.parseStatus }}
-                </span>
-                <span class="status" :class="JOB_STATUS_TONE[item.status]">
-                  {{ JOB_STATUS_TEXT[item.status] ?? item.status }}
-                </span>
+        <section class="job-sheet">
+          <div class="list-head" aria-hidden="true">
+            <span />
+            <span>岗位</span>
+            <span class="head-actions-cell">操作</span>
+          </div>
+          <ul class="list">
+            <li v-for="item in items" :key="item.id" class="row">
+              <input
+                type="checkbox"
+                class="check"
+                :checked="selected.includes(item.id)"
+                :aria-label="`选择 ${title(item)}`"
+                @change="toggleItem(item.id)"
+              />
+              <div class="row-main" @click="openDetail(item)">
+                <div class="row-title-line">
+                  <strong class="row-title">{{ title(item) }}</strong>
+                  <span v-if="item.sourceType === 'MANUAL'" class="tag">手动录入</span>
+                  <span class="status" :class="JOB_PARSE_TONE[item.parseStatus]">
+                    {{ JOB_PARSE_TEXT[item.parseStatus] ?? item.parseStatus }}
+                  </span>
+                  <span class="status" :class="JOB_STATUS_TONE[item.status]">
+                    {{ JOB_STATUS_TEXT[item.status] ?? item.status }}
+                  </span>
+                </div>
+                <p class="row-meta">{{ meta(item) }}</p>
+                <p v-if="item.remark" class="row-remark">备注：{{ item.remark }}</p>
+                <div v-if="remarkEditingId === item.id" class="remark-editor" @click.stop>
+                  <input
+                    v-model="remarkDraft"
+                    class="input"
+                    type="text"
+                    maxlength="200"
+                    placeholder="如：一面 / 二面、简历淘汰 / 面试淘汰"
+                    @keyup.enter="saveRemark(item)"
+                  />
+                  <button type="button" class="link" :disabled="savingRemark" @click="saveRemark(item)">
+                    {{ savingRemark ? '保存中…' : '保存' }}
+                  </button>
+                  <button type="button" class="link" @click="cancelRemark">取消</button>
+                </div>
+                <p v-if="item.parseStatus === 'FAILED'" class="row-error">
+                  解析失败，可重试；已重试 {{ item.retryCount }} 次
+                </p>
               </div>
-              <p class="row-meta">{{ meta(item) }}</p>
-              <p v-if="item.remark" class="row-remark">备注：{{ item.remark }}</p>
-              <div v-if="remarkEditingId === item.id" class="remark-editor" @click.stop>
-                <input
-                  v-model="remarkDraft"
-                  type="text"
-                  maxlength="200"
-                  placeholder="如：一面 / 二面、简历淘汰 / 面试淘汰"
-                  @keyup.enter="saveRemark(item)"
-                />
-                <button type="button" class="link" :disabled="savingRemark" @click="saveRemark(item)">
-                  {{ savingRemark ? '保存中…' : '保存' }}
-                </button>
-                <button type="button" class="link" @click="cancelRemark">取消</button>
+              <div class="row-actions">
+                <template v-if="deletingId === item.id">
+                  <button type="button" class="link danger" @click="remove(item)">确认删除</button>
+                  <button type="button" class="link" @click="deletingId = null">取消</button>
+                </template>
+                <template v-else>
+                  <button
+                    v-if="item.parseStatus === 'FAILED' || item.parseStatus === 'PENDING'"
+                    type="button"
+                    class="link"
+                    :disabled="retryingId === item.id"
+                    @click="retry(item)"
+                  >
+                    {{ retryingId === item.id ? '触发中…' : item.parseStatus === 'FAILED' ? '重试解析' : '开始解析' }}
+                  </button>
+                  <button type="button" class="link" @click="startRemark(item)">
+                    {{ item.remark ? '改备注' : '备注' }}
+                  </button>
+                  <button type="button" class="link" @click="openDetail(item)">详情</button>
+                  <button type="button" class="link danger" @click="deletingId = item.id">删除</button>
+                </template>
               </div>
-              <p v-if="item.parseStatus === 'FAILED'" class="row-error">
-                解析失败，可重试；已重试 {{ item.retryCount }} 次
-              </p>
-            </div>
-            <div class="row-actions">
-              <template v-if="deletingId === item.id">
-                <button type="button" class="link danger" @click="remove(item)">确认删除</button>
-                <button type="button" class="link" @click="deletingId = null">取消</button>
-              </template>
-              <template v-else>
-                <button
-                  v-if="item.parseStatus === 'FAILED' || item.parseStatus === 'PENDING'"
-                  type="button"
-                  class="link"
-                  :disabled="retryingId === item.id"
-                  @click="retry(item)"
-                >
-                  {{ retryingId === item.id ? '触发中…' : item.parseStatus === 'FAILED' ? '重试解析' : '开始解析' }}
-                </button>
-                <button type="button" class="link" @click="startRemark(item)">
-                  {{ item.remark ? '改备注' : '备注' }}
-                </button>
-                <button type="button" class="link" @click="openDetail(item)">详情</button>
-                <button type="button" class="link danger" @click="deletingId = item.id">删除</button>
-              </template>
-            </div>
-          </li>
-        </ul>
+            </li>
+          </ul>
+        </section>
 
         <div class="bulk-select">
           <label>
             <input type="checkbox" :checked="allSelected" @change="toggleAll" />
             全选本页
           </label>
-          <span class="updated">最近更新 {{ formatDateTime(items[0]?.updatedAt ?? '') }}</span>
+          <span class="updated numeric">最近更新 {{ formatDateTime(items[0]?.updatedAt ?? '') }}</span>
         </div>
       </template>
 
@@ -762,92 +786,15 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .page {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-}
-
-.page-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: var(--space-3);
+  gap: 24px;
 }
 
 .lead {
   margin: 0;
+  max-width: 680px;
   color: var(--text-2);
-  font-size: 13.5px;
-}
-
-.import {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  padding: var(--space-5);
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-card);
-}
-
-.import-switch {
-  display: flex;
-  gap: var(--space-2);
-}
-
-.import-switch button {
-  padding: 3px 10px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-tag);
-  background: var(--surface);
-  color: var(--text-3);
-  font-size: 12px;
-}
-
-.import-switch button.active {
-  border-color: var(--primary);
-  color: var(--primary);
-  background: var(--primary-soft);
-}
-
-.dropzone {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  align-items: center;
-  padding: var(--space-5);
-  border: 1px dashed var(--border-strong);
-  border-radius: var(--radius-btn);
-  background: var(--surface-muted);
-  color: var(--text-2);
-  font-size: 13px;
-}
-
-.dropzone span {
-  color: var(--text-3);
-  font-size: 12px;
-}
-
-.dropzone:hover:not(:disabled) {
-  border-color: var(--primary);
-  color: var(--primary);
-}
-
-.import textarea {
-  width: 100%;
-  resize: vertical;
-  padding: var(--space-3);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-btn);
-  background: var(--surface);
-  color: var(--text);
-  font-family: var(--font-sans);
-  font-size: 13px;
-}
-
-.import-actions {
-  display: flex;
-  gap: var(--space-2);
+  font-size: var(--fs-body);
+  line-height: 1.7;
 }
 
 .head-actions {
@@ -856,46 +803,117 @@ onBeforeUnmount(() => {
   gap: var(--space-2);
 }
 
-.merge-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: var(--space-3);
+/* ---------- 导入 / 合并面板：独立纸张，不嵌套卡片 ---------- */
+.import {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: 24px 26px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-rest);
 }
 
-.merge-grid label {
+.panel-head {
+  margin-bottom: 0;
+}
+
+.import-switch {
+  align-self: flex-start;
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface-muted);
+}
+
+.import-switch button {
+  height: 30px;
+  padding: 0 14px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-3);
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  line-height: 1;
+  transition: background var(--dur-1) var(--ease), color var(--dur-1) var(--ease),
+    box-shadow var(--dur-1) var(--ease);
+}
+
+.import-switch button:hover:not(:disabled) {
+  color: var(--text);
+}
+
+.import-switch button.active {
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-rest), 0 0 0 1px var(--border);
+}
+
+.import-switch button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.dropzone {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  color: var(--text-3);
-  font-size: var(--fs-overline);
-  font-weight: 500;
-  letter-spacing: 0.04em;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 20px;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-btn);
+  background: var(--surface-muted);
+  color: var(--text-2);
+  font-size: var(--fs-body);
+  transition: border-color var(--dur-1) var(--ease), background var(--dur-1) var(--ease),
+    color var(--dur-1) var(--ease);
 }
 
-.merge-grid select {
-  height: 34px;
-  padding: 0 var(--space-3);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-btn);
-  background: var(--surface);
-  color: var(--text);
-  font-family: var(--font-sans);
+.dropzone strong {
+  font-size: var(--fs-body);
+  font-weight: 600;
+}
+
+.dropzone span {
+  color: var(--text-3);
   font-size: var(--fs-sm);
 }
 
-.shots {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+.dropzone:hover:not(:disabled) {
+  border-color: var(--primary);
+  background: var(--surface);
+  color: var(--primary);
+}
+
+.dropzone:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.import-actions {
+  display: flex;
   gap: var(--space-2);
+}
+
+.merge-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+  max-width: 720px;
 }
 
 .company-shots {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
-  padding: var(--space-3);
-  border: 1px dashed var(--border);
-  border-radius: var(--radius-card);
+  gap: var(--space-3);
+  padding: 16px 18px;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-btn);
   background: var(--surface-muted);
 }
 
@@ -906,71 +924,80 @@ onBeforeUnmount(() => {
   gap: var(--space-2);
 }
 
+.company-shots-head strong {
+  color: var(--text);
+  font-size: var(--fs-body);
+  font-weight: 600;
+}
+
+.shots {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 10px;
+}
+
 .shot {
   position: relative;
   margin: 0;
   border: 1px solid var(--border);
   border-radius: var(--radius-btn);
   overflow: hidden;
-  background: var(--surface-muted);
+  background: var(--surface);
 }
 
 .shot img {
   display: block;
   width: 100%;
-  height: 140px;
+  height: 148px;
   object-fit: cover;
 }
 
 .shot-remove {
   position: absolute;
-  top: 4px;
-  right: 4px;
-  padding: 1px 6px;
+  top: 6px;
+  right: 6px;
+  padding: 2px 8px;
   border: 1px solid var(--border);
   border-radius: var(--radius-tag);
   background: var(--surface);
   color: var(--danger);
-  font-size: 12px;
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+  transition: background var(--dur-1) var(--ease), border-color var(--dur-1) var(--ease);
+}
+
+.shot-remove:hover {
+  border-color: var(--danger);
+  background: var(--danger-soft);
 }
 
 .shot-add {
-  height: 140px;
-  justify-content: center;
-  padding: var(--space-3);
+  height: 148px;
+  padding: 12px;
 }
 
+/* ---------- 筛选栏 ---------- */
 .filters {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: var(--space-2);
 }
 
-.filters input,
-.filters select {
-  height: 34px;
-  padding: 0 var(--space-3);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-btn);
-  background: var(--surface);
-  color: var(--text);
-  font-family: var(--font-sans);
-  font-size: var(--fs-sm);
+.filters .filter-keyword {
+  flex: 1 1 240px;
+  max-width: 360px;
 }
 
-.filters input:focus-visible,
-.filters select:focus-visible,
-.import textarea:focus-visible,
-.remark-editor input:focus-visible {
-  outline: 1px solid var(--primary);
-  outline-offset: 0;
-  box-shadow: 0 0 0 3px var(--primary-soft);
+.filters .filter-status {
+  width: 140px;
 }
 
-.filters input {
-  min-width: 160px;
+.filters .filter-city {
+  width: 160px;
 }
 
+/* ---------- 批量操作条 ---------- */
 .bulk {
   position: fixed;
   left: 50%;
@@ -981,19 +1008,24 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: var(--space-4);
   max-width: calc(100vw - var(--space-6));
-  padding: var(--space-2) var(--space-4);
+  padding: 10px 20px;
   border: 1px solid var(--border-strong);
   border-radius: 999px;
   background: var(--surface);
   box-shadow: var(--shadow-hover);
   color: var(--text);
-  font-size: 12.5px;
+  font-size: var(--fs-sm);
   white-space: nowrap;
+}
+
+.bulk-actions {
+  display: flex;
+  gap: var(--space-3);
 }
 
 .bulk-enter-active,
 .bulk-leave-active {
-  transition: opacity 0.18s ease, transform 0.18s ease;
+  transition: opacity 180ms var(--ease), transform 180ms var(--ease);
 }
 
 .bulk-enter-from,
@@ -1009,29 +1041,45 @@ onBeforeUnmount(() => {
   }
 }
 
-.bulk-actions {
-  display: flex;
-  gap: var(--space-3);
+/* ---------- 岗位纸张列表 ---------- */
+.job-sheet {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-rest);
+  overflow: hidden;
+}
+
+.list-head,
+.row {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-4);
+  padding: 0 24px;
+}
+
+.list-head {
+  height: 42px;
+  border-bottom: 1px solid var(--border-strong);
+  color: var(--text-3);
+  font-size: var(--fs-sm);
+  font-weight: 500;
+}
+
+.head-actions-cell {
+  text-align: right;
 }
 
 .list {
   list-style: none;
   margin: 0;
   padding: 0;
-  display: flex;
-  flex-direction: column;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-card);
-  overflow: hidden;
 }
 
 .row {
-  display: grid;
-  grid-template-columns: 20px 1fr auto;
-  align-items: center;
-  gap: var(--space-3);
-  padding: 12px 20px;
+  padding-top: 16px;
+  padding-bottom: 16px;
   border-bottom: 1px solid var(--border);
   transition: background var(--dur-1) var(--ease);
 }
@@ -1045,7 +1093,11 @@ onBeforeUnmount(() => {
 }
 
 .check {
+  width: 16px;
+  height: 16px;
   margin: 0;
+  accent-color: var(--primary);
+  cursor: pointer;
 }
 
 .row-main {
@@ -1061,51 +1113,59 @@ onBeforeUnmount(() => {
 }
 
 .row-title {
-  font-size: 13.5px;
-  font-weight: 500;
+  color: var(--text);
+  font-family: var(--font-serif);
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.45;
+  letter-spacing: -0.01em;
+  transition: color var(--dur-1) var(--ease);
+}
+
+.row:hover .row-title {
+  color: var(--primary);
 }
 
 .row-meta {
-  margin: 3px 0 0;
-  font-size: 12px;
+  margin: 4px 0 0;
   color: var(--text-3);
-}
-
-.row-error {
-  margin: 3px 0 0;
-  font-size: 12px;
-  color: var(--danger);
+  font-size: var(--fs-sm);
+  line-height: 1.55;
+  font-variant-numeric: tabular-nums;
 }
 
 .row-remark {
-  margin: 3px 0 0;
-  font-size: 12px;
+  margin: 4px 0 0;
   color: var(--text-2);
+  font-size: var(--fs-sm);
+  line-height: 1.55;
+}
+
+.row-error {
+  margin: 4px 0 0;
+  color: var(--danger);
+  font-size: var(--fs-sm);
+  line-height: 1.55;
 }
 
 .remark-editor {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  margin-top: 6px;
+  margin-top: 10px;
 }
 
-.remark-editor input {
+.remark-editor .input {
   flex: 1;
   min-width: 0;
   max-width: 420px;
-  padding: 4px var(--space-2);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-btn);
-  background: var(--surface);
-  color: var(--text);
-  font-family: var(--font-sans);
-  font-size: 12px;
 }
 
 .row-actions {
   display: flex;
+  align-items: center;
   gap: var(--space-3);
+  font-size: var(--fs-sm);
   white-space: nowrap;
 }
 
@@ -1113,8 +1173,8 @@ onBeforeUnmount(() => {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  font-size: 12px;
   color: var(--text-3);
+  font-size: var(--fs-sm);
 }
 
 .bulk-select label {
@@ -1124,24 +1184,20 @@ onBeforeUnmount(() => {
   cursor: pointer;
 }
 
+.bulk-select input {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  accent-color: var(--primary);
+  cursor: pointer;
+}
+
+.updated {
+  font-variant-numeric: tabular-nums;
+}
+
 .pager-actions {
   display: flex;
   gap: var(--space-2);
-}
-
-@media (max-width: 760px) {
-  .page-head,
-  .bulk-select {
-    flex-direction: column;
-    align-items: flex-start;
-  }
-
-  .row {
-    grid-template-columns: 20px 1fr;
-  }
-
-  .row-actions {
-    grid-column: 1 / -1;
-  }
 }
 </style>

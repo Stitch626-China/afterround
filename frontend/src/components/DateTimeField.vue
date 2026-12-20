@@ -103,7 +103,7 @@ onBeforeUnmount(() => {
 }
 
 .date-field :deep(.dp--input) {
-  height: 34px;
+  height: 36px;
   padding: 0 var(--space-3);
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-btn);

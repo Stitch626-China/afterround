@@ -34,6 +34,13 @@ function pct(count: number, max: number): number {
   return max > 0 ? Math.round((count / max) * 100) : 0
 }
 
+function barStyle(count: number, max: number, index: number): Record<string, string> {
+  return {
+    width: `${pct(count, max)}%`,
+    animationDelay: `${Math.min(index, 12) * 24}ms`,
+  }
+}
+
 function skillRows(): SkillCountItem[] {
   return data.value?.skillTop ?? []
 }
@@ -72,72 +79,108 @@ onMounted(load)
       hint="先在「岗位列表」导入 JD 并等待解析完成，行情会自动汇总技能、薪资与方向分布。"
     />
 
-    <div v-else class="grid">
-      <article class="card">
-        <h2>技能词频 Top {{ Math.min(20, skillRows().length) }}</h2>
-        <p class="card-hint">必备与加分合并，小写归一后统计</p>
-        <ul class="bars">
-          <li v-for="item in skillRows()" :key="item.skill">
-            <div class="bar-head">
-              <span class="bar-label">{{ item.skill }}</span>
-              <span class="bar-value numeric">{{ item.count }}</span>
+    <div v-else class="market-grid">
+      <article class="card market-card span-main">
+        <div class="card-head">
+          <h3 class="card-title">技能词频 Top {{ Math.min(20, skillRows().length) }}</h3>
+          <span class="meta">必备与加分合并，小写归一后统计</span>
+        </div>
+        <ul v-if="skillRows().length" class="metric-list two-col">
+          <li v-for="(item, index) in skillRows()" :key="item.skill" class="metric-row">
+            <div class="metric-top">
+              <span class="metric-name">{{ item.skill }}</span>
+              <strong class="metric-value numeric">{{ item.count }}</strong>
             </div>
-            <div class="track">
-              <div class="fill" :style="{ width: `${pct(item.count, maxOf(skillRows()))}%` }" />
+            <div class="bar">
+              <div
+                class="bar-fill chart-1"
+                :style="barStyle(item.count, maxOf(skillRows()), index)"
+              />
             </div>
           </li>
         </ul>
+        <p v-else class="empty-line">还没有解析出技能关键词。</p>
       </article>
 
-      <article class="card">
-        <h2>薪资分布</h2>
-        <p class="card-hint">按 (下限 + 上限) / 2 分桶，缺失薪资不参与</p>
-        <ul class="bars">
-          <li v-for="item in data?.salaryDistribution ?? []" :key="item.label">
-            <div class="bar-head">
-              <span class="bar-label">{{ item.label }}</span>
-              <span class="bar-value numeric">{{ item.count }}</span>
-            </div>
-            <div class="track">
-              <div class="fill" :style="{ width: `${pct(item.count, maxOf(data?.salaryDistribution ?? []))}%` }" />
-            </div>
-          </li>
-        </ul>
-      </article>
+      <div class="market-side">
+        <article class="card market-card">
+          <div class="card-head">
+            <h3 class="card-title">薪资分布</h3>
+            <span class="meta">按 (下限 + 上限) / 2 分桶，缺失薪资不参与</span>
+          </div>
+          <ul v-if="(data?.salaryDistribution ?? []).length" class="metric-list">
+            <li
+              v-for="(item, index) in data?.salaryDistribution ?? []"
+              :key="item.label"
+              class="metric-row"
+            >
+              <div class="metric-top">
+                <span class="metric-name">{{ item.label }}</span>
+                <strong class="metric-value numeric">{{ item.count }}</strong>
+              </div>
+              <div class="bar">
+                <div
+                  class="bar-fill chart-2"
+                  :style="barStyle(item.count, maxOf(data?.salaryDistribution ?? []), index)"
+                />
+              </div>
+            </li>
+          </ul>
+          <p v-else class="empty-line">暂无薪资分布数据。</p>
+        </article>
 
-      <article class="card">
-        <h2>经验要求分布</h2>
-        <p class="card-hint">按 JD 原文统计，同义写法分别计数</p>
-        <ul v-if="top(data?.experienceDistribution ?? []).length" class="bars">
-          <li v-for="item in top(data?.experienceDistribution ?? [])" :key="item.label">
-            <div class="bar-head">
-              <span class="bar-label">{{ item.label }}</span>
-              <span class="bar-value numeric">{{ item.count }}</span>
-            </div>
-            <div class="track">
-              <div class="fill" :style="{ width: `${pct(item.count, maxOf(data?.experienceDistribution ?? []))}%` }" />
-            </div>
-          </li>
-        </ul>
-        <p v-else class="card-empty">没有解析出经验要求</p>
-      </article>
+        <article class="card market-card">
+          <div class="card-head">
+            <h3 class="card-title">经验要求分布</h3>
+            <span class="meta">按 JD 原文统计，同义写法分别计数</span>
+          </div>
+          <ul v-if="top(data?.experienceDistribution ?? []).length" class="metric-list">
+            <li
+              v-for="(item, index) in top(data?.experienceDistribution ?? [])"
+              :key="item.label"
+              class="metric-row"
+            >
+              <div class="metric-top">
+                <span class="metric-name">{{ item.label }}</span>
+                <strong class="metric-value numeric">{{ item.count }}</strong>
+              </div>
+              <div class="bar">
+                <div
+                  class="bar-fill chart-4"
+                  :style="barStyle(item.count, maxOf(data?.experienceDistribution ?? []), index)"
+                />
+              </div>
+            </li>
+          </ul>
+          <p v-else class="empty-line">没有解析出经验要求</p>
+        </article>
 
-      <article class="card">
-        <h2 class="card-title">岗位方向分布</h2>
-        <p class="card-hint">按岗位名原文取 Top 10</p>
-        <ul v-if="top(data?.directionDistribution ?? []).length" class="bars">
-          <li v-for="item in top(data?.directionDistribution ?? [])" :key="item.label">
-            <div class="bar-head">
-              <span class="bar-label">{{ item.label }}</span>
-              <span class="bar-value numeric">{{ item.count }}</span>
-            </div>
-            <div class="track">
-              <div class="fill" :style="{ width: `${pct(item.count, maxOf(data?.directionDistribution ?? []))}%` }" />
-            </div>
-          </li>
-        </ul>
-        <p v-else class="card-empty">没有解析出岗位方向</p>
-      </article>
+        <article class="card market-card">
+          <div class="card-head">
+            <h3 class="card-title">岗位方向分布</h3>
+            <span class="meta">按岗位名原文取 Top 10</span>
+          </div>
+          <ul v-if="top(data?.directionDistribution ?? []).length" class="metric-list">
+            <li
+              v-for="(item, index) in top(data?.directionDistribution ?? [])"
+              :key="item.label"
+              class="metric-row"
+            >
+              <div class="metric-top">
+                <span class="metric-name">{{ item.label }}</span>
+                <strong class="metric-value numeric">{{ item.count }}</strong>
+              </div>
+              <div class="bar">
+                <div
+                  class="bar-fill chart-5"
+                  :style="barStyle(item.count, maxOf(data?.directionDistribution ?? []), index)"
+                />
+              </div>
+            </li>
+          </ul>
+          <p v-else class="empty-line">没有解析出岗位方向</p>
+        </article>
+      </div>
     </div>
   </section>
 </template>
@@ -146,7 +189,15 @@ onMounted(load)
 .market {
   display: flex;
   flex-direction: column;
-  gap: var(--space-5);
+  gap: 24px;
+}
+
+.market-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
 }
 
 .head-actions {
@@ -159,71 +210,139 @@ onMounted(load)
   height: 180px;
 }
 
-.grid {
+.market-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-4);
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
 }
 
-.card-hint {
-  margin: 2px 0 var(--space-4);
-  font-size: var(--fs-sm);
-  color: var(--text-3);
+.market-side {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
 }
 
-.card-empty {
-  margin: var(--space-3) 0 0;
-  font-size: var(--fs-sm);
-  color: var(--text-3);
+.market-card {
+  min-width: 0;
+  padding: 24px 26px;
 }
 
-.bars {
+.market-card .card-head {
+  align-items: flex-start;
+  margin-bottom: 8px;
+}
+
+.market-card .card-head .meta {
+  max-width: 280px;
+  text-align: right;
+  line-height: 1.5;
+}
+
+.metric-list {
   list-style: none;
   margin: 0;
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 10px;
 }
 
-.bar-head {
+.metric-list.two-col {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 32px;
+}
+
+.metric-row {
   display: flex;
-  justify-content: space-between;
+  flex-direction: column;
+  gap: 8px;
+  padding: 11px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.metric-row:first-child {
+  padding-top: 4px;
+}
+
+.metric-row:last-child {
+  padding-bottom: 0;
+  border-bottom: none;
+}
+
+.metric-list.two-col .metric-row:nth-last-child(-n + 2) {
+  padding-bottom: 0;
+  border-bottom: none;
+}
+
+.metric-top {
+  display: flex;
   align-items: baseline;
-  gap: var(--space-2);
+  justify-content: space-between;
+  gap: var(--space-3);
 }
 
-.bar-label {
-  font-size: 12.5px;
+.metric-name {
+  min-width: 0;
+  color: var(--text);
+  font-size: var(--fs-body);
+  font-weight: 500;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.metric-value {
+  flex: 0 0 auto;
   color: var(--text-2);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  font-size: var(--fs-body);
+  font-weight: 600;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
 }
 
-.bar-value {
-  font-size: 12px;
-  color: var(--text-3);
-}
-
-.track {
+.bar {
   height: 6px;
-  margin-top: 4px;
   border-radius: 999px;
-  background: var(--surface-muted);
+  background: var(--bg);
   overflow: hidden;
 }
 
-.fill {
+.bar-fill {
   height: 100%;
   border-radius: 999px;
-  background: var(--chart-1);
-  transition: width 0.3s var(--ease);
+  transform-origin: left center;
+  animation: grow-bar 640ms var(--ease) both;
 }
 
-@media (max-width: 900px) {
-  .grid {
-    grid-template-columns: 1fr;
+.bar-fill.chart-1 {
+  background: var(--chart-1);
+}
+
+.bar-fill.chart-2 {
+  background: var(--chart-2);
+}
+
+.bar-fill.chart-4 {
+  background: var(--chart-4);
+}
+
+.bar-fill.chart-5 {
+  background: var(--chart-5);
+}
+
+.empty-line {
+  margin: 12px 0 0;
+  color: var(--text-3);
+  font-size: var(--fs-sm);
+}
+
+@keyframes grow-bar {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
   }
 }
 </style>

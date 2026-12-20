@@ -35,8 +35,8 @@ body .dp--theme-dark {
   --dp-border-radius: var(--radius-btn);
   --dp-cell-border-radius: 6px;
   --dp-font-family: var(--font-sans);
-  --dp-font-size: 12.5px;
-  --dp-preview-font-size: 11.5px;
+  --dp-font-size: 13px;
+  --dp-preview-font-size: 13px;
   --dp-time-font-size: 13px;
 }
 

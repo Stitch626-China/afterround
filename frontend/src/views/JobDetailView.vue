@@ -101,6 +101,17 @@ const matchRunning = computed(
 )
 const completedResumes = computed(() => resumes.value.filter((item) => item.analyzeStatus === 'COMPLETED'))
 const canMatch = computed(() => job.value?.parseStatus === 'COMPLETED' && selectedResumeId.value != null)
+const salaryText = computed(() => {
+  const min = job.value?.salaryMin
+  const max = job.value?.salaryMax
+  if (min == null && max == null) {
+    return '薪资未写'
+  }
+  if (min != null && max != null) {
+    return `${Math.round(min / 1000)}-${Math.round(max / 1000)}K`
+  }
+  return min != null ? `${Math.round(min / 1000)}K 起` : `最高 ${Math.round(max! / 1000)}K`
+})
 
 const MATCH_TEXT: Record<string, string> = {
   PENDING: '排队中',
@@ -475,21 +486,26 @@ onBeforeUnmount(() => {
     <div v-else-if="!job" class="banner danger">{{ error || '岗位不存在' }}</div>
 
     <template v-else>
-      <header class="page-head">
-        <div>
+      <header class="page-head detail-head">
+        <div class="head-main">
           <h1 class="title">{{ job.title || '未命名岗位' }}</h1>
-          <p class="meta">
-            {{ [job.companyName, job.city, job.experience, job.education].filter(Boolean).join(' · ') || '结构化信息待补全' }}
+          <p class="head-meta">
+            <span>
+              {{ [job.companyName, job.city, job.experience, job.education].filter(Boolean).join(' · ') || '结构化信息待补全' }}
+            </span>
+            <span class="head-salary numeric">{{ salaryText }}</span>
           </p>
         </div>
-        <div class="badges">
-          <span v-if="job.sourceType === 'MANUAL'" class="tag">手动录入</span>
-          <span class="status" :class="JOB_PARSE_TONE[job.parseStatus]">
-            {{ JOB_PARSE_TEXT[job.parseStatus] ?? job.parseStatus }}
-          </span>
-          <span class="status muted">{{ JOB_STATUS_TEXT[job.status] ?? job.status }}</span>
-          <span v-if="job.llmProvider" class="tag">{{ job.llmProvider }} · {{ job.llmModel }}</span>
-          <button type="button" class="btn ghost quiet" @click="applyOpen = !applyOpen">
+        <div class="head-side">
+          <div class="badges">
+            <span v-if="job.sourceType === 'MANUAL'" class="tag">手动录入</span>
+            <span class="status" :class="JOB_PARSE_TONE[job.parseStatus]">
+              {{ JOB_PARSE_TEXT[job.parseStatus] ?? job.parseStatus }}
+            </span>
+            <span class="status muted">{{ JOB_STATUS_TEXT[job.status] ?? job.status }}</span>
+            <span v-if="job.llmProvider" class="tag">{{ job.llmProvider }} · {{ job.llmModel }}</span>
+          </div>
+          <button type="button" class="btn ghost" @click="applyOpen = !applyOpen">
             {{ applyOpen ? '收起投递' : '记录投递' }}
           </button>
         </div>
@@ -504,42 +520,42 @@ onBeforeUnmount(() => {
       </div>
       <div v-else-if="parseRunning" class="banner info">正在解析 JD，完成后可发起匹配；本页会自动刷新。</div>
 
-      <section v-if="applyOpen" class="card">
+      <section v-if="applyOpen" class="card apply-card">
         <div class="card-head">
           <h3 class="card-title">记录投递</h3>
           <span class="meta">岗位：{{ job.title || '未命名岗位' }}</span>
         </div>
         <div class="form-grid">
-          <label>
-            <span>简历版本</span>
-            <select v-model.number="applyDraft.resumeId">
+          <label class="field">
+            <span class="field-label">简历版本</span>
+            <select v-model.number="applyDraft.resumeId" class="select">
               <option :value="0">不指定</option>
               <option v-for="resume in resumes" :key="resume.id" :value="resume.id">
                 {{ resume.fileName }}
               </option>
             </select>
           </label>
-          <label>
-            <span>投递渠道</span>
-            <input v-model="applyDraft.channel" maxlength="64" placeholder="BOSS / 官网 / 内推" />
+          <label class="field">
+            <span class="field-label">投递渠道</span>
+            <input v-model="applyDraft.channel" class="input" maxlength="64" placeholder="BOSS / 官网 / 内推" />
           </label>
-          <label>
-            <span>投递时间</span>
+          <label class="field">
+            <span class="field-label">投递时间</span>
             <DateTimeField v-model="applyDraft.appliedAt" />
           </label>
-          <label>
-            <span>状态</span>
-            <select v-model="applyDraft.status">
+          <label class="field">
+            <span class="field-label">状态</span>
+            <select v-model="applyDraft.status" class="select">
               <option v-for="item in APPLY_STATUSES" :key="item.value" :value="item.value">{{ item.text }}</option>
             </select>
           </label>
-          <label class="full">
-            <span>结果备注</span>
-            <input v-model="applyDraft.outcome" maxlength="500" placeholder="如 简历淘汰 / 面试淘汰（可选）" />
+          <label class="field full">
+            <span class="field-label">结果备注</span>
+            <input v-model="applyDraft.outcome" class="input" maxlength="500" placeholder="如 简历淘汰 / 面试淘汰（可选）" />
           </label>
-          <label class="full">
-            <span>备注</span>
-            <input v-model="applyDraft.notes" maxlength="2000" placeholder="备注（可选）" />
+          <label class="field full">
+            <span class="field-label">备注</span>
+            <input v-model="applyDraft.notes" class="input" maxlength="2000" placeholder="备注（可选）" />
           </label>
         </div>
         <div class="form-actions">
@@ -552,71 +568,74 @@ onBeforeUnmount(() => {
 
       <div class="detail-grid">
         <section class="card job-card">
-          <h3>岗位信息</h3>
+          <div class="card-head">
+            <h3 class="card-title">岗位信息</h3>
+          </div>
           <p class="hint">可直接修正解析结果；保存后行情统计会立即更新。</p>
 
           <div class="form-grid">
-            <label>
-              <span>岗位名称</span>
-              <input v-model="form.title" type="text" maxlength="128" @input="formDirty = true" />
+            <label class="field">
+              <span class="field-label">岗位名称</span>
+              <input v-model="form.title" class="input" type="text" maxlength="128" @input="formDirty = true" />
             </label>
-            <label>
-              <span>公司</span>
-              <select v-model="form.companyId" @change="onCompanyChange">
+            <label class="field">
+              <span class="field-label">公司</span>
+              <select v-model="form.companyId" class="select" @change="onCompanyChange">
                 <option :value="null">未关联公司</option>
                 <option v-for="company in companies" :key="company.id" :value="company.id">
                   {{ company.name }}
                 </option>
               </select>
             </label>
-            <label>
-              <span>城市</span>
-              <input v-model="form.city" type="text" maxlength="64" @input="formDirty = true" />
+            <label class="field">
+              <span class="field-label">城市</span>
+              <input v-model="form.city" class="input" type="text" maxlength="64" @input="formDirty = true" />
             </label>
-            <label>
-              <span>经验要求</span>
-              <input v-model="form.experience" type="text" maxlength="64" @input="formDirty = true" />
+            <label class="field">
+              <span class="field-label">经验要求</span>
+              <input v-model="form.experience" class="input" type="text" maxlength="64" @input="formDirty = true" />
             </label>
-            <label>
-              <span>薪资下限（元/月）</span>
-              <input v-model.number="form.salaryMin" type="number" min="0" max="1000000" @input="formDirty = true" />
+            <label class="field">
+              <span class="field-label">薪资下限（元/月）</span>
+              <input v-model.number="form.salaryMin" class="input" type="number" min="0" max="1000000" @input="formDirty = true" />
             </label>
-            <label>
-              <span>薪资上限（元/月）</span>
-              <input v-model.number="form.salaryMax" type="number" min="0" max="1000000" @input="formDirty = true" />
+            <label class="field">
+              <span class="field-label">薪资上限（元/月）</span>
+              <input v-model.number="form.salaryMax" class="input" type="number" min="0" max="1000000" @input="formDirty = true" />
             </label>
-            <label>
-              <span>学历要求</span>
-              <input v-model="form.education" type="text" maxlength="64" @input="formDirty = true" />
+            <label class="field">
+              <span class="field-label">学历要求</span>
+              <input v-model="form.education" class="input" type="text" maxlength="64" @input="formDirty = true" />
             </label>
-            <label>
-              <span>生命周期</span>
-              <select v-model="form.status" @change="formDirty = true">
+            <label class="field">
+              <span class="field-label">生命周期</span>
+              <select v-model="form.status" class="select" @change="formDirty = true">
                 <option v-for="status in JOB_STATUSES" :key="status" :value="status">
                   {{ JOB_STATUS_TEXT[status] }}
                 </option>
               </select>
             </label>
-            <label class="full">
-              <span>备注（如一面 / 二面、简历淘汰 / 面试淘汰）</span>
-              <input v-model="form.remark" type="text" maxlength="200" @input="formDirty = true" />
+            <label class="field full">
+              <span class="field-label">备注（如一面 / 二面、简历淘汰 / 面试淘汰）</span>
+              <input v-model="form.remark" class="input" type="text" maxlength="200" @input="formDirty = true" />
             </label>
-            <label class="full">
-              <span>必备技能（用顿号或逗号分隔）</span>
-              <input v-model="form.mustHaveSkills" type="text" @input="formDirty = true" />
+            <label class="field">
+              <span class="field-label">必备技能（用顿号或逗号分隔）</span>
+              <input v-model="form.mustHaveSkills" class="input" type="text" @input="formDirty = true" />
             </label>
-            <label class="full">
-              <span>加分技能</span>
-              <input v-model="form.niceToHaveSkills" type="text" @input="formDirty = true" />
+            <label class="field">
+              <span class="field-label">加分技能</span>
+              <input v-model="form.niceToHaveSkills" class="input" type="text" @input="formDirty = true" />
             </label>
-            <label class="full">
-              <span>职责摘要</span>
-              <textarea v-model="form.responsibility" rows="3" maxlength="5000" @input="formDirty = true" />
+            <label class="field full">
+              <span class="field-label">职责摘要</span>
+              <textarea v-model="form.responsibility" class="textarea" rows="3" maxlength="5000" @input="formDirty = true" />
             </label>
-            <label class="full">
-              <span>任职要求摘要</span>
+            <label class="field full">
+              <span class="field-label">任职要求摘要</span>
               <textarea
                 v-model="form.requirements"
+                class="textarea"
                 rows="4"
                 maxlength="5000"
                 placeholder="硬性条件、技能 / 证书 / 语言 / 软性要求等"
@@ -655,11 +674,14 @@ onBeforeUnmount(() => {
         </section>
 
         <section class="card match-card">
-          <h3 class="card-title">简历匹配</h3>
+          <div class="card-head">
+            <h3 class="card-title">简历匹配</h3>
+            <span class="meta numeric">50 / 30 / 20 加权</span>
+          </div>
           <p class="hint">基于简历原文与 JD 结构做三项评分，总分由本地按 50 / 30 / 20 加权。</p>
 
           <div class="match-form">
-            <select v-model="selectedResumeId" :disabled="!completedResumes.length">
+            <select v-model="selectedResumeId" class="select" :disabled="!completedResumes.length">
               <option :value="null" disabled>{{ completedResumes.length ? '选择一份已完成分析的简历' : '暂无已完成分析的简历' }}</option>
               <option v-for="resume in completedResumes" :key="resume.id" :value="resume.id">
                 {{ resumeLabel(resume) }}
@@ -669,7 +691,7 @@ onBeforeUnmount(() => {
               {{ matching ? '发起中…' : currentMatch ? '重新匹配' : '开始匹配' }}
             </button>
           </div>
-          <p v-if="!completedResumes.length" class="hint">
+          <p v-if="!completedResumes.length" class="hint hint-follow">
             先到「简历中心」上传简历并等待分析完成，再回来匹配。
           </p>
 
@@ -682,7 +704,7 @@ onBeforeUnmount(() => {
             </div>
 
             <div v-if="currentMatch.status === 'COMPLETED'" class="match-body">
-              <p class="match-score numeric">{{ currentMatch.overallScore }}<small> / 100</small></p>
+              <p class="match-score numeric">{{ currentMatch.overallScore }}<small>/ 100</small></p>
               <div class="bars">
                 <ScoreBar
                   v-for="dimension in currentMatch.detail?.dimensions ?? []"
@@ -733,53 +755,56 @@ onBeforeUnmount(() => {
           </details>
         </section>
 
-      <section class="card company-card">
-        <div class="company-profile">
-          <div class="company-profile-head">
-            <h4>公司资料</h4>
-            <span class="meta">公司级信息，保存后同步到该公司下所有岗位；AI 解析只填空白字段。</span>
+        <section class="card company-card">
+          <div class="card-head">
+            <h3 class="card-title">公司资料</h3>
           </div>
+          <p class="hint">公司级信息，保存后同步到该公司下所有岗位；AI 解析只填空白字段。</p>
           <p v-if="!form.companyId" class="hint">先在上方关联公司，才能维护公司简介、业务主体、行业与性质。</p>
           <div v-else class="form-grid">
-            <label class="full">
-              <span>公司简介</span>
+            <label class="field full">
+              <span class="field-label">公司简介</span>
               <textarea
                 v-model="companyForm.intro"
+                class="textarea"
                 rows="3"
                 maxlength="10000"
                 @input="companyDirty = true"
               />
             </label>
-            <label class="full">
-              <span>业务主体 / 主营业务</span>
+            <label class="field full">
+              <span class="field-label">业务主体 / 主营业务</span>
               <input
                 v-model="companyForm.business"
+                class="input"
                 maxlength="2000"
                 placeholder="如 企业服务、广告与内容"
                 @input="companyDirty = true"
               />
             </label>
-            <label>
-              <span>行业 / 领域</span>
+            <label class="field">
+              <span class="field-label">行业 / 领域</span>
               <input
                 v-model="companyForm.industry"
+                class="input"
                 maxlength="64"
                 placeholder="如 互联网、新能源"
                 @input="companyDirty = true"
               />
             </label>
-            <label>
-              <span>企业性质</span>
-              <select v-model="companyForm.ownershipType" @change="companyDirty = true">
+            <label class="field">
+              <span class="field-label">企业性质</span>
+              <select v-model="companyForm.ownershipType" class="select" @change="companyDirty = true">
                 <option v-for="option in OWNERSHIP_OPTIONS" :key="option.value" :value="option.value">
                   {{ option.label }}
                 </option>
               </select>
             </label>
-            <label class="full">
-              <span>公司标签（顿号或逗号分隔）</span>
+            <label class="field full">
+              <span class="field-label">公司标签（顿号或逗号分隔）</span>
               <input
                 v-model="companyForm.tags"
+                class="input"
                 maxlength="200"
                 placeholder="如 上市公司、SaaS"
                 @input="companyDirty = true"
@@ -801,8 +826,7 @@ onBeforeUnmount(() => {
             <summary>查看公司介绍原文</summary>
             <pre>{{ job.companyRawText }}</pre>
           </details>
-        </div>
-      </section>
+        </section>
       </div>
     </template>
   </div>
@@ -810,9 +834,7 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .page {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-5);
+  gap: 20px;
 }
 
 .back {
@@ -822,20 +844,54 @@ onBeforeUnmount(() => {
   background: none;
   color: var(--text-3);
   font-size: var(--fs-sm);
+  font-weight: 500;
+  transition: color var(--dur-1) var(--ease);
 }
 
 .back:hover {
   color: var(--text);
 }
 
-.title {
-  font-size: var(--fs-h1);
+.detail-head {
+  align-items: flex-start;
 }
 
-.meta {
-  margin: 4px 0 0;
+.head-main {
+  min-width: 0;
+}
+
+.title {
+  margin: 0;
+  color: var(--text);
+}
+
+.head-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 14px;
+  margin: 8px 0 0;
   color: var(--text-3);
   font-size: var(--fs-sm);
+  line-height: 1.6;
+}
+
+.head-salary {
+  color: var(--text);
+  font-family: var(--font-serif);
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+.head-side {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-3);
 }
 
 .badges {
@@ -845,17 +901,12 @@ onBeforeUnmount(() => {
   gap: var(--space-3);
 }
 
-.banner.info {
-  border-left-color: var(--primary);
-  background: var(--primary-soft);
-  color: var(--primary);
-}
-
+/* ---------- 三栏工作台：岗位信息 / 公司资料 / 简历匹配 ---------- */
 .detail-grid {
   display: grid;
   grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr) minmax(300px, 0.9fr);
   grid-template-areas: "job company match";
-  gap: var(--space-4);
+  gap: 16px;
   align-items: start;
 }
 
@@ -872,137 +923,101 @@ onBeforeUnmount(() => {
 }
 
 .detail-grid .card {
-  padding: var(--space-4);
+  padding: 18px 22px;
+}
+
+.apply-card {
+  padding: 24px 26px;
+}
+
+.detail-grid .card-head,
+.apply-card .card-head {
+  margin-bottom: 6px;
 }
 
 .hint {
-  margin: 4px 0 var(--space-3);
-  font-size: var(--fs-sm);
+  margin: 0 0 10px;
   color: var(--text-3);
+  font-size: var(--fs-sm);
+  line-height: 1.6;
+}
+
+.hint-follow {
+  margin: 10px 0 0;
 }
 
 .form-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-3);
+  gap: 8px 12px;
 }
 
-.form-grid label {
-  display: flex;
-  flex-direction: column;
+.form-grid .field {
   gap: 4px;
-  font-size: var(--fs-overline);
-  font-weight: 500;
-  letter-spacing: 0.04em;
-  color: var(--text-3);
 }
 
-.form-grid label.full {
+.form-grid .field-label {
+  line-height: 1.45;
+}
+
+.field.full {
   grid-column: 1 / -1;
 }
 
-.form-grid input,
-.form-grid select,
-.form-grid textarea,
-.match-form select {
-  height: 34px;
-  padding: 0 var(--space-3);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-btn);
-  background: var(--surface);
-  color: var(--text);
-  font-family: var(--font-sans);
-  font-size: var(--fs-sm);
-}
-
-.form-grid textarea {
-  height: auto;
-  padding: var(--space-2) var(--space-3);
-  resize: vertical;
-}
-
-.company-profile {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  margin-top: var(--space-4);
-  padding-top: var(--space-4);
-  border-top: 1px solid var(--border);
-}
-
-/* 公司资料独立成卡后不再需要内部分隔线 */
-.company-card .company-profile {
-  margin-top: 0;
-  padding-top: 0;
-  border-top: none;
-}
-
-.company-profile-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--space-2);
-}
-
-.company-profile-head h4 {
-  margin: 0;
-  font-size: var(--fs-sm);
-}
-
-.form-grid input:focus-visible,
-.form-grid select:focus-visible,
-.form-grid textarea:focus-visible,
-.match-form select:focus-visible {
-  outline: 1px solid var(--primary);
-  outline-offset: 0;
-  box-shadow: 0 0 0 3px var(--primary-soft);
+.form-grid .textarea {
+  line-height: 1.5;
 }
 
 .form-actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-3);
-  margin-top: var(--space-4);
+  margin-top: 12px;
 }
 
 .raw {
-  margin-top: var(--space-4);
-  font-size: 12.5px;
+  margin-top: 10px;
   color: var(--text-2);
+  font-size: var(--fs-sm);
 }
 
 .raw summary {
   cursor: pointer;
+  font-weight: 500;
+  color: var(--text-2);
 }
 
 .raw pre {
-  margin: var(--space-2) 0 0;
-  padding: var(--space-3);
-  max-height: 260px;
+  margin: 8px 0 0;
+  padding: 12px;
+  max-height: 220px;
   overflow: auto;
+  border: 1px solid var(--border);
   border-radius: var(--radius-btn);
   background: var(--surface-muted);
-  border: 1px solid var(--border);
+  color: var(--text-2);
   white-space: pre-wrap;
   word-break: break-word;
   font-family: var(--font-sans);
-  font-size: 12.5px;
-  line-height: 1.55;
+  font-size: var(--fs-sm);
+  line-height: 1.6;
 }
 
+/* ---------- 简历匹配 ---------- */
 .match-form {
   display: flex;
   gap: var(--space-2);
 }
 
-.match-form select {
+.match-form .select {
   flex: 1;
   min-width: 0;
 }
 
 .match-result {
-  margin-top: var(--space-4);
-  padding-top: var(--space-4);
+  margin-top: 14px;
+  padding-top: 14px;
   border-top: 1px solid var(--border);
 }
 
@@ -1010,18 +1025,35 @@ onBeforeUnmount(() => {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  font-size: 13px;
+  gap: var(--space-2);
+}
+
+.match-head strong {
+  color: var(--text);
+  font-size: var(--fs-body);
+  font-weight: 600;
 }
 
 .match-score {
-  margin: var(--space-3) 0 var(--space-2);
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin: 12px 0 14px;
+  color: var(--text);
+  font-family: var(--font-serif);
+  font-size: 48px;
+  font-weight: 600;
   line-height: 1;
+  letter-spacing: -0.03em;
+  font-variant-numeric: lining-nums tabular-nums;
 }
 
 .match-score small {
+  color: var(--text-3);
+  font-family: var(--font-sans);
   font-size: var(--fs-sm);
   font-weight: 400;
-  color: var(--text-3);
+  letter-spacing: 0;
 }
 
 .bars {
@@ -1034,12 +1066,14 @@ onBeforeUnmount(() => {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-4);
-  margin-top: var(--space-3);
+  margin-top: 16px;
 }
 
 .columns-inner h4 {
-  margin: 0 0 var(--space-1);
-  font-size: 12.5px;
+  margin: 0 0 6px;
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+  font-weight: 600;
 }
 
 .plain {
@@ -1048,9 +1082,10 @@ onBeforeUnmount(() => {
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
-  font-size: 12.5px;
+  gap: 4px;
   color: var(--text-2);
+  font-size: var(--fs-sm);
+  line-height: 1.6;
 }
 
 .plain li::before {
@@ -1060,23 +1095,33 @@ onBeforeUnmount(() => {
 }
 
 .match-meta {
-  margin: var(--space-3) 0 0;
-  font-size: 11.5px;
+  margin: 12px 0 0;
   color: var(--text-3);
+  font-size: var(--fs-sm);
+  line-height: 1.55;
+  font-variant-numeric: tabular-nums;
 }
 
 .history {
-  margin-top: var(--space-4);
-  font-size: 12.5px;
+  margin-top: 12px;
+  color: var(--text-2);
+  font-size: var(--fs-sm);
 }
 
 .history summary {
   cursor: pointer;
+  font-weight: 500;
   color: var(--text-2);
 }
 
 .history .plain {
-  margin-top: var(--space-2);
+  margin-top: 8px;
+}
+
+.history .link {
+  font-weight: 400;
+  text-align: left;
+  color: var(--primary);
 }
 
 .skeleton-row.tall {
@@ -1089,34 +1134,6 @@ onBeforeUnmount(() => {
     grid-template-areas:
       "job match"
       "company company";
-  }
-}
-
-@media (max-width: 980px) {
-  .detail-grid {
-    grid-template-columns: 1fr;
-    grid-template-areas:
-      "job"
-      "company"
-      "match";
-  }
-
-  .columns-inner {
-    grid-template-columns: 1fr;
-  }
-
-  .page-head {
-    flex-direction: column;
-  }
-}
-
-@media (max-width: 620px) {
-  .form-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .match-form {
-    flex-direction: column;
   }
 }
 </style>
