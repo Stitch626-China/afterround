@@ -5,7 +5,9 @@
  */
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
+import CommandPalette from '@/components/CommandPalette.vue'
 import SettingsDrawer from '@/components/settings/SettingsDrawer.vue'
+import { openCommandPalette } from '@/composables/useCommandPalette'
 import { openSettings, settingsOpen } from '@/composables/useSettings'
 
 /** 图标统一 24 视窗、1.7 描边，保持线性克制。 */
@@ -73,6 +75,8 @@ const groups = [
 ]
 
 const route = useRoute()
+const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad|iPod/i.test(navigator.userAgent)
+const shortcutLabel = isMac ? '⌘K' : 'Ctrl K'
 /** 工具入口放在侧栏底部，与业务主线区分。 */
 const toolItem = {
   to: '/llm-workbench',
@@ -189,6 +193,28 @@ function isActive(to: string): boolean {
           </template>
           <span class="crumb-current">{{ pageTitle }}</span>
         </nav>
+        <button
+          type="button"
+          class="palette-trigger"
+          aria-label="全局跳转与操作"
+          @click="openCommandPalette"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            width="15"
+            height="15"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            stroke-linecap="round"
+            aria-hidden="true"
+          >
+            <circle cx="11" cy="11" r="7" />
+            <path d="m20 20-3.5-3.5" />
+          </svg>
+          <span>跳转</span>
+          <kbd class="trigger-kbd">{{ shortcutLabel }}</kbd>
+        </button>
       </header>
       <section class="content" :class="{ wide: widePage }">
         <h1 v-if="!ownTitle" class="page-title">{{ pageTitle }}</h1>
@@ -201,6 +227,7 @@ function isActive(to: string): boolean {
     </main>
 
     <SettingsDrawer :open="settingsOpen" @close="settingsOpen = false" />
+    <CommandPalette />
   </div>
 </template>
 
@@ -388,10 +415,58 @@ function isActive(to: string): boolean {
   flex: 0 0 56px;
   display: flex;
   align-items: center;
+  justify-content: space-between;
+  gap: 16px;
   padding: 0 40px;
   max-width: var(--measure);
   width: 100%;
   margin: 0 auto;
+}
+
+.palette-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  padding: 0 8px 0 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-btn);
+  background: var(--surface);
+  color: var(--text-3);
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  box-shadow: var(--shadow-rest);
+  transition: background var(--dur-1) var(--ease), border-color var(--dur-1) var(--ease),
+    color var(--dur-1) var(--ease);
+}
+
+.palette-trigger:hover {
+  border-color: var(--border-strong);
+  background: var(--surface-muted);
+  color: var(--text);
+}
+
+.palette-trigger svg {
+  flex: 0 0 15px;
+}
+
+.trigger-kbd {
+  padding: 2px 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-tag);
+  background: var(--surface-muted);
+  color: var(--text-3);
+  font-family: var(--font-mono);
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  line-height: 1.2;
+}
+
+.palette-trigger:hover .trigger-kbd {
+  border-color: var(--border-strong);
+  color: var(--text-2);
 }
 
 .topbar.wide {

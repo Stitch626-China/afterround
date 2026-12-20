@@ -489,10 +489,27 @@ function highlight(text: string, term: string): string {
   return `${escape(text.slice(0, index))}<mark>${escape(hit)}</mark>${escape(text.slice(index + hit.length))}`
 }
 
+/** 命令面板快捷动作（?new=1）：回到列表页签并打开新建面板，随后清掉标记。 */
+function consumeNewQuery(): void {
+  if (route.query.new !== '1') {
+    return
+  }
+  tab.value = 'list'
+  formOpen.value = true
+  error.value = ''
+  notice.value = ''
+  const nextQuery = { ...route.query }
+  delete nextQuery.new
+  delete nextQuery.tab
+  void router.replace({ path: '/reviews', query: nextQuery })
+}
+
 onMounted(() => {
+  consumeNewQuery()
   void load()
   void loadOptions()
 })
+watch(() => route.query.new, consumeNewQuery)
 
 /** 页签与 URL query 双向同步：刷新、分享、浏览器前进后退都能回到当前页签。 */
 watch(
@@ -505,9 +522,10 @@ watch(
 )
 watch(tab, (value) => {
   const nextQuery = { ...route.query }
+  delete nextQuery.new
   if (value === 'list') delete nextQuery.tab
   else nextQuery.tab = value
-  if (route.query.tab === nextQuery.tab) return
+  if (route.query.tab === nextQuery.tab && route.query.new === undefined) return
   void router.replace({ path: '/reviews', query: nextQuery })
 })
 

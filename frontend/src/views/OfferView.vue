@@ -3,7 +3,8 @@
  * Offer 决策（F6）：录入 / 文本图片提取 / 保留淘汰分组 / 固定维度对比 / 前景分析。
  * 对比矩阵的行由后端固定返回，前端只按顺序渲染，保证同一行永远比同一项。
  */
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import {
   analyzeOffer,
   createOffer,
@@ -33,6 +34,8 @@ import {
   type OfferFormState,
 } from '@/utils/offer'
 
+const route = useRoute()
+const router = useRouter()
 const tab = ref<'list' | 'compare'>('list')
 const TABS = [
   { key: 'list', label: 'Offer 列表' },
@@ -141,6 +144,18 @@ function openCreate(): void {
   formOpen.value = true
   error.value = ''
   notice.value = ''
+}
+
+/** 命令面板快捷动作（?new=1）：切回列表并打开新增表单，随后清掉标记。 */
+function consumeNewQuery(): void {
+  if (route.query.new !== '1') {
+    return
+  }
+  tab.value = 'list'
+  openCreate()
+  const nextQuery = { ...route.query }
+  delete nextQuery.new
+  void router.replace({ path: '/offers', query: nextQuery })
 }
 
 function openEdit(offer: Offer): void {
@@ -367,7 +382,10 @@ function jobLabel(offer: Offer): string {
   return [offer.companyName, offer.jobPositionTitle].filter(Boolean).join(' · ') || '公司 / 岗位未填写'
 }
 
+watch(() => route.query.new, consumeNewQuery)
+
 onMounted(() => {
+  consumeNewQuery()
   void loadOptions()
   void load()
 })

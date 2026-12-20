@@ -442,7 +442,25 @@ async function submitMerge(): Promise<void> {
   }
 }
 
-onMounted(load)
+/** 命令面板快捷动作（?new=1）：切回岗位列表并打开导入面板，随后清掉标记。 */
+function consumeNewQuery(): void {
+  if (route.query.new !== '1') {
+    return
+  }
+  tab.value = 'list'
+  importOpen.value = true
+  importError.value = ''
+  const nextQuery = { ...route.query }
+  delete nextQuery.new
+  delete nextQuery.tab
+  void router.replace({ path: '/jobs', query: nextQuery })
+}
+
+watch(() => route.query.new, consumeNewQuery)
+onMounted(() => {
+  consumeNewQuery()
+  void load()
+})
 watch(
   () => route.query.tab,
   (value) => {
@@ -454,9 +472,10 @@ watch(
 // Tab 与 URL 双向同步：刷新、分享、浏览器前进后退都能回到当前 Tab。
 watch(tab, (value) => {
   const nextQuery = { ...route.query }
+  delete nextQuery.new
   if (value === 'list') delete nextQuery.tab
   else nextQuery.tab = value
-  if (route.query.tab === nextQuery.tab) return
+  if (route.query.tab === nextQuery.tab && route.query.new === undefined) return
   void router.replace({ path: '/jobs', query: nextQuery })
 })
 onBeforeUnmount(() => {

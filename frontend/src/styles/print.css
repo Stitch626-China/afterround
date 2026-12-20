@@ -37,7 +37,8 @@
   }
 
   .sidebar,
-  .topbar {
+  .topbar,
+  .palette-mask {
     display: none !important;
   }
 

@@ -11,6 +11,7 @@ import UsageSettings from './UsageSettings.vue'
 import StorageSettings from './StorageSettings.vue'
 import AppearanceSettings from './AppearanceSettings.vue'
 import SegmentedTabs from '@/components/SegmentedTabs.vue'
+import { createScrollLock } from '@/composables/useScrollLock'
 import { settingsTab, type SettingsTab } from '@/composables/useSettings'
 
 const props = defineProps<{ open: boolean }>()
@@ -41,6 +42,7 @@ function openWorkbench(): void {
 
 const drawerRef = ref<HTMLElement | null>(null)
 const closeBtn = ref<HTMLButtonElement | null>(null)
+const scrollLock = createScrollLock()
 let previousFocus: HTMLElement | null = null
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
 
@@ -74,12 +76,13 @@ function onKeydown(event: KeyboardEvent): void {
 }
 
 watch(() => props.open, async (open) => {
-  document.body.style.overflow = open ? 'hidden' : ''
   if (open) {
+    scrollLock.lock()
     previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null
     await nextTick()
     closeBtn.value?.focus()
   } else {
+    scrollLock.unlock()
     previousFocus?.focus()
     previousFocus = null
   }
@@ -88,7 +91,7 @@ watch(() => props.open, async (open) => {
 onMounted(() => window.addEventListener('keydown', onKeydown))
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', onKeydown)
-  document.body.style.overflow = ''
+  scrollLock.unlock()
 })
 </script>
 

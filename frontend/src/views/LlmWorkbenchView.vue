@@ -35,12 +35,34 @@ const guardOpen = ref(false)
 const pendingAction = ref<(() => void) | null>(null)
 let bypassGuard = false
 
+/** 命令面板提示词跳转（?prompt=key）：只接受列表里存在的 key。 */
+function requestedPrompt(): string {
+  const raw = route.query.prompt
+  return typeof raw === 'string' ? raw : ''
+}
+
+function applyPromptQuery(): void {
+  const key = requestedPrompt()
+  if (!key || loading.value || !prompts.value.some((item) => item.key === key)) {
+    return
+  }
+  if (key === selectedKey.value) {
+    return
+  }
+  guard(() => {
+    selectedKey.value = key
+  })
+}
+
 async function loadPrompts(): Promise<void> {
   loading.value = true
   error.value = ''
   try {
     prompts.value = await listPrompts()
-    if (!selectedKey.value && prompts.value.length) {
+    const requested = requestedPrompt()
+    if (requested && prompts.value.some((item) => item.key === requested)) {
+      selectedKey.value = requested
+    } else if (!selectedKey.value && prompts.value.length) {
       selectedKey.value = prompts.value[0].key
     }
   } catch (ex) {
@@ -84,6 +106,13 @@ async function saveAndProceed(): Promise<void> {
 function cancelGuard(): void {
   guardOpen.value = false
   pendingAction.value = null
+  // 从命令面板跳转提示词时 URL 已带 ?prompt=；取消后把 query 收回当前选中项，避免地址与画面不一致。
+  const key = requestedPrompt()
+  if (key && key !== selectedKey.value) {
+    const nextQuery = { ...route.query }
+    delete nextQuery.prompt
+    void router.replace({ path: route.path, query: nextQuery })
+  }
 }
 
 function selectPrompt(key: string): void {
@@ -118,7 +147,7 @@ function goEval(sceneKeys: string[]): void {
   })
 }
 
-/** 支持深链 /llm-workbench?tab=eval&scenes=resume-analysis；旧 ?tab=baseline 兼容到「评测与基线」。 */
+/** 支持深链 /llm-workbench?tab=prompts&prompt=resume-analysis；旧 ?tab=baseline 兼容到「评测与基线」。 */
 function applyQuery(): void {
   const target = route.query.tab
   if (target === 'baseline') {
@@ -130,6 +159,7 @@ function applyQuery(): void {
   if (typeof raw === 'string' && raw) {
     evalFocus.value = raw.split(',').filter(Boolean)
   }
+  applyPromptQuery()
 }
 
 onBeforeRouteLeave((to) => {

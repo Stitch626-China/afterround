@@ -3,8 +3,8 @@
  * 模拟面试列表（F3）：选择方向 / 关联简历或 JD 后创建，异步出题；
  * 列表支持状态与方向筛选、继续未完成面试与删除（§6.10 专业克制）。
  */
-import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import {
   createInterviewSession,
   deleteInterviewSession,
@@ -20,6 +20,7 @@ import EmptyState from '@/components/EmptyState.vue'
 import { formatDateTime } from '@/utils/format'
 import { SESSION_STATUS_TEXT, SESSION_STATUS_TONE } from '@/utils/interview'
 
+const route = useRoute()
 const router = useRouter()
 
 const directions = ref<InterviewDirection[]>([])
@@ -143,6 +144,17 @@ function openCreate(): void {
   notice.value = ''
 }
 
+/** 命令面板快捷动作（?new=1）：打开新建面板后清掉标记，允许同页再次触发。 */
+function consumeNewQuery(): void {
+  if (route.query.new !== '1') {
+    return
+  }
+  openCreate()
+  const nextQuery = { ...route.query }
+  delete nextQuery.new
+  void router.replace({ path: '/interviews', query: nextQuery })
+}
+
 async function create(): Promise<void> {
   if (!form.direction && !form.jobPositionId) {
     error.value = '请选择面试方向，或关联一个岗位 JD'
@@ -192,7 +204,10 @@ function refs(item: InterviewSession): string {
   return parts.length ? parts.join(' · ') : '仅方向出题'
 }
 
+watch(() => route.query.new, consumeNewQuery)
+
 onMounted(() => {
+  consumeNewQuery()
   void loadOptions()
   void load()
 })
