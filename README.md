@@ -17,15 +17,35 @@
 
 ## 截图
 
-| 简历分析 | 真实面试复盘 |
-|:---:|:---:|
-| <img src="docs/screenshots/resume-report.png" width="100%" alt="简历分析报告" /> | <img src="docs/screenshots/review-detail.png" width="100%" alt="面试复盘详情" /> |
-| 五维评分、优势短板、原句优化与岗位方向 | 转写、结构化分析、失分标签与改进行动 |
+### 分析报告：改动前 vs 改动后（纸墨 2.0 · 编辑台）
 
-| 求职洞察 | Offer 决策 |
+| 改动前（v1.15「纸墨」历史截图） | 改动后（v1.36「纸墨 2.0 · 编辑台」） |
 |:---:|:---:|
-| <img src="docs/screenshots/insights.png" width="100%" alt="求职洞察" /> | <img src="docs/screenshots/offers.png" width="100%" alt="Offer 决策" /> |
-| 跨场归因：知识点失败率、失分频次、轮次通过率与趋势 | 固定 12 维同维度对比，保留 / 淘汰可反悔 |
+| <img src="docs/screenshots/resume-report.png" width="100%" alt="改动前：简历分析报告" /> | <img src="docs/screenshots/after-resume-report.png" width="100%" alt="改动后：简历分析报告" /> |
+| 暖纸白 + 墨蓝按钮 + 系统字体，信息平铺在同质白卡中；总分 32px 黑体 | 档案封面评分（80px 宋体总分 + 五维评分条）+ 墨黑主按钮 + 朱砂点睛 + 自托管思源宋体 / 黑体 |
+
+### 改动后截图：报告细节与简历中心
+
+| 报告下半部：批注与改稿纸 | 暗色主题 |
+|:---:|:---:|
+| <img src="docs/screenshots/after-resume-report-detail.png" width="100%" alt="改动后：报告下半部批注与改稿纸" /> | <img src="docs/screenshots/after-resume-report-dark.png" width="100%" alt="改动后：暗色分析报告" /> |
+| 优势 / 短板左右批注栏、原句→改写「改稿纸」、无卡岗位方向索引 | 炭黑纸桌 + 暖纸反相主按钮 + 朱砂 / 松绿 / 琥珀评分条 |
+
+| 简历中心（改动后） |
+|:---:|
+| <img src="docs/screenshots/after-resume-list.png" width="100%" alt="改动后：简历中心" /> |
+| 纸张列表 + 宋体分数 + 语义化上传入口；列头、元信息与操作区统一为新版纸墨层级 |
+
+> 以上改动后截图使用虚构示例数据（张三 / 李四 / 王五），不包含本机真实简历信息。
+
+### 改动前截图（v1.15「纸墨」历史截图）
+
+| 真实面试复盘（改动前） | 求职洞察（改动前） | Offer 决策（改动前） |
+|:---:|:---:|:---:|
+| <img src="docs/screenshots/review-detail.png" width="100%" alt="改动前：面试复盘详情" /> | <img src="docs/screenshots/insights.png" width="100%" alt="改动前：求职洞察" /> | <img src="docs/screenshots/offers.png" width="100%" alt="改动前：Offer 决策" /> |
+| 转写、结构化分析、失分标签与改进行动 | 跨场归因：知识点失败率、失分频次、轮次通过率与趋势 | 固定 12 维同维度对比，保留 / 淘汰可反悔 |
+
+> 首期样板先落地设计地基、应用外壳、分析报告页与简历中心；以上三个业务页将在后续按新规范逐页升级。
 
 ## 为什么做
 
