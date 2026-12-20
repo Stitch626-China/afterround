@@ -536,7 +536,7 @@ onBeforeUnmount(() => {
         v-if="tab === 'list'"
         type="button"
         class="btn"
-        :class="formOpen ? 'ghost' : 'primary'"
+        :class="formOpen || (!loading && !items.length) ? 'ghost' : 'primary'"
         @click="formOpen = !formOpen"
       >
         {{ formOpen ? '收起' : '新建复盘' }}
@@ -546,265 +546,287 @@ onBeforeUnmount(() => {
     <SegmentedTabs v-model="tab" :tabs="TABS" />
 
     <template v-if="tab === 'list'">
-    <section v-if="formOpen" class="form">
-      <p class="hint">
-        面试结束后直接选岗位即可，系统会自动复用或补建投递与面试轮次；岗位还没入库时用「快速新建」，不用先导入 JD。
-      </p>
-      <SegmentedTabs
-        :model-value="sourceMode"
-        :tabs="SOURCE_TABS"
-        @update:model-value="onSourceChange"
-      />
-      <div class="form-grid">
-        <template v-if="sourceMode === 'QUICK'">
-          <label>
-            公司
-            <input
-              v-model="quick.companyName"
-              list="review-company-options"
-              maxlength="128"
-              placeholder="输入公司名称，如 字节跳动"
-              aria-label="填写公司"
-              @input="searchCompanySuggestions"
-            />
-            <datalist id="review-company-options">
-              <option v-for="company in companySuggestions" :key="company.id" :value="company.name" />
-            </datalist>
-          </label>
-          <label>
-            岗位名称
-            <input
-              v-model="quick.jobTitle"
-              maxlength="128"
-              placeholder="如 Java 后端开发工程师"
-              aria-label="填写岗位名称"
-            />
-          </label>
-        </template>
-        <label v-else>
-          岗位
-          <select v-model.number="draft.jobPositionId" aria-label="选择岗位" @change="onJobSelect">
-            <option :value="null" disabled>选择岗位</option>
-            <option v-for="job in jobs" :key="job.id" :value="job.id">
-              {{ job.title || '未命名岗位' }}{{ job.companyName ? ` · ${job.companyName}` : '' }}
-            </option>
-          </select>
-        </label>
-        <label>
-          轮次号
-          <input v-model.number="draft.roundNo" type="number" min="1" max="99" />
-        </label>
-        <label>
-          轮次类型
-          <select v-model="draft.roundType">
-            <option v-for="type in ROUND_TYPES" :key="type" :value="type">
-              {{ ROUND_TYPE_TEXT[type] }}
-            </option>
-          </select>
-        </label>
-        <label>
-          面试形式
-          <select v-model="draft.format">
-            <option value="">未填写</option>
-            <option v-for="format in FORMATS" :key="format" :value="format">
-              {{ FORMAT_TEXT[format] }}
-            </option>
-          </select>
-        </label>
-        <label>
-          面试官角色
-          <input v-model="draft.interviewerRole" maxlength="64" placeholder="技术负责人 / HRBP" />
-        </label>
-        <label>
-          面试时间
-          <DateTimeField v-model="draft.interviewTime" />
-        </label>
-      </div>
-
-      <p v-if="sourceMode === 'JOB' && presetApplication" class="preset-hint">
-        已从投递进度带入「{{ presetApplication.companyName || '未填公司' }} ·
-        {{ presetApplication.jobTitle || '未命名岗位' }}」，将关联到该投递（第 {{ draft.roundNo }} 轮）；
-        切换岗位则改为关联该岗位最近一条投递。
-      </p>
-
-      <div v-if="sourceMode === 'QUICK'" class="quick-hint">
-        <div v-if="matchedJob" class="banner info split">
-          <span>
-            已存在岗位「{{ matchedJob.companyName }} · {{ matchedJob.title }}」{{
-              matchedRounds !== null ? `（已录入 ${matchedRounds} 轮）` : ''
-            }}，将复用该岗位并新增下一轮。
-          </span>
-          <button type="button" class="link" @click="useMatchedJob">改用该岗位</button>
+      <section v-if="formOpen" class="form">
+        <div class="card-head panel-head">
+          <h2 class="card-title">新建复盘</h2>
+          <span class="meta">面试后 ≤5 分钟录入；确认分析后自动生成改进行动</span>
         </div>
-        <p v-else-if="matchedCompany" class="hint">
-          公司「{{ matchedCompany.name }}」已存在，将复用；岗位不存在，将新建并标记「手动录入」。
+        <p class="hint">
+          面试结束后直接选岗位即可，系统会自动复用或补建投递与面试轮次；岗位还没入库时用「快速新建」，不用先导入 JD。
         </p>
-        <p v-else class="hint">
-          公司和岗位不存在时会自动新建，岗位标记「手动录入」，不参与行情统计；之后可在岗位库补充 JD。
-        </p>
-      </div>
-
-      <details v-if="sourceMode === 'QUICK'" class="quick-extra">
-        <summary>补充背景（可选）：公司介绍 / JD / 简历，填了会让分析更有针对性</summary>
+        <SegmentedTabs
+          :model-value="sourceMode"
+          :tabs="SOURCE_TABS"
+          @update:model-value="onSourceChange"
+        />
         <div class="form-grid">
-          <label class="full">
-            公司介绍
-            <textarea
-              v-model="quick.companyIntro"
-              rows="3"
-              maxlength="10000"
-              placeholder="公司业务、团队规模、面试风格等"
-            />
-          </label>
-          <label class="full">
-            岗位 JD
-            <textarea
-              v-model="quick.jdText"
-              rows="4"
-              maxlength="200000"
-              placeholder="粘贴 JD 文本；会保存到岗位库并用于本次分析"
-            />
-          </label>
-          <label>
-            简历版本
-            <select v-model.number="quick.resumeId" aria-label="选择简历版本">
-              <option :value="0">不指定</option>
-              <option v-for="resume in resumes" :key="resume.id" :value="resume.id">
-                {{ resume.fileName || `简历 #${resume.id}` }}
+          <template v-if="sourceMode === 'QUICK'">
+            <label class="field">
+              <span class="field-label">公司</span>
+              <input
+                v-model="quick.companyName"
+                class="input"
+                list="review-company-options"
+                maxlength="128"
+                placeholder="输入公司名称，如 字节跳动"
+                aria-label="填写公司"
+                @input="searchCompanySuggestions"
+              />
+              <datalist id="review-company-options">
+                <option v-for="company in companySuggestions" :key="company.id" :value="company.name" />
+              </datalist>
+            </label>
+            <label class="field">
+              <span class="field-label">岗位名称</span>
+              <input
+                v-model="quick.jobTitle"
+                class="input"
+                maxlength="128"
+                placeholder="如 Java 后端开发工程师"
+                aria-label="填写岗位名称"
+              />
+            </label>
+          </template>
+          <label v-else class="field">
+            <span class="field-label">岗位</span>
+            <select v-model.number="draft.jobPositionId" class="select" aria-label="选择岗位" @change="onJobSelect">
+              <option :value="null" disabled>选择岗位</option>
+              <option v-for="job in jobs" :key="job.id" :value="job.id">
+                {{ job.title || '未命名岗位' }}{{ job.companyName ? ` · ${job.companyName}` : '' }}
               </option>
             </select>
           </label>
+          <label class="field">
+            <span class="field-label">轮次号</span>
+            <input v-model.number="draft.roundNo" class="input" type="number" min="1" max="99" />
+          </label>
+          <label class="field">
+            <span class="field-label">轮次类型</span>
+            <select v-model="draft.roundType" class="select">
+              <option v-for="type in ROUND_TYPES" :key="type" :value="type">
+                {{ ROUND_TYPE_TEXT[type] }}
+              </option>
+            </select>
+          </label>
+          <label class="field">
+            <span class="field-label">面试形式</span>
+            <select v-model="draft.format" class="select">
+              <option value="">未填写</option>
+              <option v-for="format in FORMATS" :key="format" :value="format">
+                {{ FORMAT_TEXT[format] }}
+              </option>
+            </select>
+          </label>
+          <label class="field">
+            <span class="field-label">面试官角色</span>
+            <input v-model="draft.interviewerRole" class="input" maxlength="64" placeholder="技术负责人 / HRBP" />
+          </label>
+          <label class="field">
+            <span class="field-label">面试时间</span>
+            <DateTimeField v-model="draft.interviewTime" />
+          </label>
         </div>
-      </details>
 
-      <SegmentedTabs
-        :model-value="draft.inputType"
-        :tabs="INPUT_TABS"
-        @update:model-value="onInputTypeChange"
-      />
+        <p v-if="sourceMode === 'JOB' && presetApplication" class="banner info preset-hint">
+          已从投递进度带入「{{ presetApplication.companyName || '未填公司' }} ·
+          {{ presetApplication.jobTitle || '未命名岗位' }}」，将关联到该投递（第 {{ draft.roundNo }} 轮）；
+          切换岗位则改为关联该岗位最近一条投递。
+        </p>
 
-      <div v-if="draft.inputType === 'AUDIO'" class="input-block">
-        <input type="file" accept=".mp3,.wav,.m4a,audio/mpeg,audio/wav,audio/mp4" @change="onFile" />
-        <p class="hint">支持 mp3 / wav / m4a，≤100MB 或 2 小时；音频仅存本机。</p>
-      </div>
-      <textarea
-        v-else-if="draft.inputType === 'TEXT'"
-        v-model="draft.transcript"
-        rows="6"
-        maxlength="200000"
-        placeholder="粘贴完整转写文本（建议保留面试官 / 候选人说话人标记）"
-      />
-      <textarea
-        v-else
-        v-model="draft.notes"
-        rows="6"
-        maxlength="20000"
-        placeholder="记录题目、你的回答要点与当场感受"
-      />
-
-      <div v-if="sourceMode === 'JOB' && !jobs.length" class="banner warning">
-        还没有岗位；请先到「岗位库」导入 JD，再回来创建复盘。
-        <RouterLink to="/jobs" class="link">去岗位库 →</RouterLink>
-      </div>
-
-      <div class="actions">
-        <button type="button" class="btn primary" :disabled="saving" @click="create">
-          {{ saving ? '提交中…' : '创建复盘' }}
-        </button>
-        <button type="button" class="btn ghost" @click="formOpen = false">取消</button>
-      </div>
-    </section>
-
-    <div class="filters">
-      <select v-model="statusFilter" @change="search">
-        <option value="">全部状态</option>
-        <option v-for="(text, status) in REVIEW_STATUS_TEXT" :key="status" :value="status">
-          {{ text }}
-        </option>
-      </select>
-      <input
-        v-model="keyword"
-        type="search"
-        maxlength="64"
-        placeholder="搜索转写 / 笔记 / 公司 / 岗位"
-        aria-label="搜索复盘"
-        @keyup.enter="search"
-      />
-      <button type="button" class="btn ghost" @click="search">查询</button>
-      <span v-if="hasProcessing" class="polling">处理中，每 3 秒自动刷新</span>
-    </div>
-
-    <div v-if="error" class="banner danger">{{ error }}</div>
-    <div v-else-if="notice" class="banner success">{{ notice }}</div>
-
-    <section v-if="loading" class="skeleton">
-      <div class="skeleton-row" />
-      <div class="skeleton-row" />
-    </section>
-
-    <EmptyState
-      v-else-if="!items.length && keyword.trim()"
-      title="没有匹配的复盘"
-      hint="换个关键词试试，或清空搜索查看全部复盘。"
-      action-label="清空搜索"
-      @action="clearSearch"
-    />
-
-    <EmptyState
-      v-else-if="!items.length"
-      title="还没有复盘记录"
-      hint="面试结束后上传录音或粘贴转写文本，系统会提取问题、知识点与失分原因，并生成改进行动。"
-      action-label="新建复盘"
-      @action="formOpen = true"
-    />
-
-    <template v-else>
-      <ul class="list">
-        <li v-for="item in items" :key="item.id" class="row">
-          <div class="row-main">
-            <div class="row-title-line">
-              <strong class="row-title">{{ title(item) }}</strong>
-              <span class="status" :class="REVIEW_STATUS_TONE[item.status]">
-                {{ REVIEW_STATUS_TEXT[item.status] ?? item.status }}
-              </span>
-              <span class="tag">{{ INPUT_TYPE_TEXT[item.inputType] }}</span>
-            </div>
-            <p class="row-meta">{{ meta(item) }}</p>
-            <p v-if="item.matchSnippet" class="row-snippet" v-html="highlight(item.matchSnippet, keyword)" />
+        <div v-if="sourceMode === 'QUICK'" class="quick-hint">
+          <div v-if="matchedJob" class="banner info split">
+            <span>
+              已存在岗位「{{ matchedJob.companyName }} · {{ matchedJob.title }}」{{
+                matchedRounds !== null ? `（已录入 ${matchedRounds} 轮）` : ''
+              }}，将复用该岗位并新增下一轮。
+            </span>
+            <button type="button" class="link" @click="useMatchedJob">改用该岗位</button>
           </div>
-          <div class="row-actions">
-            <RouterLink :to="`/reviews/${item.id}`" class="link">查看详情</RouterLink>
-            <button
-              v-if="item.inputType === 'AUDIO' && item.asrStatus === 'FAILED'"
-              type="button"
-              class="link"
-              @click="retryAsr(item)"
-            >
-              重试转写
-            </button>
-            <button
-              v-if="item.asrStatus === 'COMPLETED' && !isProcessing(item.status)"
-              type="button"
-              class="link"
-              @click="reanalyze(item)"
-            >
-              重新分析
-            </button>
-            <template v-if="confirmId === item.id">
-              <button type="button" class="link danger" @click="remove(item)">确认删除</button>
-              <button type="button" class="link" @click="confirmId = null">取消</button>
-            </template>
-            <button v-else type="button" class="link danger" @click="confirmId = item.id">删除</button>
-          </div>
-        </li>
-      </ul>
+          <p v-else-if="matchedCompany" class="hint">
+            公司「{{ matchedCompany.name }}」已存在，将复用；岗位不存在，将新建并标记「手动录入」。
+          </p>
+          <p v-else class="hint">
+            公司和岗位不存在时会自动新建，岗位标记「手动录入」，不参与行情统计；之后可在岗位库补充 JD。
+          </p>
+        </div>
 
-      <div v-if="pages > 1" class="pager">
-        <button type="button" class="btn ghost" :disabled="page <= 1" @click="go(-1)">上一页</button>
-        <span>{{ page }} / {{ pages }}</span>
-        <button type="button" class="btn ghost" :disabled="page >= pages" @click="go(1)">下一页</button>
+        <details v-if="sourceMode === 'QUICK'" class="quick-extra">
+          <summary>补充背景（可选）：公司介绍 / JD / 简历，填了会让分析更有针对性</summary>
+          <div class="form-grid">
+            <label class="field full">
+              <span class="field-label">公司介绍</span>
+              <textarea
+                v-model="quick.companyIntro"
+                class="textarea"
+                rows="3"
+                maxlength="10000"
+                placeholder="公司业务、团队规模、面试风格等"
+              />
+            </label>
+            <label class="field full">
+              <span class="field-label">岗位 JD</span>
+              <textarea
+                v-model="quick.jdText"
+                class="textarea"
+                rows="4"
+                maxlength="200000"
+                placeholder="粘贴 JD 文本；会保存到岗位库并用于本次分析"
+              />
+            </label>
+            <label class="field">
+              <span class="field-label">简历版本</span>
+              <select v-model.number="quick.resumeId" class="select" aria-label="选择简历版本">
+                <option :value="0">不指定</option>
+                <option v-for="resume in resumes" :key="resume.id" :value="resume.id">
+                  {{ resume.fileName || `简历 #${resume.id}` }}
+                </option>
+              </select>
+            </label>
+          </div>
+        </details>
+
+        <SegmentedTabs
+          :model-value="draft.inputType"
+          :tabs="INPUT_TABS"
+          @update:model-value="onInputTypeChange"
+        />
+
+        <div v-if="draft.inputType === 'AUDIO'" class="input-block">
+          <input
+            type="file"
+            class="file-input"
+            accept=".mp3,.wav,.m4a,audio/mpeg,audio/wav,audio/mp4"
+            @change="onFile"
+          />
+          <p class="hint">支持 mp3 / wav / m4a，≤100MB 或 2 小时；音频仅存本机。</p>
+        </div>
+        <textarea
+          v-else-if="draft.inputType === 'TEXT'"
+          v-model="draft.transcript"
+          class="textarea"
+          rows="6"
+          maxlength="200000"
+          placeholder="粘贴完整转写文本（建议保留面试官 / 候选人说话人标记）"
+        />
+        <textarea
+          v-else
+          v-model="draft.notes"
+          class="textarea"
+          rows="6"
+          maxlength="20000"
+          placeholder="记录题目、你的回答要点与当场感受"
+        />
+
+        <div v-if="sourceMode === 'JOB' && !jobs.length" class="banner warning">
+          还没有岗位；请先到「岗位库」导入 JD，再回来创建复盘。
+          <RouterLink to="/jobs" class="link">去岗位库 →</RouterLink>
+        </div>
+
+        <div class="actions">
+          <button type="button" class="btn primary" :disabled="saving" @click="create">
+            {{ saving ? '提交中…' : '创建复盘' }}
+          </button>
+          <button type="button" class="btn ghost" @click="formOpen = false">取消</button>
+        </div>
+      </section>
+
+      <div class="filters">
+        <select v-model="statusFilter" class="select" aria-label="状态筛选" @change="search">
+          <option value="">全部状态</option>
+          <option v-for="(text, status) in REVIEW_STATUS_TEXT" :key="status" :value="status">
+            {{ text }}
+          </option>
+        </select>
+        <input
+          v-model="keyword"
+          class="input"
+          type="search"
+          maxlength="64"
+          placeholder="搜索转写 / 笔记 / 公司 / 岗位"
+          aria-label="搜索复盘"
+          @keyup.enter="search"
+        />
+        <button type="button" class="btn ghost" @click="search">查询</button>
+        <span v-if="hasProcessing" class="polling">处理中，每 3 秒自动刷新</span>
       </div>
-    </template>
+
+      <div v-if="error" class="banner danger">{{ error }}</div>
+      <div v-else-if="notice" class="banner success">{{ notice }}</div>
+
+      <section v-if="loading" class="skeleton">
+        <div class="skeleton-row" />
+        <div class="skeleton-row" />
+      </section>
+
+      <EmptyState
+        v-else-if="!items.length && keyword.trim()"
+        title="没有匹配的复盘"
+        hint="换个关键词试试，或清空搜索查看全部复盘。"
+        action-label="清空搜索"
+        @action="clearSearch"
+      />
+
+      <EmptyState
+        v-else-if="!items.length"
+        title="还没有复盘记录"
+        hint="面试结束后上传录音或粘贴转写文本，系统会提取问题、知识点与失分原因，并生成改进行动。"
+        action-label="新建复盘"
+        @action="formOpen = true"
+      />
+
+      <template v-else>
+        <section class="review-sheet">
+          <div class="list-head" aria-hidden="true">
+            <span>复盘</span>
+            <span class="head-actions-cell">操作</span>
+          </div>
+          <ul class="list">
+            <li v-for="item in items" :key="item.id" class="row">
+              <div class="row-main">
+                <div class="row-title-line">
+                  <strong class="row-title">{{ title(item) }}</strong>
+                  <span class="status" :class="REVIEW_STATUS_TONE[item.status]">
+                    {{ REVIEW_STATUS_TEXT[item.status] ?? item.status }}
+                  </span>
+                  <span class="tag">{{ INPUT_TYPE_TEXT[item.inputType] }}</span>
+                </div>
+                <p class="row-meta">{{ meta(item) }}</p>
+                <p v-if="item.matchSnippet" class="row-snippet" v-html="highlight(item.matchSnippet, keyword)" />
+              </div>
+              <div class="row-actions">
+                <RouterLink :to="`/reviews/${item.id}`" class="link">查看详情</RouterLink>
+                <button
+                  v-if="item.inputType === 'AUDIO' && item.asrStatus === 'FAILED'"
+                  type="button"
+                  class="link"
+                  @click="retryAsr(item)"
+                >
+                  重试转写
+                </button>
+                <button
+                  v-if="item.asrStatus === 'COMPLETED' && !isProcessing(item.status)"
+                  type="button"
+                  class="link"
+                  @click="reanalyze(item)"
+                >
+                  重新分析
+                </button>
+                <template v-if="confirmId === item.id">
+                  <button type="button" class="link danger" @click="remove(item)">确认删除</button>
+                  <button type="button" class="link" @click="confirmId = null">取消</button>
+                </template>
+                <button v-else type="button" class="link danger" @click="confirmId = item.id">删除</button>
+              </div>
+            </li>
+          </ul>
+        </section>
+
+        <div v-if="pages > 1" class="pager">
+          <button type="button" class="btn ghost" :disabled="page <= 1" @click="go(-1)">上一页</button>
+          <span class="numeric">{{ page }} / {{ pages }}</span>
+          <button type="button" class="btn ghost" :disabled="page >= pages" @click="go(1)">下一页</button>
+        </div>
+      </template>
     </template>
 
     <ImprovementBoardView v-else embedded />
@@ -813,72 +835,72 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .page {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-5);
+  gap: 24px;
 }
 
 .lead {
   margin: 0;
   max-width: 680px;
   color: var(--text-2);
+  font-size: var(--fs-body);
+  line-height: 1.7;
 }
 
+/* ---------- 新建复盘面板：纸张容器，不嵌套卡片 ---------- */
 .form {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
-  padding: var(--space-5);
+  gap: var(--space-4);
+  padding: 24px 26px;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-card);
+  box-shadow: var(--shadow-rest);
+}
+
+.panel-head {
+  margin-bottom: 0;
 }
 
 .form-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  gap: var(--space-3);
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 12px 14px;
 }
 
-.form label {
+.full {
+  grid-column: 1 / -1;
+}
+
+.preset-hint {
+  margin: 0;
+}
+
+.quick-hint {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  color: var(--text-3);
-  font-size: var(--fs-overline);
-  font-weight: 500;
-  letter-spacing: 0.04em;
+  gap: 8px;
 }
 
-.form select,
-.form input,
-.form textarea,
-.filters select,
-.filters input {
-  height: 34px;
-  padding: 0 var(--space-3);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-btn);
-  background: var(--surface);
-  color: var(--text);
-  font-family: var(--font-sans);
+.quick-extra {
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border);
+}
+
+.quick-extra summary {
+  cursor: pointer;
+  color: var(--text-2);
   font-size: var(--fs-sm);
+  font-weight: 500;
+  transition: color var(--dur-1) var(--ease);
 }
 
-.form textarea {
-  height: auto;
-  padding: var(--space-2) var(--space-3);
-  resize: vertical;
+.quick-extra summary:hover {
+  color: var(--primary);
 }
 
-.form select:focus-visible,
-.form input:focus-visible,
-.form textarea:focus-visible,
-.filters select:focus-visible,
-.filters input:focus-visible {
-  outline: 1px solid var(--primary);
-  outline-offset: 0;
-  box-shadow: 0 0 0 3px var(--primary-soft);
+.quick-extra .form-grid {
+  margin-top: 12px;
 }
 
 .input-block {
@@ -887,18 +909,32 @@ onBeforeUnmount(() => {
   gap: var(--space-2);
 }
 
-.full {
-  grid-column: 1 / -1;
-}
-
-.quick-extra summary {
-  cursor: pointer;
+.file-input {
+  max-width: 100%;
   color: var(--text-2);
+  font-family: var(--font-sans);
   font-size: var(--fs-sm);
 }
 
-.quick-extra summary:hover {
-  color: var(--primary);
+.file-input::file-selector-button {
+  height: 32px;
+  margin-right: 12px;
+  padding: 0 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-btn);
+  background: var(--surface);
+  color: var(--text-2);
+  font-family: var(--font-sans);
+  font-size: var(--fs-sm);
+  cursor: pointer;
+  transition: background var(--dur-1) var(--ease), border-color var(--dur-1) var(--ease),
+    color var(--dur-1) var(--ease);
+}
+
+.file-input::file-selector-button:hover {
+  border-color: var(--text-3);
+  background: var(--surface-muted);
+  color: var(--text);
 }
 
 .hint,
@@ -906,25 +942,20 @@ onBeforeUnmount(() => {
   margin: 0;
   color: var(--text-3);
   font-size: var(--fs-sm);
+  line-height: 1.6;
 }
 
-.preset-hint {
-  margin: 0;
-  padding: var(--space-2) var(--space-3);
-  border-left: 3px solid var(--primary);
-  border-radius: var(--radius-btn);
-  background: var(--primary-soft);
-  color: var(--text-2);
-  font-size: var(--fs-sm);
+.polling {
+  white-space: nowrap;
 }
-
-
 
 .actions {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--space-2);
 }
 
+/* ---------- 筛选与纸张列表 ---------- */
 .filters {
   display: flex;
   flex-wrap: wrap;
@@ -932,24 +963,53 @@ onBeforeUnmount(() => {
   gap: var(--space-2);
 }
 
-.list {
-  display: flex;
-  flex-direction: column;
-  margin: 0;
-  padding: 0;
-  list-style: none;
+.filters .select {
+  width: 140px;
+}
+
+.filters .input {
+  flex: 1 1 260px;
+  max-width: 420px;
+}
+
+.review-sheet {
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-card);
+  box-shadow: var(--shadow-rest);
   overflow: hidden;
 }
 
+.list-head,
 .row {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: var(--space-3);
-  padding: 12px 20px;
+  gap: var(--space-4);
+  padding: 0 24px;
+}
+
+.list-head {
+  height: 42px;
+  border-bottom: 1px solid var(--border-strong);
+  color: var(--text-3);
+  font-size: var(--fs-sm);
+  font-weight: 500;
+}
+
+.head-actions-cell {
+  text-align: right;
+}
+
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.row {
+  padding-top: 16px;
+  padding-bottom: 16px;
   border-bottom: 1px solid var(--border);
   transition: background var(--dur-1) var(--ease);
 }
@@ -963,7 +1023,6 @@ onBeforeUnmount(() => {
 }
 
 .row-main {
-  flex: 1 1 260px;
   min-width: 0;
 }
 
@@ -975,21 +1034,31 @@ onBeforeUnmount(() => {
 }
 
 .row-title {
-  font-size: 13.5px;
-  font-weight: 500;
+  color: var(--text);
+  font-family: var(--font-serif);
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.45;
+  letter-spacing: -0.01em;
 }
 
 .row-meta {
   margin: 4px 0 0;
   color: var(--text-3);
-  font-size: 12px;
+  font-size: var(--fs-sm);
+  line-height: 1.55;
+  font-variant-numeric: tabular-nums;
 }
 
+/* 命中片段按引用处理：左侧细墨线，与正文区分 */
 .row-snippet {
-  margin: 4px 0 0;
+  margin: 8px 0 0;
+  max-width: 760px;
+  padding-left: 10px;
+  border-left: 2px solid var(--border-strong);
   color: var(--text-2);
-  font-size: 12px;
-  line-height: 1.6;
+  font-size: var(--fs-sm);
+  line-height: 1.65;
 }
 
 .row-snippet mark {
@@ -1003,15 +1072,13 @@ onBeforeUnmount(() => {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  justify-content: flex-end;
   gap: var(--space-3);
+  font-size: var(--fs-sm);
+  white-space: nowrap;
 }
 
 .pager {
-  display: flex;
-  align-items: center;
   justify-content: center;
-  gap: var(--space-3);
-  color: var(--text-3);
-  font-size: var(--fs-sm);
 }
 </style>

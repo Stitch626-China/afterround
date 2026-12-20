@@ -207,23 +207,38 @@ onMounted(load)
       <p class="lead">
         复盘确认后生成的行动会汇总到这里：按「待开始 → 进行中 → 已验证」推进，并在后续面试中记录验证证据。
       </p>
-      <button type="button" class="btn" :class="formOpen ? 'ghost' : 'primary'" @click="formOpen = !formOpen">
+      <button
+        type="button"
+        class="btn"
+        :class="formOpen || evidenceId !== null || (!loading && !items.length) ? 'ghost' : 'primary'"
+        @click="formOpen = !formOpen"
+      >
         {{ formOpen ? '收起' : '新增行动' }}
       </button>
     </header>
 
     <section v-if="formOpen" class="form">
-      <label>
-        改进行动
-        <textarea v-model="draft.action" rows="3" maxlength="500" placeholder="具体、可执行的行动，如「手写 JVM 内存模型笔记并口述一遍」" />
+      <div class="card-head panel-head">
+        <h2 class="card-title">新增改进行动</h2>
+        <span class="meta">行动尽量具体、可验证；后续面试中可记录验证证据</span>
+      </div>
+      <label class="field">
+        <span class="field-label">改进行动</span>
+        <textarea
+          v-model="draft.action"
+          class="textarea"
+          rows="3"
+          maxlength="500"
+          placeholder="具体、可执行的行动，如「手写 JVM 内存模型笔记并口述一遍」"
+        />
       </label>
       <div class="form-grid">
-        <label>
-          分类
-          <input v-model="draft.category" maxlength="64" placeholder="知识点补强 / 表达结构" />
+        <label class="field">
+          <span class="field-label">分类</span>
+          <input v-model="draft.category" class="input" maxlength="64" placeholder="知识点补强 / 表达结构" />
         </label>
-        <label>
-          截止日期
+        <label class="field">
+          <span class="field-label">截止日期</span>
           <DateTimeField v-model="draft.dueAt" :with-time="false" />
         </label>
       </div>
@@ -236,7 +251,7 @@ onMounted(load)
     </section>
 
     <div class="filters">
-      <select v-model="statusFilter" @change="search">
+      <select v-model="statusFilter" class="select filter-status" aria-label="状态筛选" @change="search">
         <option value="">全部状态</option>
         <option v-for="status in ACTION_STATUSES" :key="status" :value="status">
           {{ ACTION_STATUS_TEXT[status] }}
@@ -244,10 +259,10 @@ onMounted(load)
       </select>
       <button type="button" class="btn ghost" @click="search">刷新</button>
       <button
-        v-if="embedded"
+        v-if="embedded && (loading || items.length)"
         type="button"
         class="btn add-action"
-        :class="formOpen ? 'ghost' : 'primary'"
+        :class="formOpen || evidenceId !== null ? 'ghost' : 'primary'"
         @click="formOpen = !formOpen"
       >
         {{ formOpen ? '收起' : '新增行动' }}
@@ -271,78 +286,98 @@ onMounted(load)
     />
 
     <template v-else>
-      <ul class="list">
-        <li v-for="item in items" :key="item.id" class="row">
-          <div class="row-main">
-            <div class="row-title-line">
-              <strong class="row-title">{{ item.action }}</strong>
-              <span class="status" :class="ACTION_STATUS_TONE[item.status]">
-                {{ ACTION_STATUS_TEXT[item.status] ?? item.status }}
-              </span>
-              <span v-if="item.category" class="tag">{{ item.category }}</span>
-            </div>
-            <p class="row-meta">
-              <span v-if="dueText(item.dueAt)">{{ dueText(item.dueAt) }}</span>
-              <RouterLink v-if="item.sourceReviewId" :to="`/reviews/${item.sourceReviewId}`" class="link">
-                来源复盘 #{{ item.sourceReviewId }}
-              </RouterLink>
-            </p>
-            <p v-if="item.evidence" class="row-evidence">证据：{{ item.evidence }}</p>
-            <p v-if="item.verifiedEventId" class="row-evidence">
-              <template v-if="verifiedEvents[item.id]">
-                验证于 第 {{ verifiedEvents[item.id].roundNo }} 轮 ·
-                {{ formatDate(verifiedEvents[item.id].interviewTime) }}
-                <RouterLink
-                  v-if="verifiedEvents[item.id].reviewSessionId"
-                  :to="`/reviews/${verifiedEvents[item.id].reviewSessionId}`"
-                  class="link"
-                >
-                  复盘 →
+      <section class="action-sheet">
+        <div class="list-head" aria-hidden="true">
+          <span>改进行动</span>
+          <span class="head-actions-cell">操作</span>
+        </div>
+        <ul class="list">
+          <li v-for="item in items" :key="item.id" class="row">
+            <div class="row-main">
+              <div class="row-title-line">
+                <strong class="row-title">{{ item.action }}</strong>
+                <span class="status" :class="ACTION_STATUS_TONE[item.status]">
+                  {{ ACTION_STATUS_TEXT[item.status] ?? item.status }}
+                </span>
+                <span v-if="item.category" class="tag">{{ item.category }}</span>
+              </div>
+              <p class="row-meta">
+                <span v-if="dueText(item.dueAt)" class="numeric">{{ dueText(item.dueAt) }}</span>
+                <RouterLink v-if="item.sourceReviewId" :to="`/reviews/${item.sourceReviewId}`" class="link">
+                  来源复盘 #{{ item.sourceReviewId }}
                 </RouterLink>
-              </template>
-              <template v-else>验证于面试 #{{ item.verifiedEventId }}</template>
-            </p>
-            <div v-if="evidenceId === item.id" class="evidence-editor">
-              <label class="verify-pick">
-                验证面试
-                <select v-model.number="verifyEventId" aria-label="验证面试">
-                  <option :value="null">不关联</option>
-                  <option
-                    v-for="event in eventsByApp[item.applicationId ?? 0] ?? []"
-                    :key="event.id"
-                    :value="event.id"
+              </p>
+              <p v-if="item.evidence" class="row-evidence">证据：{{ item.evidence }}</p>
+              <p v-if="item.verifiedEventId" class="row-evidence verified">
+                <template v-if="verifiedEvents[item.id]">
+                  验证于 第 {{ verifiedEvents[item.id].roundNo }} 轮 ·
+                  {{ formatDate(verifiedEvents[item.id].interviewTime) }}
+                  <RouterLink
+                    v-if="verifiedEvents[item.id].reviewSessionId"
+                    :to="`/reviews/${verifiedEvents[item.id].reviewSessionId}`"
+                    class="link"
                   >
-                    第 {{ event.roundNo }} 轮 · {{ ROUND_TYPE_TEXT[event.roundType] ?? event.roundType }} ·
-                    {{ formatDate(event.interviewTime) }}
-                  </option>
-                </select>
-              </label>
-              <textarea v-model="evidenceDraft" rows="2" maxlength="2000" placeholder="写下验证方式与结果" />
-              <div class="actions">
-                <button type="button" class="btn primary" @click="saveEvidence(item)">保存证据</button>
-                <button type="button" class="btn ghost" @click="evidenceId = null">取消</button>
+                    复盘 →
+                  </RouterLink>
+                </template>
+                <template v-else>验证于面试 #{{ item.verifiedEventId }}</template>
+              </p>
+              <div v-if="evidenceId === item.id" class="evidence-editor">
+                <label class="field verify-pick">
+                  <span class="field-label">验证面试</span>
+                  <select v-model.number="verifyEventId" class="select" aria-label="验证面试">
+                    <option :value="null">不关联</option>
+                    <option
+                      v-for="event in eventsByApp[item.applicationId ?? 0] ?? []"
+                      :key="event.id"
+                      :value="event.id"
+                    >
+                      第 {{ event.roundNo }} 轮 · {{ ROUND_TYPE_TEXT[event.roundType] ?? event.roundType }} ·
+                      {{ formatDate(event.interviewTime) }}
+                    </option>
+                  </select>
+                </label>
+                <label class="field">
+                  <span class="field-label">验证方式与结果</span>
+                  <textarea
+                    v-model="evidenceDraft"
+                    class="textarea"
+                    rows="2"
+                    maxlength="2000"
+                    placeholder="写下验证方式与结果"
+                  />
+                </label>
+                <div class="actions">
+                  <button type="button" class="btn primary" @click="saveEvidence(item)">保存证据</button>
+                  <button type="button" class="btn ghost quiet" @click="evidenceId = null">取消</button>
+                </div>
               </div>
             </div>
-          </div>
-          <div class="row-actions">
-            <select :value="item.status" aria-label="更新行动状态" @change="changeStatus(item, $event)">
-              <option v-for="status in ACTION_STATUSES" :key="status" :value="status">
-                {{ ACTION_STATUS_TEXT[status] }}
-              </option>
-            </select>
-            <button type="button" class="link" @click="editEvidence(item)">验证证据</button>
-            <template v-if="confirmId === item.id">
-              <button type="button" class="link danger" @click="remove(item)">确认删除</button>
-              <button type="button" class="link" @click="confirmId = null">取消</button>
-            </template>
-            <button v-else type="button" class="link danger" @click="confirmId = item.id">删除</button>
-          </div>
-        </li>
-      </ul>
+            <div class="row-actions">
+              <select
+                :value="item.status"
+                class="select status-select"
+                aria-label="更新行动状态"
+                @change="changeStatus(item, $event)"
+              >
+                <option v-for="status in ACTION_STATUSES" :key="status" :value="status">
+                  {{ ACTION_STATUS_TEXT[status] }}
+                </option>
+              </select>
+              <button type="button" class="link" @click="editEvidence(item)">验证证据</button>
+              <template v-if="confirmId === item.id">
+                <button type="button" class="link danger" @click="remove(item)">确认删除</button>
+                <button type="button" class="link" @click="confirmId = null">取消</button>
+              </template>
+              <button v-else type="button" class="link danger" @click="confirmId = item.id">删除</button>
+            </div>
+          </li>
+        </ul>
+      </section>
 
       <div v-if="pages > 1" class="pager">
         <button type="button" class="btn ghost" :disabled="page <= 1" @click="go(-1)">上一页</button>
-        <span>{{ page }} / {{ pages }}</span>
+        <span class="numeric">{{ page }} / {{ pages }}</span>
         <button type="button" class="btn ghost" :disabled="page >= pages" @click="go(1)">下一页</button>
       </div>
     </template>
@@ -351,81 +386,40 @@ onMounted(load)
 
 <style scoped>
 .page {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-5);
+  gap: 24px;
 }
 
 .page.embedded {
-  gap: var(--space-4);
+  gap: 24px;
 }
 
 .lead {
   margin: 0;
   max-width: 680px;
   color: var(--text-2);
+  font-size: var(--fs-body);
+  line-height: 1.7;
 }
 
 .form {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
-  padding: var(--space-5);
+  gap: var(--space-4);
+  padding: 24px 26px;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-card);
+  box-shadow: var(--shadow-rest);
+}
+
+.panel-head {
+  margin-bottom: 0;
 }
 
 .form-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  gap: var(--space-3);
-}
-
-.form label {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  color: var(--text-3);
-  font-size: var(--fs-overline);
-  font-weight: 500;
-  letter-spacing: 0.04em;
-}
-
-.form select,
-.form input,
-.form textarea,
-.filters select,
-.row-actions select,
-.evidence-editor select,
-.evidence-editor textarea {
-  height: 34px;
-  padding: 0 var(--space-3);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-btn);
-  background: var(--surface);
-  color: var(--text);
-  font-family: var(--font-sans);
-  font-size: var(--fs-sm);
-}
-
-.form textarea,
-.evidence-editor textarea {
-  height: auto;
-  padding: var(--space-2) var(--space-3);
-  resize: vertical;
-}
-
-.form select:focus-visible,
-.form input:focus-visible,
-.form textarea:focus-visible,
-.filters select:focus-visible,
-.row-actions select:focus-visible,
-.evidence-editor select:focus-visible,
-.evidence-editor textarea:focus-visible {
-  outline: 1px solid var(--primary);
-  outline-offset: 0;
-  box-shadow: 0 0 0 3px var(--primary-soft);
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 12px 14px;
 }
 
 .actions {
@@ -437,31 +431,56 @@ onMounted(load)
 .filters {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: var(--space-2);
+}
+
+.filters .filter-status {
+  width: 140px;
 }
 
 .filters .add-action {
   margin-left: auto;
 }
 
-.list {
-  display: flex;
-  flex-direction: column;
-  margin: 0;
-  padding: 0;
-  list-style: none;
+.action-sheet {
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-card);
+  box-shadow: var(--shadow-rest);
   overflow: hidden;
 }
 
+.list-head,
 .row {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: var(--space-3);
-  padding: 12px 20px;
+  gap: var(--space-4);
+  padding: 0 24px;
+}
+
+.list-head {
+  height: 42px;
+  border-bottom: 1px solid var(--border-strong);
+  color: var(--text-3);
+  font-size: var(--fs-sm);
+  font-weight: 500;
+}
+
+.head-actions-cell {
+  text-align: right;
+}
+
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.row {
+  padding-top: 16px;
+  padding-bottom: 16px;
   border-bottom: 1px solid var(--border);
   transition: background var(--dur-1) var(--ease);
 }
@@ -475,7 +494,6 @@ onMounted(load)
 }
 
 .row-main {
-  flex: 1 1 280px;
   min-width: 0;
 }
 
@@ -487,55 +505,71 @@ onMounted(load)
 }
 
 .row-title {
-  font-size: 13.5px;
-  font-weight: 500;
+  color: var(--text);
+  font-family: var(--font-serif);
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.55;
+  letter-spacing: -0.005em;
 }
 
 .row-meta {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-2);
+  align-items: center;
+  gap: 8px 12px;
   margin: 4px 0 0;
   color: var(--text-3);
-  font-size: 12px;
+  font-size: var(--fs-sm);
+  line-height: 1.55;
+  font-variant-numeric: tabular-nums;
 }
 
+/* 证据按批注处理：左侧细墨线；已验证的轮次用松绿线区分 */
 .row-evidence {
-  margin: 4px 0 0;
+  margin: 8px 0 0;
+  padding-left: 10px;
+  border-left: 2px solid var(--border-strong);
   color: var(--text-2);
-  font-size: 12px;
+  font-size: var(--fs-sm);
+  line-height: 1.65;
+}
+
+.row-evidence.verified {
+  border-left-color: var(--success);
 }
 
 .row-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  justify-content: flex-end;
   gap: var(--space-3);
+  font-size: var(--fs-sm);
+  white-space: nowrap;
+}
+
+.row-actions .status-select {
+  width: auto;
+  height: 32px;
+  padding: 0 10px;
 }
 
 .evidence-editor {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  margin-top: var(--space-2);
+  display: grid;
+  grid-template-columns: 240px minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--border-strong);
 }
 
-.verify-pick {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  color: var(--text-3);
-  font-size: var(--fs-overline);
-  font-weight: 500;
-  letter-spacing: 0.04em;
+.evidence-editor .actions {
+  grid-column: 1 / -1;
 }
 
 .pager {
-  display: flex;
-  align-items: center;
   justify-content: center;
-  gap: var(--space-3);
-  color: var(--text-3);
-  font-size: var(--fs-sm);
 }
 </style>

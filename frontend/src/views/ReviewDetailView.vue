@@ -364,8 +364,8 @@ onBeforeUnmount(stopPolling)
 
 <template>
   <div class="page">
-    <header class="page-head">
-      <div>
+    <header class="page-head detail-head">
+      <div class="head-main">
         <RouterLink to="/reviews" class="back">← 返回复盘列表</RouterLink>
         <h1 v-if="detail" class="title">
           {{ detail.jobTitle || detail.companyName || '未关联岗位' }}
@@ -424,6 +424,7 @@ onBeforeUnmount(stopPolling)
           <span>本轮结果</span>
           <select
             :value="eventResult"
+            class="select result-select"
             :disabled="resultSaving"
             aria-label="本轮面试结果"
             @change="onResultChange"
@@ -433,7 +434,7 @@ onBeforeUnmount(stopPolling)
             </option>
           </select>
         </label>
-        <span class="meta">创建于 {{ formatDateTime(detail.createdAt) }}</span>
+        <span class="meta numeric">创建于 {{ formatDateTime(detail.createdAt) }}</span>
         <span v-if="processing" class="meta">处理中，自动刷新…</span>
       </div>
 
@@ -469,6 +470,7 @@ onBeforeUnmount(stopPolling)
         </p>
         <textarea
           v-model="transcriptDraft"
+          class="textarea transcript"
           rows="8"
           maxlength="200000"
           placeholder="转写文本为空；可粘贴完整面试记录"
@@ -477,7 +479,7 @@ onBeforeUnmount(stopPolling)
         <p v-if="detail.inputType === 'AUDIO' && detail.asrStatus === 'FAILED'" class="hint">
           转写失败时可粘贴上面的转写文本，再点「改用文本分析」，不需要删除复盘重来。
         </p>
-        <div class="actions">
+        <div class="actions inline-actions">
           <button type="button" class="btn ghost" :disabled="busy || processing" @click="saveTranscript">
             保存转写
           </button>
@@ -486,7 +488,9 @@ onBeforeUnmount(stopPolling)
       </section>
 
       <section v-if="!analysis" class="card">
-        <h3 class="card-title">结构化分析</h3>
+        <div class="card-head">
+          <h3 class="card-title">结构化分析</h3>
+        </div>
         <p class="hint">
           {{ processing ? '分析进行中，完成后自动展示。' : '尚无分析结果；可手动触发分析。' }}
         </p>
@@ -498,7 +502,7 @@ onBeforeUnmount(stopPolling)
       <section v-else class="card">
         <div class="card-head">
           <h3 class="card-title">结构化分析</h3>
-          <span class="meta">
+          <span class="meta numeric">
             {{ analysis.promptVersion }} · {{ analysis.rubricVersion }} ·
             {{ analysis.taxonomyVersion }}
             <template v-if="analysis.llmModel"> · {{ analysis.llmModel }}</template>
@@ -508,19 +512,21 @@ onBeforeUnmount(stopPolling)
           LLM 分析不完整，当前结果已降级；请补全转写后重新分析。
         </div>
 
-        <div class="tag-line">
-          <span class="tag-label">知识点</span>
-          <span v-for="topic in analysis.topics" :key="topic.tag" class="tag primary">
-            {{ topic.label || topicLabels.get(topic.tag) || topic.tag }}
-          </span>
-          <span v-if="!analysis.topics.length" class="meta">未识别</span>
-        </div>
-        <div class="tag-line">
-          <span class="tag-label">失分类型</span>
-          <span v-for="tag in analysis.lossTags" :key="tag.tag" class="tag danger">
-            {{ tag.label || lossLabels.get(tag.tag) || tag.tag }}
-          </span>
-          <span v-if="!analysis.lossTags.length" class="meta">未识别</span>
+        <div class="analysis-tags">
+          <div class="tag-line">
+            <span class="tag-label">知识点</span>
+            <span v-for="topic in analysis.topics" :key="topic.tag" class="tag primary">
+              {{ topic.label || topicLabels.get(topic.tag) || topic.tag }}
+            </span>
+            <span v-if="!analysis.topics.length" class="meta">未识别</span>
+          </div>
+          <div class="tag-line">
+            <span class="tag-label">失分类型</span>
+            <span v-for="tag in analysis.lossTags" :key="tag.tag" class="tag danger">
+              {{ tag.label || lossLabels.get(tag.tag) || tag.tag }}
+            </span>
+            <span v-if="!analysis.lossTags.length" class="meta">未识别</span>
+          </div>
         </div>
 
         <div class="questions">
@@ -530,50 +536,57 @@ onBeforeUnmount(stopPolling)
               <span v-if="question.score != null" class="tag warning">{{ question.score }} 分</span>
             </div>
             <p v-if="question.answerSummary" class="q-text">
-              <span class="q-label">回答摘要</span>{{ question.answerSummary }}
+              <span class="q-label">回答摘要</span>
+              <span class="q-value">{{ question.answerSummary }}</span>
             </p>
             <p v-if="question.feedback" class="q-text">
-              <span class="q-label">点评</span>{{ question.feedback }}
+              <span class="q-label">点评</span>
+              <span class="q-value">{{ question.feedback }}</span>
             </p>
             <p v-if="question.evidence" class="q-text evidence">
-              <span class="q-label">证据</span>{{ question.evidence }}
+              <span class="q-label">证据</span>
+              <span class="q-value">{{ question.evidence }}</span>
             </p>
             <p v-if="question.topics?.length" class="q-text">
-              <span class="q-label">知识点</span>{{ tagText(question.topics, topicLabels) }}
+              <span class="q-label">知识点</span>
+              <span class="q-value">{{ tagText(question.topics, topicLabels) }}</span>
             </p>
             <p v-if="question.lossTags?.length" class="q-text">
-              <span class="q-label">失分</span>{{ tagText(question.lossTags, lossLabels) }}
+              <span class="q-label">失分</span>
+              <span class="q-value">{{ tagText(question.lossTags, lossLabels) }}</span>
             </p>
-            <p v-if="question.referenceAnswer" class="q-text">
-              <span class="q-label">参考回答</span>{{ question.referenceAnswer }}
+            <p v-if="question.referenceAnswer" class="q-text reference">
+              <span class="q-label">参考回答</span>
+              <span class="q-value">{{ question.referenceAnswer }}</span>
             </p>
           </article>
         </div>
 
         <div class="summary-edit">
-          <label>
-            整体总结
-            <textarea v-model="summaryDraft.overall" rows="3" maxlength="4000" />
+          <h4 class="sub-title">总结修正</h4>
+          <label class="field">
+            <span class="field-label">整体总结</span>
+            <textarea v-model="summaryDraft.overall" class="textarea" rows="3" maxlength="4000" />
           </label>
           <div class="summary-grid">
-            <label>
-              优势（每行一条）
-              <textarea v-model="summaryDraft.strengths" rows="3" />
+            <label class="field">
+              <span class="field-label">优势（每行一条）</span>
+              <textarea v-model="summaryDraft.strengths" class="textarea" rows="3" />
             </label>
-            <label>
-              待改进（每行一条）
-              <textarea v-model="summaryDraft.improvements" rows="3" />
+            <label class="field">
+              <span class="field-label">待改进（每行一条）</span>
+              <textarea v-model="summaryDraft.improvements" class="textarea" rows="3" />
             </label>
-            <label>
-              下一步准备（每行一条）
-              <textarea v-model="summaryDraft.nextPreparation" rows="3" />
+            <label class="field">
+              <span class="field-label">下一步准备（每行一条）</span>
+              <textarea v-model="summaryDraft.nextPreparation" class="textarea" rows="3" />
             </label>
           </div>
         </div>
 
         <div class="action-editor">
-          <div class="card-head">
-            <h4>改进行动（确认时同步，最多 3 条）</h4>
+          <div class="card-head sub-head">
+            <h4 class="sub-title">改进行动（确认时同步，最多 3 条）</h4>
             <button type="button" class="link" @click="addAction">+ 添加一条</button>
           </div>
           <div v-for="(action, index) in actionDrafts" :key="index" class="action-row">
@@ -583,23 +596,29 @@ onBeforeUnmount(stopPolling)
             </div>
             <label class="field">
               <span class="field-label">行动内容</span>
-              <textarea v-model="action.action" rows="2" maxlength="500" placeholder="具体、可执行的改进动作" />
+              <textarea
+                v-model="action.action"
+                class="textarea"
+                rows="2"
+                maxlength="500"
+                placeholder="具体、可执行的改进动作"
+              />
             </label>
             <div class="action-meta">
               <label class="field category">
                 <span class="field-label">分类</span>
-                <input v-model="action.category" maxlength="64" placeholder="知识点补强 / 表达结构" />
+                <input v-model="action.category" class="input" maxlength="64" placeholder="知识点补强 / 表达结构" />
               </label>
               <label class="field reason">
                 <span class="field-label">依据 / 原因（可选）</span>
-                <input v-model="action.reason" maxlength="1000" placeholder="为什么需要这条行动" />
+                <input v-model="action.reason" class="input" maxlength="1000" placeholder="为什么需要这条行动" />
               </label>
             </div>
           </div>
           <p v-if="!actionDrafts.length" class="hint">暂无行动；可添加后确认。</p>
         </div>
 
-        <div class="actions">
+        <div class="actions card-actions">
           <button type="button" class="btn primary" :disabled="busy" @click="saveAnalysis(true)">
             {{ detail.confirmed ? '更新并重新确认' : '确认分析并生成行动' }}
           </button>
@@ -631,38 +650,42 @@ onBeforeUnmount(stopPolling)
 
 <style scoped>
 .page {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-5);
+  gap: 24px;
 }
 
-.audio-meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
+.detail-head {
+  align-items: flex-start;
+}
+
+.head-main {
+  min-width: 0;
 }
 
 .back {
+  display: inline-block;
   color: var(--text-3);
   font-size: var(--fs-sm);
+  font-weight: 500;
   text-decoration: none;
+  transition: color var(--dur-1) var(--ease);
 }
 
 .back:hover {
-  color: var(--primary);
+  color: var(--text);
 }
 
 .title {
-  margin: var(--space-2) 0 0;
-  font-size: var(--fs-h1);
+  margin: 8px 0 0;
+  color: var(--text);
 }
 
 .sub {
-  margin-left: var(--space-2);
+  margin-left: 12px;
   color: var(--text-3);
+  font-family: var(--font-sans);
   font-size: var(--fs-sm);
   font-weight: 400;
+  letter-spacing: 0;
 }
 
 .head-actions,
@@ -677,51 +700,28 @@ onBeforeUnmount(stopPolling)
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-3);
+  gap: 10px 14px;
 }
 
 .result-field {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   color: var(--text-3);
   font-size: var(--fs-sm);
 }
 
-.result-field select {
+.result-field .result-select {
+  width: auto;
   height: 32px;
-  padding: 0 var(--space-2);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-btn);
-  background: var(--surface);
-  color: var(--text);
-  font-family: var(--font-sans);
-  font-size: var(--fs-sm);
+  padding: 0 10px;
 }
 
-.card textarea,
-.card input {
-  width: 100%;
-  box-sizing: border-box;
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-btn);
-  background: var(--surface);
-  color: var(--text);
-  font-family: var(--font-sans);
-  font-size: var(--fs-sm);
-}
-
-.card textarea {
-  resize: vertical;
-  line-height: 1.6;
-}
-
-.card textarea:focus-visible,
-.card input:focus-visible {
-  outline: 1px solid var(--primary);
-  outline-offset: 0;
-  box-shadow: 0 0 0 3px var(--primary-soft);
+.audio-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
 }
 
 .hint,
@@ -729,6 +729,24 @@ onBeforeUnmount(stopPolling)
   margin: 0;
   color: var(--text-3);
   font-size: var(--fs-sm);
+  line-height: 1.6;
+}
+
+/* 转写是长文阅读区：放大到正文字号与舒展行高 */
+.transcript {
+  font-size: var(--fs-body);
+  line-height: 1.75;
+}
+
+.inline-actions {
+  margin-top: var(--space-3);
+}
+
+.analysis-tags {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 16px;
 }
 
 .tag-line {
@@ -740,93 +758,124 @@ onBeforeUnmount(stopPolling)
 
 .tag-label {
   color: var(--text-3);
-  font-size: var(--fs-overline);
+  font-size: var(--fs-sm);
   font-weight: 500;
-  letter-spacing: 0.06em;
 }
 
+/* ---------- 逐题分析：编辑式分段，不套卡片 ---------- */
 .questions {
   display: flex;
   flex-direction: column;
+  margin-top: 18px;
+  border-top: 1px solid var(--border-strong);
 }
 
-/* 逐题分析不再套小卡片，用墨线分隔 */
 .question {
-  padding: var(--space-3) 0;
-  border-top: 1px solid var(--border);
+  padding: 20px 0;
+  border-bottom: 1px solid var(--border);
 }
 
-.questions .question:first-child {
-  border-top: none;
-  padding-top: 0;
+.question:last-child {
+  padding-bottom: 4px;
+  border-bottom: none;
 }
 
 .question-head {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: var(--space-2);
-  font-size: 13.5px;
+  gap: var(--space-3);
+}
+
+.question-head strong {
+  color: var(--text);
+  font-family: var(--font-serif);
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.55;
+  letter-spacing: -0.01em;
 }
 
 .q-text {
-  margin: 6px 0 0;
-  max-width: var(--measure-read);
-  color: var(--text-2);
-  font-size: var(--fs-sm);
-  line-height: 1.6;
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  gap: 10px;
+  margin: 8px 0 0;
+  max-width: 960px;
 }
 
 .q-label {
-  margin-right: 6px;
   color: var(--text-3);
-  font-size: var(--fs-xs);
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  line-height: 1.75;
 }
 
-.evidence {
-  color: var(--text-3);
+.q-value {
+  color: var(--text-2);
+  font-size: var(--fs-body);
+  line-height: 1.7;
+}
+
+/* 证据是转写原文摘录：宋体引用 + 左侧墨线 */
+.q-text.evidence .q-value {
+  padding-left: 12px;
+  border-left: 2px solid var(--border-strong);
+  color: var(--text);
+  font-family: var(--font-serif);
+  font-size: 15px;
+  line-height: 1.8;
+}
+
+/* 参考回答用浅纸面块提出来 */
+.q-text.reference {
+  padding: 12px 14px;
+  border-radius: var(--radius-btn);
+  background: var(--surface-muted);
 }
 
 .summary-edit {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: 12px;
+  margin-top: 24px;
+  padding-top: 20px;
+  border-top: 1px solid var(--border-strong);
 }
 
-.summary-edit label {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  color: var(--text-3);
-  font-size: var(--fs-overline);
-  font-weight: 500;
-  letter-spacing: 0.04em;
+.sub-title {
+  margin: 0;
+  color: var(--text);
+  font-size: var(--fs-body);
+  font-weight: 600;
+  letter-spacing: 0;
 }
 
 .summary-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--space-3);
 }
 
 .action-editor {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: 12px;
+  margin-top: 20px;
+  padding-top: 20px;
+  border-top: 1px solid var(--border-strong);
 }
 
-.action-editor h4 {
-  margin: 0;
-  font-size: var(--fs-body);
-  font-weight: 600;
+.sub-head {
+  margin-bottom: 0;
+  align-items: baseline;
 }
 
-/* 可编辑行动行用浅底通栏，不画第二层卡片边框 */
 .action-row {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
-  padding: var(--space-3) var(--space-4);
+  gap: 10px;
+  padding: 14px 16px;
   border-radius: var(--radius-btn);
   background: var(--surface-muted);
 }
@@ -840,22 +889,8 @@ onBeforeUnmount(stopPolling)
 
 .action-index {
   color: var(--text-3);
-  font-size: var(--fs-overline);
+  font-size: var(--fs-sm);
   font-weight: 500;
-  letter-spacing: 0.06em;
-}
-
-.field {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.field-label {
-  color: var(--text-3);
-  font-size: var(--fs-overline);
-  font-weight: 500;
-  letter-spacing: 0.04em;
 }
 
 .action-meta {
@@ -873,6 +908,12 @@ onBeforeUnmount(stopPolling)
   flex: 1 1 260px;
 }
 
+.card-actions {
+  margin-top: 22px;
+  padding-top: 18px;
+  border-top: 1px solid var(--border);
+}
+
 .action-list {
   display: flex;
   flex-direction: column;
@@ -886,18 +927,26 @@ onBeforeUnmount(stopPolling)
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-3);
-  padding: var(--space-3) 0;
+  padding: 12px 0;
   border-top: 1px solid var(--border);
   font-size: var(--fs-sm);
 }
 
 .action-item:first-child {
-  border-top: none;
   padding-top: 0;
+  border-top: none;
+}
+
+.action-item:last-child {
+  padding-bottom: 0;
 }
 
 .action-text {
   flex: 1 1 220px;
+  color: var(--text);
+  font-size: var(--fs-body);
+  font-weight: 500;
+  line-height: 1.6;
 }
 
 .skeleton-row {
