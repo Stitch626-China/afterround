@@ -265,7 +265,8 @@ public class OpenAiCompatibleClient implements LlmClient {
                 return node;
             }
             if (message.toolCalls() != null && !message.toolCalls().isEmpty()) {
-                node.put("content", text);
+                // 无前置说明文本时按协议传 null（而非空串），兼容更严格的 OpenAI 实现
+                node.put("content", message.content());
                 node.put("tool_calls", message.toolCalls().stream().map(call -> {
                     Map<String, Object> function = new LinkedHashMap<>();
                     function.put("name", call.name());

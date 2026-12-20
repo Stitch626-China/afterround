@@ -185,6 +185,7 @@ class OpenAiCompatibleClientTest {
 
         assertThat(LAST_BODY.get())
                 .contains("\"role\":\"assistant\"")
+                .contains("\"content\":null")
                 .contains("\"tool_calls\":[{\"id\":\"call_1\",\"type\":\"function\",\"function\":{\"name\":\"list_resumes\",\"arguments\":\"{}\"}}]")
                 .contains("\"role\":\"tool\"")
                 .contains("\"tool_call_id\":\"call_1\"");

@@ -98,6 +98,11 @@ public class JobChatTools {
         }
 
         @Override
+        public JsonNode normalize(JsonNode args) {
+            return ChatToolSupport.toNode(parse(args));
+        }
+
+        @Override
         public Object execute(JsonNode args) {
             Params params = parse(args);
             PageResult<JobPositionListItemResponse> result = positionService.page(
@@ -165,6 +170,11 @@ public class JobChatTools {
         @Override
         public void validate(JsonNode args) {
             parse(args);
+        }
+
+        @Override
+        public JsonNode normalize(JsonNode args) {
+            return ChatToolSupport.toNode(parse(args));
         }
 
         @Override
@@ -247,6 +257,11 @@ public class JobChatTools {
         @Override
         public void validate(JsonNode args) {
             parse(args);
+        }
+
+        @Override
+        public JsonNode normalize(JsonNode args) {
+            return ChatToolSupport.toNode(parse(args));
         }
 
         @Override

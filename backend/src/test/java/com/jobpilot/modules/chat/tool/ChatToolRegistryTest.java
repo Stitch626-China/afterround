@@ -67,8 +67,6 @@ class ChatToolRegistryTest {
         assertThat(registry.definitions()).extracting(ToolDefinition::name).containsExactly(
                 "list_resumes", "get_resume", "list_job_positions", "get_job_position", "list_job_matches",
                 "list_review_sessions", "get_review_session", "list_improvement_actions");
-        assertThat(registry.labelOf("get_review_session")).isEqualTo("复盘");
-        assertThat(registry.labelOf("not_exists")).isEqualTo("业务数据");
         assertThat(registry.find("not_exists")).isNull();
         assertThat(registry.definitions().get(0).parameters()).containsEntry("additionalProperties", false);
     }
@@ -188,11 +186,31 @@ class ChatToolRegistryTest {
         assertThatThrownBy(() -> tools.getResumeTool().validate(args("{\"resumeId\":0}")))
                 .isInstanceOf(ToolArgumentException.class)
                 .hasMessageContaining("正整数");
+        assertThatThrownBy(() -> tools.listResumesTool().validate(args("{\"page\":4294967297}")))
+                .isInstanceOf(ToolArgumentException.class)
+                .hasMessageContaining("page");
+        assertThatThrownBy(() -> tools.getResumeTool().validate(args("{\"resumeId\":9223372036854775808}")))
+                .isInstanceOf(ToolArgumentException.class)
+                .hasMessageContaining("resumeId");
         assertThatThrownBy(() -> ChatToolSupport.parseArguments("not-json"))
                 .isInstanceOf(ToolArgumentException.class);
         assertThatThrownBy(() -> ChatToolSupport.parseArguments("[1,2]"))
                 .isInstanceOf(ToolArgumentException.class)
                 .hasMessageContaining("JSON 对象");
         assertThat(ChatToolSupport.errorJson("E", "M")).contains("\"error\":\"E\"");
+    }
+
+    @Test
+    void normalizedArgumentsMapEquivalentDefaultsAndWhitespaceToSameKey() {
+        ResumeChatTools resumes = new ResumeChatTools(mock(ResumeService.class), mock(ResumeAnalysisService.class));
+        ChatTool listResumes = resumes.listResumesTool();
+        assertThat(ChatToolSupport.canonical(listResumes.normalize(args("{}"))))
+                .isEqualTo(ChatToolSupport.canonical(listResumes.normalize(args("{\"page\":1,\"size\":5}"))));
+
+        ReviewChatTools reviews = new ReviewChatTools(mock(ReviewSessionService.class),
+                mock(ImprovementActionService.class));
+        ChatTool listReviews = reviews.listReviewSessionsTool();
+        assertThat(ChatToolSupport.canonical(listReviews.normalize(args("{\"keyword\":\" 复盘 \"}"))))
+                .isEqualTo(ChatToolSupport.canonical(listReviews.normalize(args("{\"keyword\":\"复盘\"}"))));
     }
 }

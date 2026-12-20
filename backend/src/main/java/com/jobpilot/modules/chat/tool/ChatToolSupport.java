@@ -43,7 +43,7 @@ public final class ChatToolSupport {
         if (node == null) {
             return defaultValue;
         }
-        if (!node.isIntegralNumber()) {
+        if (!node.isIntegralNumber() || !node.canConvertToInt()) {
             throw new ToolArgumentException(name + " 必须是整数");
         }
         int value = node.asInt();
@@ -111,6 +111,31 @@ public final class ChatToolSupport {
             return MAPPER.writeValueAsString(value);
         } catch (Exception ex) {
             throw new IllegalStateException("工具结果序列化失败", ex);
+        }
+    }
+
+    /** 对象转为 JsonNode（用于工具参数归一化等场景）。 */
+    public static JsonNode toNode(Object value) {
+        return MAPPER.valueToTree(value);
+    }
+
+    /**
+     * 结果超过上限时生成合法 JSON 的截断包装：保留原始 JSON 前缀作为 partial 并标注 truncated，
+     * 避免单条详情类工具因结果过长而永远失败。
+     */
+    public static String truncatedJson(String json, int maxChars) {
+        String raw = json == null ? "" : json;
+        int keep = Math.max(0, Math.min(raw.length(), maxChars - 200));
+        while (true) {
+            Map<String, Object> body = new LinkedHashMap<>();
+            body.put("truncated", true);
+            body.put("message", "查询结果过长，已截断，仅保留前部内容；请基于已有数据回答");
+            body.put("partial", raw.substring(0, keep));
+            String out = toJson(body);
+            if (out.length() <= maxChars || keep == 0) {
+                return out;
+            }
+            keep = Math.max(0, keep - Math.max(1, out.length() - maxChars));
         }
     }
 
@@ -210,7 +235,7 @@ public final class ChatToolSupport {
     }
 
     private static long positiveLong(JsonNode node, String name) {
-        if (!node.isIntegralNumber()) {
+        if (!node.isIntegralNumber() || !node.canConvertToLong()) {
             throw new ToolArgumentException(name + " 必须是正整数");
         }
         long value = node.asLong();

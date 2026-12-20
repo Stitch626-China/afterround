@@ -19,7 +19,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
-import java.util.function.IntFunction;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.jobpilot.LambdaCacheSupport;
@@ -40,6 +39,7 @@ import com.jobpilot.modules.chat.mapper.ChatSessionMapper;
 import com.jobpilot.modules.chat.prompt.ChatPromptFactory;
 import com.jobpilot.modules.chat.tool.ChatTool;
 import com.jobpilot.modules.chat.tool.ChatToolRegistry;
+import com.jobpilot.modules.chat.tool.ChatToolSupport;
 import com.jobpilot.modules.chat.tool.ToolArgumentException;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -112,6 +112,11 @@ class ChatMessageServiceToolTest {
             if (!args.hasNonNull("q")) {
                 throw new ToolArgumentException("q 不能为空");
             }
+        }
+
+        @Override
+        public JsonNode normalize(JsonNode args) {
+            return ChatToolSupport.toNode(Map.of("q", args.path("q").asText().trim()));
         }
 
         @Override
@@ -252,6 +257,73 @@ class ChatMessageServiceToolTest {
         assertThat(secondRequest).extracting(ChatMessage::role)
                 .containsExactly("system", "user", "assistant", "tool", "tool");
         assertThat(secondRequest.get(4).content()).contains("DUPLICATE_TOOL_CALL");
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void equivalentToolCallsWithWhitespaceUseCache() {
+        TestTool tool = new TestTool("test_tool", false);
+        Harness h = new Harness(tool);
+        when(h.client.stream(anyString(), anyList(), anyList())).thenReturn(
+                Flux.just(toolChunk(null, 10,
+                        delta(0, "call_1", "test_tool", "{\"q\":\"x\"}"),
+                        delta(1, "call_2", "test_tool", "{\"q\":\" x \"}"))),
+                Flux.just(finalChunk("完成", 20)));
+
+        List<ChatStreamEvent> events = h.run();
+
+        assertThat(events).extracting(ChatStreamEvent::type)
+                .containsExactly("tool_start", "tool_end", "delta", "done");
+        assertThat(tool.executions).isEqualTo(1);
+        ArgumentCaptor<List<ChatMessage>> captor = ArgumentCaptor.forClass(List.class);
+        verify(h.client, times(2)).stream(eq("m"), captor.capture(), anyList());
+        assertThat(captor.getAllValues().get(1).get(4).content()).contains("DUPLICATE_TOOL_CALL");
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void oversizedToolResultIsTruncatedInsteadOfFailing() {
+        ChatTool huge = new ChatTool() {
+            @Override
+            public String name() {
+                return "huge_tool";
+            }
+
+            @Override
+            public String label() {
+                return "测试";
+            }
+
+            @Override
+            public String description() {
+                return "返回超长结果";
+            }
+
+            @Override
+            public Map<String, Object> parameters() {
+                return Map.of("type", "object");
+            }
+
+            @Override
+            public Object execute(JsonNode args) {
+                return Map.of("text", "x".repeat(20000));
+            }
+        };
+        Harness h = new Harness(huge);
+        when(h.client.stream(anyString(), anyList(), anyList())).thenReturn(
+                Flux.just(toolChunk(null, 10, delta(0, "call_1", "huge_tool", "{}"))),
+                Flux.just(finalChunk("已基于部分结果回答", 20)));
+
+        List<ChatStreamEvent> events = h.run();
+
+        assertThat(events).extracting(ChatStreamEvent::type)
+                .containsExactly("tool_start", "tool_end", "delta", "done");
+        ArgumentCaptor<List<ChatMessage>> captor = ArgumentCaptor.forClass(List.class);
+        verify(h.client, times(2)).stream(eq("m"), captor.capture(), anyList());
+        String toolMessage = captor.getAllValues().get(1).get(3).content();
+        assertThat(toolMessage).contains("\"truncated\":true").contains("xxxx").contains("已截断");
+        assertThat(toolMessage.length()).isLessThanOrEqualTo(12000);
+        assertThat(h.inserted().get(1).getContent()).isEqualTo("已基于部分结果回答");
     }
 
     @Test

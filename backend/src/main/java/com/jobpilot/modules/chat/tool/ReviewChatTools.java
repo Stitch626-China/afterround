@@ -104,6 +104,11 @@ public class ReviewChatTools {
         }
 
         @Override
+        public JsonNode normalize(JsonNode args) {
+            return ChatToolSupport.toNode(parse(args));
+        }
+
+        @Override
         public Object execute(JsonNode args) {
             Params params = parse(args);
             PageResult<ReviewSessionListItemResponse> result = reviewService.page(
@@ -171,6 +176,11 @@ public class ReviewChatTools {
         @Override
         public void validate(JsonNode args) {
             parse(args);
+        }
+
+        @Override
+        public JsonNode normalize(JsonNode args) {
+            return ChatToolSupport.toNode(parse(args));
         }
 
         @Override
@@ -319,6 +329,11 @@ public class ReviewChatTools {
         @Override
         public void validate(JsonNode args) {
             parse(args);
+        }
+
+        @Override
+        public JsonNode normalize(JsonNode args) {
+            return ChatToolSupport.toNode(parse(args));
         }
 
         @Override

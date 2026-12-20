@@ -12,8 +12,6 @@ import org.springframework.stereotype.Component;
 @Component
 public class ChatToolRegistry {
 
-    private static final String DEFAULT_LABEL = "业务数据";
-
     private final Map<String, ChatTool> byName;
 
     public ChatToolRegistry(List<ChatTool> tools) {
@@ -34,11 +32,6 @@ public class ChatToolRegistry {
 
     public ChatTool find(String name) {
         return name == null ? null : byName.get(name);
-    }
-
-    public String labelOf(String name) {
-        ChatTool tool = find(name);
-        return tool == null ? DEFAULT_LABEL : tool.label();
     }
 
     public int size() {

@@ -189,9 +189,6 @@ public class ChatMessageService {
         if (chunk.completionTokens() != null) {
             round.completionTokens = chunk.completionTokens();
         }
-        if (chunk.finishReason() != null) {
-            round.finishReason = chunk.finishReason();
-        }
         if (withTools && chunk.toolCalls() != null) {
             chunk.toolCalls().forEach(accumulator::add);
         }
@@ -215,7 +212,9 @@ public class ChatMessageService {
             return Flux.empty();
         }
         run.toolRounds++;
-        run.working.add(ChatMessage.assistantToolCalls(toolCalls, round.content.toString()));
+        // 无前置说明文本时 content 传 null（而非空串），兼容更严格的 OpenAI 实现
+        String preface = round.content.length() == 0 ? null : round.content.toString();
+        run.working.add(ChatMessage.assistantToolCalls(toolCalls, preface));
         Flux<ChatStreamEvent> toolFlux = Flux.empty();
         for (int index = 0; index < toolCalls.size(); index++) {
             toolFlux = toolFlux.concatWith(executeToolCall(run, toolCalls.get(index), index));
@@ -256,7 +255,7 @@ public class ChatMessageService {
                         ChatToolSupport.errorJson("INVALID_ARGUMENTS", ex.getMessage())));
                 return Flux.empty();
             }
-            String cacheKey = tool.name() + "|" + ChatToolSupport.canonical(args);
+            String cacheKey = tool.name() + "|" + ChatToolSupport.canonical(tool.normalize(args));
             if (run.successCache.containsKey(cacheKey)) {
                 run.working.add(ChatMessage.tool(call.id(), ChatToolSupport.errorJson(
                         "DUPLICATE_TOOL_CALL", "该查询已执行过，请基于已有结果回答或更换参数")));
@@ -287,8 +286,16 @@ public class ChatMessageService {
             Object result = tool.execute(args);
             String json = ChatToolSupport.toJson(result);
             if (json.length() > toolResultMaxChars) {
-                String message = "查询结果过长，请缩小查询范围后重试";
-                return new ToolOutcome(false, ChatToolSupport.truncatedErrorJson("RESULT_TOO_LARGE", message), message);
+                // 单条详情类工具无法通过参数收窄，超长时保留前部内容并标注 truncated，避免持续失败
+                String truncated = ChatToolSupport.truncatedJson(json, toolResultMaxChars);
+                if (run.totalResultChars + truncated.length() > toolTotalResultMaxChars) {
+                    String message = "本次查询结果总量已达上限，请基于已有结果回答";
+                    return new ToolOutcome(false,
+                            ChatToolSupport.truncatedErrorJson("RESULT_BUDGET_EXCEEDED", message), message);
+                }
+                run.totalResultChars += truncated.length();
+                run.successCache.put(cacheKey, truncated);
+                return new ToolOutcome(true, truncated, null);
             }
             if (run.totalResultChars + json.length() > toolTotalResultMaxChars) {
                 String message = "本次查询结果总量已达上限，请基于已有结果回答";
@@ -459,7 +466,6 @@ public class ChatMessageService {
         private String model;
         private final long startNanos;
         private final StringBuilder content = new StringBuilder();
-        private String finishReason;
         private Integer totalTokens;
         private Integer promptTokens;
         private Integer completionTokens;

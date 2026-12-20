@@ -110,6 +110,24 @@ test('模型对话：模型不支持工具时展示降级提示并正常回答',
   await expect(page.getByText('空闲')).toBeVisible()
 })
 
+test('模型对话：工具查询失败时展示用户可见提示并继续回答', async ({ page }) => {
+  await mockSingleChat(
+    page,
+    'data: {"type":"tool_start","toolLabel":"复盘"}\n\n'
+      + 'data: {"type":"tool_error","toolLabel":"复盘","message":"记录不存在"}\n\n'
+      + 'data: {"type":"delta","content":"查询失败，无法读取该复盘。"}\n\n'
+      + 'data: {"type":"done","messageId":2,"providerKey":"fake","model":"m"}\n\n',
+    '查询失败，无法读取该复盘。',
+  )
+
+  await page.goto('/chat')
+  await page.getByPlaceholder('输入问题，Enter 发送，Shift + Enter 换行').fill('帮我看看复盘')
+  await page.getByRole('button', { name: '发送' }).click()
+  await expect(page.locator('.banner.warning').filter({ hasText: '复盘查询失败：记录不存在' })).toBeVisible()
+  await expect(page.getByText('查询失败，无法读取该复盘。', { exact: true })).toBeVisible()
+  await expect(page.getByText('空闲')).toBeVisible()
+})
+
 test('上传简历后留在列表并显示待分析入口', async ({ page }) => {
   let uploaded = false
   const item = {

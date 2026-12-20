@@ -25,6 +25,13 @@ public interface ChatTool {
     default void validate(JsonNode args) {
     }
 
+    /**
+     * 归一化参数（补默认值、去首尾空白等），仅用于重复调用判定；调用前已通过 {@link #validate}。
+     */
+    default JsonNode normalize(JsonNode args) {
+        return args;
+    }
+
     /** 执行只读查询，返回可序列化为 JSON 的对象。 */
     Object execute(JsonNode args);
 }

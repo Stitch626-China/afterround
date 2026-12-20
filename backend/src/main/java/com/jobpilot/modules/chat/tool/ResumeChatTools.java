@@ -83,6 +83,11 @@ public class ResumeChatTools {
         }
 
         @Override
+        public JsonNode normalize(JsonNode args) {
+            return ChatToolSupport.toNode(parse(args));
+        }
+
+        @Override
         public Object execute(JsonNode args) {
             Params params = parse(args);
             PageResult<ResumeListItemResponse> result = resumeService.page(params.page(), params.size());
@@ -143,6 +148,11 @@ public class ResumeChatTools {
         @Override
         public void validate(JsonNode args) {
             parse(args);
+        }
+
+        @Override
+        public JsonNode normalize(JsonNode args) {
+            return ChatToolSupport.toNode(parse(args));
         }
 
         @Override

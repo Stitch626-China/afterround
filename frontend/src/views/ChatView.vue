@@ -43,6 +43,7 @@ const busy = ref(false)
 const error = ref('')
 const notice = ref('')
 const toolStatus = ref('')
+const toolError = ref('')
 const fallbackNotice = ref('')
 const messageBox = ref<HTMLElement | null>(null)
 const modelPicker = ref<HTMLElement | null>(null)
@@ -267,6 +268,7 @@ function cancelStream(): void {
   streaming.value = false
   draft.value = ''
   toolStatus.value = ''
+  toolError.value = ''
   fallbackNotice.value = ''
 }
 
@@ -341,6 +343,7 @@ async function send(): Promise<void> {
   input.value = ''
   draft.value = ''
   toolStatus.value = ''
+  toolError.value = ''
   fallbackNotice.value = ''
   streaming.value = true
   session.value.status = 'PROCESSING'
@@ -367,8 +370,13 @@ async function send(): Promise<void> {
       } else if (event.type === 'tool_start') {
         toolStatus.value = `正在查询${event.toolLabel || '业务数据'}…`
         void scrollToBottom()
-      } else if (event.type === 'tool_end' || event.type === 'tool_error') {
+      } else if (event.type === 'tool_end') {
         toolStatus.value = ''
+        void scrollToBottom()
+      } else if (event.type === 'tool_error') {
+        toolStatus.value = ''
+        const label = event.toolLabel || '业务数据'
+        toolError.value = event.message ? `${label}查询失败：${event.message}` : `${label}查询失败，已继续回答`
         void scrollToBottom()
       } else if (event.type === 'fallback') {
         toolStatus.value = ''
@@ -525,6 +533,7 @@ onBeforeUnmount(() => {
 
         <div v-if="error" class="banner danger">{{ error }}</div>
         <div v-else-if="notice" class="banner success">{{ notice }}</div>
+        <div v-if="toolError && !error" class="banner warning">{{ toolError }}</div>
         <div v-if="fallbackNotice && !error" class="banner warning">{{ fallbackNotice }}</div>
         <div v-if="!providers.length" class="banner warning">
           还没有配置模型服务商，请先在左下角「设置 → 模型服务」中新增并设置全局默认。
@@ -566,7 +575,7 @@ onBeforeUnmount(() => {
             <p v-if="message.llmModel" class="meta">{{ message.llmProvider }} · {{ message.llmModel }}</p>
           </article>
           <article v-if="streaming" class="message assistant streaming">
-            <p class="content">{{ draft || toolStatus || '…' }}<span v-if="draft" class="caret" aria-hidden="true" /></p>
+            <p class="content">{{ draft || '…' }}<span v-if="draft" class="caret" aria-hidden="true" /></p>
             <p class="meta">{{ toolStatus || '生成中' }}</p>
           </article>
         </div>
