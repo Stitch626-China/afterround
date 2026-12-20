@@ -2,7 +2,7 @@ openapi: 3.1.0
 
 info:
   title: 面后（AfterRound）API
-  version: 1.28.0
+  version: 1.29.0
   description: |
     **本文件是接口的唯一真实源。**
 
@@ -51,14 +51,17 @@ info:
     - **1.27.1（结项修订）**：仅修订契约描述，补齐已实现状态与端点数；端点与 schema 不变。
     - **1.28.0（岗位与公司资料增强）**：JD 导入新增可选 `companyImages`（公司介绍截图，与岗位截图分开）；
       公司增加业务主体 / 行业 / 企业性质；岗位详情增加任职要求与公司资料，岗位更新支持任职要求。
+    - **1.29.0（数据与本地存储概览）**：新增 `GET /api/system/storage`，只读聚合各业务表记录条数与
+      `STORAGE_ROOT` 下上传文件 / 音频的文件数与占用字节；单条 SQL 统计、只扫描三个已知目录的常规文件元信息，
+      不读取文件内容、不返回绝对路径、不修改数据。
     - 场景枚举 `LlmScene` 一次性定义全部 7 个场景（含 M2 未落地的预留项），避免后续扩展改动枚举。
       JD 结构化解析与简历对比总结未列入枚举，使用全局默认，不参与场景级绑定。
 
     ## 实现状态标记
-    全部 110 个端点已实现，后端 `ContractCoverageTest` 对「契约端点 = 实际控制器端点」做双向全等校验。
+    全部 111 个端点已实现，后端 `ContractCoverageTest` 对「契约端点 = 实际控制器端点」做双向全等校验。
     后续新增路径可先用路径级 `x-implemented: false` 标记「已定义、待实现」，
     实现完成后删除标记即自动纳入双向全等校验，无需维护例外清单。
-    产品版本 1.1.0 对应本契约 1.27.1；1.28.0 为后续迭代契约，端点数量不变。
+    产品版本 1.1.0 对应本契约 1.27.1；1.28.0 为后续迭代契约；1.29.0 新增本地数据与存储概览端点（110 → 111）。
 
     ## 错误码补充（M2）
     - `40906` 公司名称已存在（`companies.name` UNIQUE）
@@ -122,6 +125,8 @@ tags:
     description: 改进行动的状态与验证（F5）。
   - name: 复盘词表
     description: 知识点、失分类型与评分维度的受控词表，保证跨场可比。
+  - name: 系统与存储
+    description: 本地数据与存储概览：只读统计业务记录条数与本地磁盘占用，不读取文件内容、不返回绝对路径。
 
 security: []
 
@@ -3335,6 +3340,27 @@ paths:
                 $ref: '#/components/schemas/ResultInsightsSummary'
         '400':
           $ref: '#/components/responses/BadRequest'
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+  /api/system/storage:
+    get:
+      tags: [系统与存储]
+      operationId: getStorageOverview
+      summary: 数据与本地存储概览
+      description: |
+        - 只读聚合本机数据：各业务表精确记录条数 + 本地磁盘 `STORAGE_ROOT` 下上传文件 / 音频的文件数与占用字节。
+        - 记录条数在单条 SQL 内完成（单次数据库往返），不做跨表 JOIN、不加载实体。
+        - 文件占用只扫描 `resumes` / `job-positions` / `reviews` 三个一级目录中的常规文件元信息：
+          不递归、不跟随符号链接、不读取文件内容；目录不存在或个别文件不可读时按 0 / 跳过处理，接口仍返回 200。
+        - 不返回绝对路径或文件名，不修改任何数据，不产生 LLM 调用。
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResultStorageOverview'
         '500':
           $ref: '#/components/responses/ServerError'
 
@@ -7351,6 +7377,88 @@ components:
           properties:
             data:
               $ref: '#/components/schemas/LlmUsageResponse'
+
+    # ---------- 数据与本地存储概览（1.29.0） ----------
+
+    StorageRecordGroup:
+      type: string
+      enum: [CAREER, REVIEW, MODEL]
+      description: 记录分组：求职档案 / 面试与复盘 / 模型与评测
+
+    StorageRecordCount:
+      type: object
+      required: [key, group, label, count]
+      properties:
+        key:
+          type: string
+          description: 数据表标识（稳定键，与表名一致，便于排查）
+          example: resumes
+        group:
+          $ref: '#/components/schemas/StorageRecordGroup'
+        label:
+          type: string
+          example: 简历
+        count:
+          type: integer
+          format: int64
+          example: 2
+
+    StorageFileCategory:
+      type: object
+      required: [key, label, fileCount, totalBytes]
+      properties:
+        key:
+          type: string
+          enum: [resumes, job-positions, reviews]
+          description: 存储子目录（相对 STORAGE_ROOT）
+        label:
+          type: string
+          example: 简历原文件
+        fileCount:
+          type: integer
+          example: 2
+        totalBytes:
+          type: integer
+          format: int64
+          example: 2540331
+
+    StorageFileUsage:
+      type: object
+      required: [totalFiles, totalBytes, categories]
+      properties:
+        totalFiles:
+          type: integer
+          example: 6
+        totalBytes:
+          type: integer
+          format: int64
+          example: 12345678
+        categories:
+          type: array
+          items:
+            $ref: '#/components/schemas/StorageFileCategory'
+
+    StorageOverviewResponse:
+      type: object
+      required: [generatedAt, records, files]
+      properties:
+        generatedAt:
+          type: string
+          format: date-time
+        records:
+          type: array
+          items:
+            $ref: '#/components/schemas/StorageRecordCount'
+        files:
+          $ref: '#/components/schemas/StorageFileUsage'
+
+    ResultStorageOverview:
+      allOf:
+        - $ref: '#/components/schemas/ResultVoid'
+        - type: object
+          properties:
+            data:
+              $ref: '#/components/schemas/StorageOverviewResponse'
 
     # ---------- 提示词工作台（1.22.0） ----------
 

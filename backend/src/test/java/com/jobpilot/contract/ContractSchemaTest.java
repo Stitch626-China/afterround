@@ -129,6 +129,7 @@ import com.jobpilot.modules.review.dto.TaxonomyItemResponse;
 import com.jobpilot.modules.review.dto.UpdateImprovementActionRequest;
 import com.jobpilot.modules.review.dto.UpdateInterviewEventRequest;
 import com.jobpilot.modules.review.dto.UpdateReviewSessionRequest;
+import com.jobpilot.modules.storage.dto.StorageOverviewResponse;
 import org.junit.jupiter.api.Test;
 import org.yaml.snakeyaml.Yaml;
 
@@ -182,7 +183,7 @@ class ContractSchemaTest {
             PromptImpactSuggestion.class, CreateEvalRunRequest.class,
             EvalRunCompare.class, EvalRunCompareSide.class, EvalCompareQuality.class,
             EvalCompareRegression.class, EvalCompareCost.class, EvalCompareLatency.class,
-            EvalCompareCase.class);
+            EvalCompareCase.class, StorageOverviewResponse.class);
 
     @Test
     @SuppressWarnings("unchecked")

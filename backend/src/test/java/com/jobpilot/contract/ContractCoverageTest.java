@@ -32,6 +32,7 @@ import com.jobpilot.modules.review.controller.ImprovementActionController;
 import com.jobpilot.modules.review.controller.InterviewEventController;
 import com.jobpilot.modules.review.controller.ReviewSessionController;
 import com.jobpilot.modules.review.controller.ReviewTaxonomyController;
+import com.jobpilot.modules.storage.controller.StorageController;
 import org.junit.jupiter.api.Test;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -66,8 +67,8 @@ class ContractCoverageTest {
         // 1.14.0 新增 1 个面试明细端点，1.15.0 新增 1 个公司合并端点，1.19.0 新增 1 个 AI 总结端点，
         // 1.20.0 新增 1 个 token 统计端点，1.21.0 新增 1 个复盘音频清理端点，
         // 1.22.0 新增 8 个提示词工作台端点，1.23.0 新增 5 个评测运行端点，
-        // 1.24.0 新增 4 个基线 / 对比端点，总数 93 -> 110
-        assertThat(all).hasSize(110);
+        // 1.24.0 新增 4 个基线 / 对比端点，总数 93 -> 110；1.29.0 新增 1 个数据与本地存储概览端点，总数 110 -> 111
+        assertThat(all).hasSize(111);
         // 实现不得出现契约外端点
         assertThat(all).containsAll(actual);
         // 已实现端点必须与契约中「未标记待实现」的部分双向一致；
@@ -104,7 +105,7 @@ class ContractCoverageTest {
                 OfferController.class, JobApplicationController.class, InterviewEventController.class,
                 ReviewSessionController.class, ImprovementActionController.class,
                 ReviewTaxonomyController.class, InsightsController.class, PromptController.class,
-                EvalController.class)) {
+                EvalController.class, StorageController.class)) {
             String base = controller.getAnnotation(RequestMapping.class).value()[0];
             for (Method method : controller.getDeclaredMethods()) {
                 for (Annotation annotation : method.getAnnotations()) {

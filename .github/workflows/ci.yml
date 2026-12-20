@@ -76,6 +76,7 @@ jobs:
             TEST-com.jobpilot.modules.M3cInsightsApiIntegrationTest.xml
             TEST-com.jobpilot.modules.eval.EvalApiIntegrationTest.xml
             TEST-com.jobpilot.modules.prompt.PromptApiIntegrationTest.xml
+            TEST-com.jobpilot.modules.StorageApiIntegrationTest.xml
           )
           for name in "${required[@]}"; do
             f="backend/target/surefire-reports/$name"

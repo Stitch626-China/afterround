@@ -57,8 +57,9 @@ test('一级导航只含业务主线，设置抽屉与主题切换可用', async
   await page.getByRole('button', { name: /Light/ }).click()
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
 
-  // 设置抽屉三个 Tab：模型服务 / 调用统计 / 外观；场景绑定与提示词在 LLM 工作台
+  // 设置抽屉四个 Tab：模型服务 / 调用统计 / 数据与本地存储 / 外观；场景绑定与提示词在 LLM 工作台
   await expect(page.getByRole('tab', { name: '调用统计', exact: true })).toBeVisible()
+  await expect(page.getByRole('tab', { name: '数据与本地存储', exact: true })).toBeVisible()
   await page.getByRole('tab', { name: '调用统计', exact: true }).click()
   await expect(page.getByText('近 30 天还没有模型调用记录', { exact: false })).toBeVisible()
   await expect(page.getByRole('button', { name: '场景绑定与提示词管理在 LLM 工作台', exact: true })).toBeVisible()
@@ -137,6 +138,72 @@ test('设置抽屉调用统计：汇总卡片、Token 图表（90 天按周聚�
   await page.locator('.bars .bar-col').last().hover()
   await expect(page.locator('.hover-info')).toContainText('12/14–12/20 · 10 次')
   await expect(page.locator('.hover-info')).toContainText('19,000 tokens')
+})
+
+test('设置抽屉数据与本地存储：记录条数、磁盘占用、刷新与错误提示', async ({ page }) => {
+  let requests = 0
+  let resumes = 2
+  let fail = false
+  await page.route('**/api/system/storage**', (route) => {
+    requests += 1
+    if (fail) {
+      return route.fulfill({ status: 500, json: { code: 50000, message: '统计暂时不可用', data: null } })
+    }
+    return route.fulfill({
+      json: {
+        code: 0,
+        message: 'ok',
+        data: {
+          generatedAt: '2026-12-20T12:00:00Z',
+          records: [
+            { key: 'resumes', group: 'CAREER', label: '简历', count: resumes },
+            { key: 'job_positions', group: 'CAREER', label: '岗位', count: 4 },
+            { key: 'review_sessions', group: 'REVIEW', label: '面试复盘', count: 3 },
+            { key: 'chat_messages', group: 'MODEL', label: '对话消息', count: 25 },
+          ],
+          files: {
+            totalFiles: 6,
+            totalBytes: 1572864,
+            categories: [
+              { key: 'resumes', label: '简历原文件', fileCount: 2, totalBytes: 1048576 },
+              { key: 'job-positions', label: '岗位原文件', fileCount: 1, totalBytes: 262144 },
+              { key: 'reviews', label: '面试音频', fileCount: 3, totalBytes: 262144 },
+            ],
+          },
+        },
+      },
+    })
+  })
+
+  await page.goto('/resumes')
+  await page.getByRole('button', { name: '设置' }).click()
+  await page.getByRole('tab', { name: '数据与本地存储', exact: true }).click()
+
+  // 数据与本地存储 Tab 抽屉同样加宽到 560px
+  await expect.poll(async () => (await page.locator('.drawer').boundingBox())?.width).toBe(560)
+  await expect(page.locator('.summary-card').filter({ hasText: '本地文件' })).toContainText('6')
+  await expect(page.locator('.summary-card').filter({ hasText: '磁盘占用' })).toContainText('1.5 MB')
+  await expect(page.locator('.file-row').filter({ hasText: '简历原文件' })).toContainText('1 MB')
+  await expect(page.locator('.file-row').filter({ hasText: '岗位原文件' })).toContainText('256 KB')
+  await expect(page.locator('.file-row').filter({ hasText: '面试音频' })).toContainText('3 个')
+  await expect(page.locator('.record-item').filter({ hasText: '简历' })).toContainText('2')
+  await expect(page.locator('.panel').filter({ hasText: '面试与复盘' })).toContainText('面试复盘')
+  await expect(page.locator('.panel').filter({ hasText: '模型与评测' })).toContainText('25')
+  await expect(page.getByText('数据位置与备份')).toBeVisible()
+  await expect(page.locator('.tips')).toContainText('STORAGE_ROOT')
+
+  // 刷新重新请求并更新记录条数
+  resumes = 5
+  await page.getByRole('button', { name: '刷新' }).click()
+  await expect.poll(() => requests).toBe(2)
+  await expect(page.locator('.record-item').filter({ hasText: '简历' })).toContainText('5')
+
+  // 请求失败时给出错误提示，切回外观抽屉恢复 480px
+  fail = true
+  await page.getByRole('button', { name: '刷新' }).click()
+  await expect(page.locator('.banner.danger')).toContainText('统计暂时不可用')
+  await page.getByRole('tab', { name: '外观', exact: true }).click()
+  await expect.poll(async () => (await page.locator('.drawer').boundingBox())?.width).toBe(480)
 })
 
 test('简历页展示上传区与空状态', async ({ page }) => {

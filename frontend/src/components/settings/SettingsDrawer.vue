@@ -1,13 +1,14 @@
 <script setup lang="ts">
 /**
  * 设置抽屉（§6.10）：左下角齿轮唤起，右侧滑出，不打断当前页面。
- * 三个 Tab：模型服务 / 调用统计 / 外观；场景绑定与提示词管理统一在 LLM 工作台。
- * 调用统计 Tab 需要展示汇总卡、柱状图与分布列表，抽屉加宽到 560px，其余 Tab 保持 480px。
+ * 四个 Tab：模型服务 / 调用统计 / 数据与本地存储 / 外观；场景绑定与提示词管理统一在 LLM 工作台。
+ * 调用统计、数据与本地存储需要看板 / 分布布局，抽屉加宽到 560px，其余 Tab 保持 480px。
  */
 import { onBeforeUnmount, onMounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import ModelSettings from './ModelSettings.vue'
 import UsageSettings from './UsageSettings.vue'
+import StorageSettings from './StorageSettings.vue'
 import AppearanceSettings from './AppearanceSettings.vue'
 import SegmentedTabs from '@/components/SegmentedTabs.vue'
 import { settingsTab, type SettingsTab } from '@/composables/useSettings'
@@ -18,6 +19,7 @@ const router = useRouter()
 const SETTINGS_TABS: { key: SettingsTab; label: string }[] = [
   { key: 'model', label: '模型服务' },
   { key: 'usage', label: '调用统计' },
+  { key: 'data', label: '数据与本地存储' },
   { key: 'appearance', label: '外观' },
 ]
 
@@ -26,7 +28,7 @@ function selectTab(tab: SettingsTab): void {
 }
 
 function onTabChange(value: string): void {
-  if (value === 'model' || value === 'usage' || value === 'appearance') {
+  if (value === 'model' || value === 'usage' || value === 'data' || value === 'appearance') {
     selectTab(value)
   }
 }
@@ -58,7 +60,12 @@ onBeforeUnmount(() => {
   <Teleport to="body">
     <Transition name="fade">
       <div v-if="open" class="mask" @click.self="emit('close')">
-        <aside class="drawer" :class="{ wide: settingsTab === 'usage' }" role="dialog" aria-label="设置">
+        <aside
+          class="drawer"
+          :class="{ wide: settingsTab === 'usage' || settingsTab === 'data' }"
+          role="dialog"
+          aria-label="设置"
+        >
           <header class="drawer-head">
             <h2>设置</h2>
             <button type="button" class="close" @click="emit('close')">关闭</button>
@@ -77,6 +84,7 @@ onBeforeUnmount(() => {
               @open-workbench="openWorkbench"
             />
             <UsageSettings v-else-if="settingsTab === 'usage'" />
+            <StorageSettings v-else-if="settingsTab === 'data'" />
             <AppearanceSettings v-else />
           </div>
 
