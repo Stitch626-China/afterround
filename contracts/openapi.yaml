@@ -2,7 +2,7 @@ openapi: 3.1.0
 
 info:
   title: 面后（AfterRound）API
-  version: 1.29.0
+  version: 1.30.0
   description: |
     **本文件是接口的唯一真实源。**
 
@@ -54,6 +54,10 @@ info:
     - **1.29.0（数据与本地存储概览）**：新增 `GET /api/system/storage`，只读聚合各业务表记录条数与
       `STORAGE_ROOT` 下上传文件 / 音频的文件数与占用字节；单条 SQL 统计、只扫描三个已知目录的常规文件元信息，
       不读取文件内容、不返回绝对路径、不修改数据。
+    - **1.30.0（模型对话工具调用）**：模型对话支持按需只读查询简历 / 岗位 / 复盘业务记录，
+      `ChatStreamEvent` 新增工具状态与降级事件（`tool_start` / `tool_end` / `tool_error` / `fallback`），
+      模型不支持工具时自动降级为普通对话；提示词工作台支持仅 system 模板的提示词
+      （`PromptSummary` 新增 `userTemplateRequired`）。不新增端点。
     - 场景枚举 `LlmScene` 一次性定义全部 7 个场景（含 M2 未落地的预留项），避免后续扩展改动枚举。
       JD 结构化解析与简历对比总结未列入枚举，使用全局默认，不参与场景级绑定。
 
@@ -519,7 +523,7 @@ paths:
       tags: [提示词]
       operationId: listPrompts
       summary: 查询全部提示词摘要
-      description: 返回 12 组提示词的当前生效版本、草稿状态、占位符与影响功能；不返回全文。
+      description: 返回 13 组提示词的当前生效版本、草稿状态、占位符与影响功能；不返回全文。
       responses:
         '200':
           description: 成功
@@ -1104,8 +1108,10 @@ paths:
 
         常见事件序列：
         1. 一个或多个 `delta`（增量文本）
-        2. 结尾 `done`（含 messageId / providerKey / model / token 用量）
-        3. 失败时 `error` 事件
+        2. 工具调用过程中可穿插 `tool_start` / `tool_end` / `tool_error`（轻量状态提示）
+        3. 模型不支持工具时先发 `fallback`，随后按普通对话返回 `delta`
+        4. 结尾 `done`（含 messageId / providerKey / model / token 用量）
+        5. 失败时 `error` 事件
 
         **并发守卫**：会话处于 `PROCESSING` 时再次发送返回 **409**（业务码 `40901`）；
         会话已 `LOCKED` 返回 **409**（业务码 `40902`）。
@@ -4030,11 +4036,15 @@ components:
       properties:
         type:
           type: string
-          enum: [delta, done, error]
+          enum: [delta, done, error, tool_start, tool_end, tool_error, fallback]
           description: |
             - `delta`：增量文本，读 `content`
             - `done`：本次回答结束，读 `messageId` / `providerKey` / `model` / `totalTokens`
             - `error`：出错，读 `code` / `message`
+            - `tool_start`：开始执行工具查询，读 `toolLabel`
+            - `tool_end`：工具查询成功，读 `toolLabel`
+            - `tool_error`：工具查询失败但对话继续，读 `toolLabel` / `message`
+            - `fallback`：模型不支持工具调用已自动降级，读 `message`
         content:
           type: string
           description: type = delta 时的增量文本
@@ -4050,13 +4060,17 @@ components:
           description: type = done 时，实际使用的模型
         totalTokens:
           type: integer
-          description: type = done 时，本次消耗的 token
+          description: type = done 时，本次回答累计消耗的 token；多轮工具查询时为各轮合计
         code:
           type: integer
           description: type = error 时的业务错误码
         message:
           type: string
-          description: type = error 时的错误描述
+          description: type = error 时的错误描述；type = tool_error / fallback 时的用户可见提示
+        toolLabel:
+          type: string
+          description: type = tool_start / tool_end / tool_error 时的工具中文展示名
+          example: 复盘
 
     # ---------- 简历 ----------
 
@@ -7491,8 +7505,12 @@ components:
     PromptSummary:
       type: object
       required: [key, name, category, description, outputMode, modelScope, hasEvalCorpus,
-                 affectedFunctions, placeholders, requiredFields, activeVersion, builtinVersion, hasDraft]
+                 affectedFunctions, placeholders, requiredFields, activeVersion, builtinVersion, hasDraft,
+                 userTemplateRequired]
       properties:
+        userTemplateRequired:
+          type: boolean
+          description: 是否要求 user 模板；系统提示词（如 chat-assistant）为 false，保存草稿时 userContent 可为空串
         key:
           type: string
           description: 提示词分组 key
@@ -7511,7 +7529,7 @@ components:
         modelScope:
           type: string
           enum: [SCENE, GLOBAL, SESSION]
-          description: SESSION 表示使用会话创建时的模型（模拟面试追问）
+          description: SESSION 表示使用会话创建时的模型（模拟面试追问、模型对话）
         scene:
           type: [string, "null"]
           description: LlmScene 名称；GLOBAL/SESSION 时为空
@@ -7604,6 +7622,7 @@ components:
         userContent:
           type: string
           maxLength: 20000
+          description: system-only 提示词（userTemplateRequired=false）传空串；其余提示词发布时仍要求非空
         note:
           type: [string, "null"]
           maxLength: 200

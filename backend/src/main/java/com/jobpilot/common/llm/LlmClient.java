@@ -18,6 +18,19 @@ public interface LlmClient {
     /** 流式对话，分块完成时 Flux 结束。 */
     Flux<StreamChunk> stream(String model, List<ChatMessage> messages);
 
+    /**
+     * 带工具定义的流式对话。
+     *
+     * <p>默认实现：未提供工具时退化为普通流式；提供工具但实现不支持时抛
+     * {@link ToolCallingUnsupportedException}，供对话层自动降级。
+     */
+    default Flux<StreamChunk> stream(String model, List<ChatMessage> messages, List<ToolDefinition> tools) {
+        if (tools == null || tools.isEmpty()) {
+            return stream(model, messages);
+        }
+        return Flux.error(new ToolCallingUnsupportedException(501, "当前模型客户端不支持工具调用"));
+    }
+
     /** 拉取上游可用模型名列表。 */
     List<String> listModels();
 }

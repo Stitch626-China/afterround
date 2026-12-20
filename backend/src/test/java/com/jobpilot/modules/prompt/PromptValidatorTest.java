@@ -59,4 +59,16 @@ class PromptValidatorTest {
         assertThat(result.valid()).isFalse();
         assertThat(result.errors()).hasSize(2);
     }
+
+    @Test
+    void systemOnlyPromptAllowsEmptyUserButRequiresPlaceholder() {
+        PromptSpec spec = catalog.get("chat-assistant");
+        ValidationResult valid = validator.validate(spec, "请遵守规则。{{toolAvailability}}", "");
+        assertThat(valid.valid()).isTrue();
+        assertThat(valid.errors()).isEmpty();
+
+        ValidationResult missing = validator.validate(spec, "请遵守规则。", "");
+        assertThat(missing.valid()).isFalse();
+        assertThat(missing.errors()).anyMatch(error -> error.contains("toolAvailability"));
+    }
 }

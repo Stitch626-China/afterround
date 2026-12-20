@@ -27,13 +27,14 @@ public class PromptValidator {
         String systemText = system == null ? "" : system;
         String userText = user == null ? "" : user;
 
+        boolean userRequired = spec.userFile() != null;
         if (systemText.isBlank()) {
             errors.add("system 模板不能为空");
         }
-        if (userText.isBlank()) {
+        if (userRequired && userText.isBlank()) {
             errors.add("user 模板不能为空");
         }
-        if (systemText.length() > MAX_LENGTH || userText.length() > MAX_LENGTH) {
+        if (systemText.length() > MAX_LENGTH || (userRequired && userText.length() > MAX_LENGTH)) {
             errors.add("system/user 单段不能超过 " + MAX_LENGTH + " 字符");
         }
 

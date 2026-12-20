@@ -20,4 +20,14 @@ describe('extractSseEvents', () => {
     const { events } = extractSseEvents(': ping\n\ndata:\n\n')
     expect(events).toEqual([])
   })
+
+  it('透传工具状态与降级事件', () => {
+    const { events } = extractSseEvents(
+      'data: {"type":"tool_start","toolLabel":"复盘"}\n\n'
+      + 'data: {"type":"tool_error","toolLabel":"复盘","message":"查询失败"}\n\n'
+      + 'data: {"type":"fallback","message":"当前模型不支持工具调用"}\n\n',
+    )
+    expect(events.map((event) => JSON.parse(event).type))
+      .toEqual(['tool_start', 'tool_error', 'fallback'])
+  })
 })

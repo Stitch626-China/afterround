@@ -96,6 +96,13 @@ app:
     max-history-messages: ${LLM_MAX_HISTORY_MESSAGES:50}
     # NFR7：单次调用 token 硬上限
     max-tokens: ${LLM_MAX_TOKENS:4096}
+  chat:
+    # 模型对话工具调用固定上限：最多 4 轮工具执行（总模型调用 ≤ 5 次）、单条消息最多 8 次、单轮最多 4 个
+    max-tool-rounds: ${CHAT_MAX_TOOL_ROUNDS:4}
+    max-tool-calls: ${CHAT_MAX_TOOL_CALLS:8}
+    max-tool-calls-per-round: ${CHAT_MAX_TOOL_CALLS_PER_ROUND:4}
+    tool-result-max-chars: ${CHAT_TOOL_RESULT_MAX_CHARS:12000}
+    tool-total-result-max-chars: ${CHAT_TOOL_TOTAL_RESULT_MAX_CHARS:24000}
 
 logging:
   # traceId 贯穿全链路（NFR2）

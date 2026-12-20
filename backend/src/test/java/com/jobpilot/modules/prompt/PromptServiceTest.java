@@ -17,7 +17,10 @@ import com.jobpilot.modules.prompt.mapper.LlmPromptVersionMapper;
 import com.jobpilot.modules.prompt.service.PromptRegistry;
 import com.jobpilot.modules.prompt.service.PromptService;
 import com.jobpilot.modules.prompt.service.PromptValidator;
+import com.jobpilot.modules.prompt.dto.PromptDetail;
+import com.jobpilot.modules.prompt.dto.SavePromptDraftRequest;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 
 /** 服务层护栏：没有草稿、草稿无效、激活草稿、未知 key 均不得落库。 */
 class PromptServiceTest {
@@ -65,6 +68,26 @@ class PromptServiceTest {
                 .isInstanceOf(BizException.class)
                 .extracting(ex -> ((BizException) ex).errorCode())
                 .isEqualTo(ErrorCode.NOT_FOUND);
+    }
+
+    @Test
+    void systemOnlyDraftNormalizesUserContentToEmpty() {
+        when(mapper.selectOne(any())).thenReturn(null);
+        PromptDetail detail = service.saveDraft("chat-assistant",
+                new SavePromptDraftRequest("你是求职助手。{{toolAvailability}}", null, "单段"));
+        assertThat(detail.userTemplateRequired()).isFalse();
+        ArgumentCaptor<LlmPromptVersion> captor = ArgumentCaptor.forClass(LlmPromptVersion.class);
+        verify(mapper).insert(captor.capture());
+        assertThat(captor.getValue().getUserContent()).isEmpty();
+        assertThat(captor.getValue().getPromptKey()).isEqualTo("chat-assistant");
+    }
+
+    @Test
+    void normalPromptStillRequiresUserTemplateOnPublish() {
+        when(mapper.selectOne(any())).thenReturn(draft("只输出纯文本", ""));
+        assertThatThrownBy(() -> service.publish("job-position-ocr", null))
+                .isInstanceOf(BizException.class)
+                .hasMessageContaining("user 模板不能为空");
     }
 
     @Test

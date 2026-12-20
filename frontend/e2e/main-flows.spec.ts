@@ -1,10 +1,114 @@
 import { expect, test } from '@playwright/test'
+import type { Page } from '@playwright/test'
 
 /**
  * 主链路 E2E（接口全 mock）：上传简历 → 列表待分析入口；SSE 流式对话；设置新增 Provider。
  */
 
 const CORS = { 'access-control-allow-origin': '*' }
+
+/** 模型对话单会话 mock：POST 返回指定 SSE，GET 在完成后只返回 USER + ASSISTANT 两条落库消息。 */
+async function mockSingleChat(page: Page, sseBody: string, assistantText: string): Promise<void> {
+  const session = {
+    id: 1,
+    title: '测试会话',
+    currentProviderKey: 'fake',
+    currentModel: 'm',
+    status: 'IDLE',
+    createdAt: '2026-11-13T10:00:00Z',
+    updatedAt: '2026-11-13T10:00:00Z',
+  }
+  const provider = {
+    providerKey: 'fake',
+    label: '假上游',
+    baseUrl: 'http://fake:3000/v1',
+    apiKeyMasked: 'sk-****fake',
+    enabled: true,
+    sortOrder: 10,
+    models: [{ modelName: 'm', label: 'M', enabled: true, isDefault: true, sortOrder: 10 }],
+  }
+  let completed = false
+  const stored = [
+    {
+      id: 1,
+      role: 'USER',
+      content: '帮我看看复盘',
+      llmProvider: null,
+      llmModel: null,
+      traceId: null,
+      createdAt: '2026-11-13T10:00:00Z',
+    },
+    {
+      id: 2,
+      role: 'ASSISTANT',
+      content: assistantText,
+      llmProvider: 'fake',
+      llmModel: 'm',
+      traceId: null,
+      createdAt: '2026-11-13T10:00:01Z',
+    },
+  ]
+
+  await page.route('**/api/llm/providers', (route) => route.fulfill({ json: { code: 0, message: 'ok', data: [provider] } }))
+  await page.route(/\/api\/chat\/sessions\?page=/, (route) => route.fulfill({
+    json: { code: 0, message: 'ok', data: { items: [session], total: 1, page: 1, size: 20 } },
+  }))
+  await page.route(/\/api\/chat\/sessions\/1$/, (route) => route.fulfill({
+    json: { code: 0, message: 'ok', data: session },
+  }))
+  await page.route(/\/api\/chat\/sessions\/1\/messages$/, async (route) => {
+    if (route.request().method() === 'POST') {
+      await new Promise((resolve) => setTimeout(resolve, 120))
+      completed = true
+      return route.fulfill({
+        status: 200,
+        headers: { ...CORS, 'content-type': 'text/event-stream' },
+        body: sseBody,
+      })
+    }
+    return route.fulfill({ json: { code: 0, message: 'ok', data: completed ? stored : [] } })
+  })
+}
+
+test('模型对话：工具调用只保留最终回答，刷新后不出现工具明细', async ({ page }) => {
+  await mockSingleChat(
+    page,
+    'data: {"type":"tool_start","toolLabel":"复盘"}\n\n'
+      + 'data: {"type":"tool_end","toolLabel":"复盘"}\n\n'
+      + 'data: {"type":"delta","content":"根据复盘分析，你的薄弱点是系统设计。"}\n\n'
+      + 'data: {"type":"done","messageId":2,"providerKey":"fake","model":"m"}\n\n',
+    '根据复盘分析，你的薄弱点是系统设计。',
+  )
+
+  await page.goto('/chat')
+  await page.getByPlaceholder('输入问题，Enter 发送，Shift + Enter 换行').fill('帮我看看复盘')
+  await page.getByRole('button', { name: '发送' }).click()
+  await expect(page.getByText('根据复盘分析，你的薄弱点是系统设计。')).toBeVisible()
+  await expect(page.locator('.message')).toHaveCount(2)
+  await expect(page.getByText('空闲')).toBeVisible()
+
+  await page.reload()
+  await expect(page.getByText('根据复盘分析，你的薄弱点是系统设计。')).toBeVisible()
+  await expect(page.locator('.message')).toHaveCount(2)
+  await expect(page.getByText('tool_start')).toHaveCount(0)
+})
+
+test('模型对话：模型不支持工具时展示降级提示并正常回答', async ({ page }) => {
+  await mockSingleChat(
+    page,
+    'data: {"type":"fallback","message":"当前模型暂不支持读取业务数据，已自动改用普通对话回答。"}\n\n'
+      + 'data: {"type":"delta","content":"普通对话回答。"}\n\n'
+      + 'data: {"type":"done","messageId":2,"providerKey":"fake","model":"m"}\n\n',
+    '普通对话回答。',
+  )
+
+  await page.goto('/chat')
+  await page.getByPlaceholder('输入问题，Enter 发送，Shift + Enter 换行').fill('帮我看看复盘')
+  await page.getByRole('button', { name: '发送' }).click()
+  await expect(page.locator('.banner.warning').filter({ hasText: '暂不支持读取业务数据' })).toBeVisible()
+  await expect(page.getByText('普通对话回答。', { exact: true })).toBeVisible()
+  await expect(page.getByText('空闲')).toBeVisible()
+})
 
 test('上传简历后留在列表并显示待分析入口', async ({ page }) => {
   let uploaded = false

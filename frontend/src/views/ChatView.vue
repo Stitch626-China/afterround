@@ -42,6 +42,8 @@ const loading = ref(true)
 const busy = ref(false)
 const error = ref('')
 const notice = ref('')
+const toolStatus = ref('')
+const fallbackNotice = ref('')
 const messageBox = ref<HTMLElement | null>(null)
 const modelPicker = ref<HTMLElement | null>(null)
 const modelMenuOpen = ref(false)
@@ -264,6 +266,8 @@ function cancelStream(): void {
   controller = null
   streaming.value = false
   draft.value = ''
+  toolStatus.value = ''
+  fallbackNotice.value = ''
 }
 
 async function selectSession(id: number): Promise<void> {
@@ -336,6 +340,8 @@ async function send(): Promise<void> {
   const sendEpoch = epoch
   input.value = ''
   draft.value = ''
+  toolStatus.value = ''
+  fallbackNotice.value = ''
   streaming.value = true
   session.value.status = 'PROCESSING'
   error.value = ''
@@ -358,7 +364,17 @@ async function send(): Promise<void> {
       if (event.type === 'delta') {
         draft.value += event.content ?? ''
         void scrollToBottom()
+      } else if (event.type === 'tool_start') {
+        toolStatus.value = `正在查询${event.toolLabel || '业务数据'}…`
+        void scrollToBottom()
+      } else if (event.type === 'tool_end' || event.type === 'tool_error') {
+        toolStatus.value = ''
+        void scrollToBottom()
+      } else if (event.type === 'fallback') {
+        toolStatus.value = ''
+        fallbackNotice.value = event.message ?? '当前模型暂不支持读取业务数据，已改用普通对话回答。'
       } else if (event.type === 'done') {
+        toolStatus.value = ''
         messages.value.push({
           id: event.messageId ?? -Date.now(),
           role: 'ASSISTANT',
@@ -369,6 +385,7 @@ async function send(): Promise<void> {
         })
         draft.value = ''
       } else if (event.type === 'error') {
+        toolStatus.value = ''
         error.value = event.message ?? '生成失败'
       }
     }, signal)
@@ -380,6 +397,7 @@ async function send(): Promise<void> {
     controller = null
     streaming.value = false
     draft.value = ''
+    toolStatus.value = ''
     // 只有仍停留在本次发送的会话与世代时才回读，避免旧流把新会话顶掉
     if (session.value?.id === id && epoch === sendEpoch) {
       const failure = error.value
@@ -507,6 +525,7 @@ onBeforeUnmount(() => {
 
         <div v-if="error" class="banner danger">{{ error }}</div>
         <div v-else-if="notice" class="banner success">{{ notice }}</div>
+        <div v-if="fallbackNotice && !error" class="banner warning">{{ fallbackNotice }}</div>
         <div v-if="!providers.length" class="banner warning">
           还没有配置模型服务商，请先在左下角「设置 → 模型服务」中新增并设置全局默认。
         </div>
@@ -547,8 +566,8 @@ onBeforeUnmount(() => {
             <p v-if="message.llmModel" class="meta">{{ message.llmProvider }} · {{ message.llmModel }}</p>
           </article>
           <article v-if="streaming" class="message assistant streaming">
-            <p class="content">{{ draft || '…' }}<span v-if="draft" class="caret" aria-hidden="true" /></p>
-            <p class="meta">生成中</p>
+            <p class="content">{{ draft || toolStatus || '…' }}<span v-if="draft" class="caret" aria-hidden="true" /></p>
+            <p class="meta">{{ toolStatus || '生成中' }}</p>
           </article>
         </div>
 

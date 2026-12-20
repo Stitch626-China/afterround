@@ -57,7 +57,7 @@ public class PromptService {
         this.impactAnalyzer = impactAnalyzer;
     }
 
-    /** 12 组提示词摘要，不返回全文。 */
+    /** 13 组提示词摘要，不返回全文。 */
     public List<PromptSummary> list() {
         return catalog.all().stream()
                 .map(spec -> summary(spec, activeRow(spec.key()), draftRow(spec.key())))
@@ -79,16 +79,19 @@ public class PromptService {
                 summary.outputMode(), summary.modelScope(), summary.scene(), summary.evalScene(),
                 summary.hasEvalCorpus(), summary.affectedFunctions(), summary.placeholders(),
                 summary.requiredFields(), summary.activeVersion(), summary.builtinVersion(),
-                summary.hasDraft(), summary.updatedAt(), active, builtIn, draft, validation,
-                impactAnalyzer.suggestForPrompt(key));
+                summary.hasDraft(), summary.userTemplateRequired(), summary.updatedAt(), active, builtIn,
+                draft, validation, impactAnalyzer.suggestForPrompt(key));
     }
 
     /** 保存草稿：可保存但有错误时不能发布。 */
     @Transactional
     public PromptDetail saveDraft(String key, SavePromptDraftRequest request) {
-        catalog.get(key);
+        PromptSpec spec = catalog.get(key);
         LlmPromptVersion draft = draftRow(key);
-        String hash = PromptRegistry.hash(request.systemContent(), request.userContent());
+        // 仅 system 模板的提示词（如 chat-assistant）统一存空串，避免 null hash 或脏 user 内容
+        String userContent = spec.userFile() == null ? ""
+                : (request.userContent() == null ? "" : request.userContent());
+        String hash = PromptRegistry.hash(request.systemContent(), userContent);
         try {
             if (draft == null) {
                 LlmPromptVersion row = new LlmPromptVersion();
@@ -96,14 +99,14 @@ public class PromptService {
                 row.setPromptKey(key);
                 row.setVersionNo(maxVersion(key) + 1);
                 row.setSystemContent(request.systemContent());
-                row.setUserContent(request.userContent());
+                row.setUserContent(userContent);
                 row.setContentHash(hash);
                 row.setStatus(DRAFT);
                 row.setNote(request.note());
                 mapper.insert(row);
             } else {
                 draft.setSystemContent(request.systemContent());
-                draft.setUserContent(request.userContent());
+                draft.setUserContent(userContent);
                 draft.setContentHash(hash);
                 draft.setNote(request.note());
                 mapper.updateById(draft);
@@ -258,6 +261,7 @@ public class PromptService {
                 spec.scene() == null ? null : spec.scene().name(), spec.evalScene(),
                 spec.evalScene() != null, spec.affectedFunctions(), spec.placeholders(),
                 spec.requiredFields(), activeSummary, spec.builtinVersion(), draft != null,
+                spec.userFile() != null,
                 active == null ? null : active.getPublishedAt());
     }
 

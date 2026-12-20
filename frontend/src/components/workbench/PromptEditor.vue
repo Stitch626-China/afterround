@@ -42,6 +42,8 @@ const showHistory = ref(false)
 const diffBase = ref<'active' | 'builtIn'>('active')
 
 const dirty = computed(() => hasUnsavedChanges(detail.value, systemContent.value, userContent.value, note.value))
+/** 是否要求 user 模板；chat-assistant 等仅 system 模板的提示词不需要。 */
+const userRequired = computed(() => detail.value?.userTemplateRequired !== false)
 let noticeTimer: number | undefined
 
 /** 操作成功提示自动消失；错误与校验警告保留到问题解除。 */
@@ -116,8 +118,8 @@ async function saveDraft(): Promise<boolean> {
   if (!detail.value) {
     return false
   }
-  if (!systemContent.value.trim() || !userContent.value.trim()) {
-    error.value = 'system / user 模板不能为空'
+  if (!systemContent.value.trim() || (userRequired.value && !userContent.value.trim())) {
+    error.value = userRequired.value ? 'system / user 模板不能为空' : 'system 模板不能为空'
     return false
   }
   busy.value = true
@@ -125,7 +127,7 @@ async function saveDraft(): Promise<boolean> {
   try {
     const data = await savePromptDraft(props.promptKey, {
       systemContent: systemContent.value,
-      userContent: userContent.value,
+      userContent: userRequired.value ? userContent.value : '',
       note: note.value || null,
     })
     apply(data)
@@ -156,7 +158,7 @@ async function publish(): Promise<void> {
     if (dirty.value) {
       current = await savePromptDraft(props.promptKey, {
         systemContent: systemContent.value,
-        userContent: userContent.value,
+        userContent: userRequired.value ? userContent.value : '',
         note: note.value || null,
       })
     }
@@ -229,6 +231,11 @@ function toggleHistory(): void {
 /** 模板里不能直接写双大括号字面量，交给函数拼接。 */
 function placeholderLabel(name: string): string {
   return `{{${name}}}`
+}
+
+/** 对比展示：仅 system 模板时不拼接空的 user 段。 */
+function joinedContent(system: string, user: string): string {
+  return userRequired.value ? `${system}\n---\n${user}` : system
 }
 
 async function onHistoryChanged(): Promise<void> {
@@ -310,7 +317,8 @@ defineExpose({ saveDraft })
         <span>{{ validation.warnings.join('；') }}</span>
       </div>
 
-      <div class="grid">
+      <p v-if="!userRequired" class="meta system-only-hint">该提示词仅使用 system 模板（对话历史由消息列表提供），user 模板固定为空。</p>
+      <div class="grid" :class="{ single: !userRequired }">
         <label class="field">
           <span class="field-label">system</span>
           <textarea
@@ -321,7 +329,7 @@ defineExpose({ saveDraft })
             spellcheck="false"
           />
         </label>
-        <label class="field">
+        <label v-if="userRequired" class="field">
           <span class="field-label">user</span>
           <textarea
             v-model="userContent"
@@ -383,8 +391,8 @@ defineExpose({ saveDraft })
         <PromptDiffView
           :left-title="diffBase === 'builtIn' ? `内置 ${detail.builtinVersion}` : versionLabel(detail.activeVersion, detail.builtinVersion)"
           right-title="编辑中"
-          :left="baseContent.systemContent + '\n---\n' + baseContent.userContent"
-          :right="systemContent + '\n---\n' + userContent"
+          :left="joinedContent(baseContent.systemContent, baseContent.userContent)"
+          :right="joinedContent(systemContent, userContent)"
         />
       </div>
 
@@ -525,6 +533,14 @@ code {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 14px;
+}
+
+.grid.single {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.system-only-hint {
+  margin: -6px 0 0;
 }
 
 .code-area {

@@ -3,7 +3,10 @@ package com.jobpilot.modules.chat.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.atLeast;
 import static org.mockito.Mockito.mock;
@@ -26,6 +29,8 @@ import com.jobpilot.modules.chat.dto.SendMessageRequest;
 import com.jobpilot.modules.chat.entity.ChatSession;
 import com.jobpilot.modules.chat.mapper.ChatMessageMapper;
 import com.jobpilot.modules.chat.mapper.ChatSessionMapper;
+import com.jobpilot.modules.chat.prompt.ChatPromptFactory;
+import com.jobpilot.modules.chat.tool.ChatToolRegistry;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -49,10 +54,23 @@ class ChatMessageServiceTest {
         return session;
     }
 
+    private static ChatToolRegistry toolRegistry() {
+        ChatToolRegistry registry = mock(ChatToolRegistry.class);
+        when(registry.definitions()).thenReturn(List.of());
+        return registry;
+    }
+
+    private static ChatPromptFactory promptFactory() {
+        ChatPromptFactory factory = mock(ChatPromptFactory.class);
+        when(factory.system(anyBoolean())).thenReturn("你是求职助手");
+        return factory;
+    }
+
     private static ChatMessageService service(ChatSessionMapper sessionMapper, ChatMessageMapper messageMapper,
                                               ChatSessionService sessionService, ProviderClientRegistry registry,
                                               LlmCallLogger callLogger) {
-        return new ChatMessageService(sessionMapper, messageMapper, sessionService, registry, callLogger, 50);
+        return new ChatMessageService(sessionMapper, messageMapper, sessionService, registry, callLogger,
+                toolRegistry(), promptFactory(), 50, 4, 8, 4, 12000, 24000);
     }
 
     @Test
@@ -68,7 +86,7 @@ class ChatMessageServiceTest {
         when(sessionMapper.update(isNull(), any())).thenReturn(1);
         when(messageMapper.selectList(any())).thenReturn(List.of());
         when(registry.get("fake")).thenReturn(client);
-        when(client.stream(anyString(), any())).thenReturn(Flux.never());
+        when(client.stream(anyString(), anyList(), anyList())).thenReturn(Flux.never());
 
         Disposable subscription = service(sessionMapper, messageMapper, sessionService, registry, callLogger)
                 .send(1L, new SendMessageRequest("hi")).subscribe();
@@ -91,7 +109,8 @@ class ChatMessageServiceTest {
         when(sessionMapper.update(isNull(), any())).thenReturn(1);
         when(messageMapper.selectList(any())).thenReturn(List.of());
         when(registry.get("fake")).thenReturn(client);
-        when(client.stream(anyString(), any())).thenReturn(Flux.error(new IllegalStateException("boom")));
+        when(client.stream(anyString(), anyList(), anyList()))
+                .thenReturn(Flux.error(new IllegalStateException("boom")));
 
         List<ChatStreamEvent> events = service(sessionMapper, messageMapper, sessionService, registry, callLogger)
                 .send(1L, new SendMessageRequest("hi")).collectList().block();
@@ -102,7 +121,7 @@ class ChatMessageServiceTest {
         verify(messageMapper, times(1)).insert(any(com.jobpilot.modules.chat.entity.ChatMessage.class));
         verify(sessionMapper, atLeast(2)).update(isNull(), any());
         verify(callLogger).log(any(), any(), any(), any(), any(), any(), org.mockito.ArgumentMatchers.anyLong(),
-                org.mockito.ArgumentMatchers.eq(false), any());
+                eq(false), any());
     }
 
     @Test
@@ -160,15 +179,17 @@ class ChatMessageServiceTest {
         user.setContent("新问题");
         when(sessionService.require(1L)).thenReturn(session("IDLE"));
         when(sessionMapper.update(isNull(), any())).thenReturn(1);
-        when(messageMapper.selectList(any())).thenReturn(List.of(orphan, user));
+        // 模拟数据库时间倒序：最新 USER 在前、旧 ASSISTANT 在后，history() 反转后应丢掉开头半轮
+        when(messageMapper.selectList(any())).thenReturn(List.of(user, orphan));
         when(registry.get("fake")).thenReturn(client);
-        when(client.stream(anyString(), any())).thenReturn(Flux.empty());
+        when(client.stream(anyString(), anyList(), anyList())).thenReturn(Flux.empty());
 
         service(sessionMapper, messageMapper, sessionService, registry, callLogger)
                 .send(1L, new SendMessageRequest("hi")).collectList().block();
 
         ArgumentCaptor<List<ChatMessage>> captor = ArgumentCaptor.forClass(List.class);
-        verify(client).stream(anyString(), captor.capture());
-        assertThat(captor.getValue()).extracting(ChatMessage::role).doesNotContain("ASSISTANT");
+        verify(client).stream(anyString(), captor.capture(), anyList());
+        assertThat(captor.getValue()).extracting(ChatMessage::role)
+                .containsExactly("system", "user");
     }
 }

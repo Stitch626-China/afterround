@@ -38,6 +38,7 @@ const resumeSummary = {
   activeVersion: { versionNo: 0, source: 'BUILTIN', status: 'ACTIVE', contentHash: 'hash-0' },
   builtinVersion: 'resume-analysis-v3',
   hasDraft: false,
+  userTemplateRequired: true,
   updatedAt: null,
 }
 
@@ -57,10 +58,31 @@ const reviewSummary = {
   activeVersion: { versionNo: 0, source: 'BUILTIN', status: 'ACTIVE', contentHash: 'hash-r0' },
   builtinVersion: 'review-analyze-v2',
   hasDraft: false,
+  userTemplateRequired: true,
   updatedAt: null,
 }
 
-const detailOf = (summary: typeof resumeSummary, system: string, user: string) => ({
+const chatSummary: Record<string, any> = {
+  key: 'chat-assistant',
+  name: '对话助手',
+  category: '助手',
+  description: '模型对话的 system 提示词与只读工具使用规则',
+  outputMode: 'TEXT',
+  modelScope: 'SESSION',
+  scene: null,
+  evalScene: null,
+  hasEvalCorpus: false,
+  affectedFunctions: ['模型对话'],
+  placeholders: ['toolAvailability'],
+  requiredFields: [],
+  activeVersion: { versionNo: 0, source: 'BUILTIN', status: 'ACTIVE', contentHash: 'hash-c0' },
+  builtinVersion: 'chat-assistant-v1',
+  hasDraft: false,
+  userTemplateRequired: false,
+  updatedAt: null,
+}
+
+const detailOf = (summary: any, system: string, user: string) => ({
   ...summary,
   active: { ...summary.activeVersion, systemContent: system, userContent: user },
   builtIn: { ...summary.activeVersion, systemContent: system, userContent: user },
@@ -105,6 +127,8 @@ test('LLM 工作台：模型保存确认、提示词编辑/拦截/发布', async
   let globalSetting = { defaultProviderKey: 'stub', defaultModel: 'Qwen3.8-27B' }
   let resumeDetail = detailOf(resumeSummary, resumeSystem, resumeUser)
   const reviewDetail = detailOf(reviewSummary, '复盘 system：{{text}}', '转写：{{text}}')
+  let chatDetail = detailOf(chatSummary, '你是求职助手。{{toolAvailability}}', '')
+  let chatDraftPayload: { systemContent: string; userContent: string } | null = null
   let versions: Record<string, unknown>[] = []
   const sceneBindings = sceneLabels.map(([scene, label]) => ({
     scene,
@@ -159,13 +183,37 @@ test('LLM 工作台：模型保存确认、提示词编辑/拦截/发布', async
     const path = new URL(route.request().url()).pathname
     const method = route.request().method()
     if (path === '/api/llm/prompts') {
-      return route.fulfill({ json: envelope([toSummary(resumeDetail), toSummary(reviewDetail)]) })
+      return route.fulfill({
+        json: envelope([toSummary(resumeDetail), toSummary(reviewDetail), toSummary(chatDetail)]),
+      })
     }
     if (path.endsWith('/resume-analysis') && method === 'GET') {
       return route.fulfill({ json: envelope(resumeDetail) })
     }
     if (path.endsWith('/review-analyze') && method === 'GET') {
       return route.fulfill({ json: envelope(reviewDetail) })
+    }
+    if (path.endsWith('/chat-assistant') && method === 'GET') {
+      return route.fulfill({ json: envelope(chatDetail) })
+    }
+    if (path.endsWith('/chat-assistant/draft') && method === 'PUT') {
+      const body = route.request().postDataJSON() as { systemContent: string; userContent: string; note?: string }
+      chatDraftPayload = { systemContent: body.systemContent, userContent: body.userContent }
+      chatDetail = {
+        ...chatDetail,
+        hasDraft: true,
+        draft: {
+          versionNo: 1,
+          source: 'DB',
+          status: 'DRAFT',
+          contentHash: 'hash-c1',
+          note: body.note ?? null,
+          systemContent: body.systemContent,
+          userContent: body.userContent,
+        },
+        validation: { valid: true, errors: [], warnings: ['存在未发布草稿；发布后才会生效'] },
+      }
+      return route.fulfill({ json: envelope(chatDetail) })
     }
     if (path.endsWith('/resume-analysis/draft') && method === 'PUT') {
       const body = route.request().postDataJSON() as { systemContent: string; userContent: string; note?: string }
@@ -263,6 +311,17 @@ test('LLM 工作台：模型保存确认、提示词编辑/拦截/发布', async
   await expect(page.getByText('发布成功', { exact: false })).toBeVisible()
   await page.getByRole('button', { name: '版本历史' }).click()
   await expect(page.getByText('生效中', { exact: false })).toBeVisible()
+
+  // 仅 system 模板的提示词（chat-assistant）：隐藏 user 编辑区，保存草稿固定传空串
+  await page.getByRole('button', { name: /对话助手/ }).click()
+  await expect(page.getByRole('heading', { name: '对话助手' })).toBeVisible()
+  await expect(page.getByText('该提示词仅使用 system 模板', { exact: false })).toBeVisible()
+  await expect(page.getByLabel('user 模板')).toHaveCount(0)
+  await page.getByLabel('system 模板').fill('更新后的对话提示词 {{toolAvailability}}')
+  await page.getByRole('button', { name: '保存草稿' }).click()
+  await expect(page.getByText('草稿已保存', { exact: false })).toBeVisible()
+  expect(chatDraftPayload?.userContent).toBe('')
+  expect(chatDraftPayload?.systemContent).toContain('{{toolAvailability}}')
 
   // 场景绑定与提示词管理留在工作台，调用统计已迁回设置抽屉
   await expect(page.getByRole('tab', { name: '调用统计' })).toHaveCount(0)

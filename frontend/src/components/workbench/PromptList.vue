@@ -1,5 +1,5 @@
 <script setup lang="ts">
-/** 12 组提示词列表：名称、生效版本、草稿标记与影响功能；导出由前端聚合详情生成。 */
+/** 13 组提示词列表：名称、生效版本、草稿标记与影响功能；导出由前端聚合详情生成。 */
 import { ref } from 'vue'
 import { getPrompt, type PromptSummary } from '@/api/prompts'
 import { versionLabel } from '@/utils/prompt'

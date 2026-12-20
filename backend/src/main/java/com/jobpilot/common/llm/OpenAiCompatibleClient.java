@@ -4,6 +4,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -19,6 +20,7 @@ import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.reactive.ReactorClientHttpConnector;
 import org.springframework.http.codec.ServerSentEvent;
+import org.springframework.web.reactive.function.client.ClientResponse;
 import org.springframework.web.reactive.function.client.WebClient;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
@@ -76,7 +78,14 @@ public class OpenAiCompatibleClient implements LlmClient {
 
     @Override
     public Flux<StreamChunk> stream(String model, List<ChatMessage> messages) {
-        Map<String, Object> body = payload(model, messages, true);
+        return stream(model, messages, List.of());
+    }
+
+    @Override
+    public Flux<StreamChunk> stream(String model, List<ChatMessage> messages, List<ToolDefinition> tools) {
+        List<ToolDefinition> definitions = tools == null ? List.of() : tools;
+        boolean toolsActive = !definitions.isEmpty();
+        Map<String, Object> body = payload(model, messages, true, definitions);
         body.put("stream_options", Map.of("include_usage", true));
         AtomicBoolean finished = new AtomicBoolean(false);
         return web.post()
@@ -85,7 +94,7 @@ public class OpenAiCompatibleClient implements LlmClient {
                 .accept(MediaType.TEXT_EVENT_STREAM)
                 .bodyValue(body)
                 .retrieve()
-                .onStatus(HttpStatusCode::isError, this::toError)
+                .onStatus(HttpStatusCode::isError, response -> toError(response, toolsActive))
                 .bodyToFlux(new ParameterizedTypeReference<ServerSentEvent<String>>() { })
                 .doOnNext(event -> {
                     if ("[DONE]".equals(event.data())) {
@@ -95,7 +104,7 @@ public class OpenAiCompatibleClient implements LlmClient {
                 .takeUntil(event -> "[DONE]".equals(event.data()))
                 .map(ServerSentEvent::data)
                 .filter(data -> data != null && !data.isBlank() && !"[DONE]".equals(data))
-                .map(this::toChunk)
+                .map(data -> toChunk(data, toolsActive))
                 .filter(Objects::nonNull)
                 // 上游未发送 [DONE] 就正常断开时不能把残缺回答当成功
                 .concatWith(Mono.defer(() -> finished.get()
@@ -108,7 +117,7 @@ public class OpenAiCompatibleClient implements LlmClient {
         JsonNode node = web.get()
                 .uri("/models")
                 .retrieve()
-                .onStatus(HttpStatusCode::isError, this::toError)
+                .onStatus(HttpStatusCode::isError, response -> toError(response, false))
                 .bodyToMono(JsonNode.class)
                 .block(timeout);
         List<String> models = new ArrayList<>();
@@ -123,7 +132,7 @@ public class OpenAiCompatibleClient implements LlmClient {
     }
 
     private ChatResult chat(String model, List<ChatMessage> messages, boolean jsonMode) {
-        Map<String, Object> body = payload(model, messages, false);
+        Map<String, Object> body = payload(model, messages, false, List.of());
         if (jsonMode) {
             body.put("response_format", Map.of("type", "json_object"));
             // 结构化分析固定低温度，保证同一份输入两次分析的重点与结论稳定
@@ -134,23 +143,26 @@ public class OpenAiCompatibleClient implements LlmClient {
                 .contentType(MediaType.APPLICATION_JSON)
                 .bodyValue(body)
                 .retrieve()
-                .onStatus(HttpStatusCode::isError, this::toError)
+                .onStatus(HttpStatusCode::isError, response -> toError(response, false))
                 .bodyToMono(JsonNode.class)
                 .block(timeout);
         if (node == null || !node.path("choices").isArray() || node.path("choices").isEmpty()) {
             throw new LlmException(502, "上游响应缺少 choices");
         }
         JsonNode choice = node.path("choices").path(0);
+        JsonNode message = choice.path("message");
         JsonNode usage = node.path("usage");
         return new ChatResult(
-                choice.path("message").path("content").asText(""),
+                message.hasNonNull("content") ? message.get("content").asText() : "",
                 node.path("model").asText(model),
                 intOrNull(usage.path("prompt_tokens")),
                 intOrNull(usage.path("completion_tokens")),
-                intOrNull(usage.path("total_tokens")));
+                intOrNull(usage.path("total_tokens")),
+                toolCallsFrom(message.path("tool_calls")),
+                textOrNull(choice.get("finish_reason")));
     }
 
-    private StreamChunk toChunk(String data) {
+    private StreamChunk toChunk(String data, boolean toolsActive) {
         JsonNode node;
         try {
             node = MAPPER.readTree(data);
@@ -160,45 +172,112 @@ public class OpenAiCompatibleClient implements LlmClient {
             throw new LlmException(502, "上游流式响应格式错误");
         }
         if (node.has("error")) {
-            log.warn("上游流式响应返回错误: {}", truncate(node.get("error").toString()));
+            String raw = node.get("error").toString();
+            log.warn("上游流式响应返回错误: {}", truncate(raw));
+            if (toolsActive && looksLikeToolUnsupported(raw)) {
+                throw new ToolCallingUnsupportedException(400, "当前模型不支持工具调用");
+            }
             throw new LlmException(502, "上游流式响应返回错误");
         }
         JsonNode choices = node.path("choices");
-        String content = choices.isArray() && !choices.isEmpty()
-                ? choices.path(0).path("delta").path("content").asText(null) : null;
-        String model = node.hasNonNull("model") ? node.get("model").asText() : null;
-        Integer total = intOrNull(node.path("usage").path("total_tokens"));
-        return content == null && model == null && total == null ? null : new StreamChunk(content, model, total);
+        JsonNode choice = choices.isArray() && !choices.isEmpty() ? choices.path(0) : null;
+        JsonNode delta = choice == null ? null : choice.path("delta");
+        String content = delta == null ? null : textOrNull(delta.get("content"));
+        List<ToolCallDelta> toolCalls = delta == null ? List.of() : toolCallDeltasFrom(delta.path("tool_calls"));
+        String finishReason = choice == null ? null : textOrNull(choice.get("finish_reason"));
+        String model = textOrNull(node.get("model"));
+        JsonNode usage = node.path("usage");
+        Integer prompt = intOrNull(usage.path("prompt_tokens"));
+        Integer completion = intOrNull(usage.path("completion_tokens"));
+        Integer total = intOrNull(usage.path("total_tokens"));
+        if (content == null && model == null && prompt == null && completion == null && total == null
+                && toolCalls.isEmpty() && finishReason == null) {
+            return null;
+        }
+        return new StreamChunk(content, model, total, prompt, completion, toolCalls, finishReason);
     }
 
-    private reactor.core.publisher.Mono<? extends Throwable> toError(
-            org.springframework.web.reactive.function.client.ClientResponse response) {
+    private Mono<? extends Throwable> toError(ClientResponse response, boolean toolsActive) {
         return response.bodyToMono(String.class)
                 .defaultIfEmpty("")
                 .map(body -> {
                     int status = response.statusCode().value();
                     // 上游错误原文只进日志，不回显给前端、不落库，避免内部信息透传
                     log.warn("上游 HTTP {} 错误响应: {}", status, truncate(body));
+                    if (toolsActive && isToolUnsupportedStatus(status) && looksLikeToolUnsupported(body)) {
+                        return new ToolCallingUnsupportedException(status, "当前模型不支持工具调用");
+                    }
                     return new LlmException(status, "上游服务返回 HTTP " + status);
                 });
     }
 
-    private Map<String, Object> payload(String model, List<ChatMessage> messages, boolean stream) {
+    private static boolean isToolUnsupportedStatus(int status) {
+        return status == 400 || status == 404 || status == 405 || status == 422 || status == 501;
+    }
+
+    /** 只在错误正文明确提到工具/函数调用且带不支持语义时归类，避免把普通 400 误判为可降级。 */
+    private static boolean looksLikeToolUnsupported(String body) {
+        if (body == null || body.isBlank()) {
+            return false;
+        }
+        String text = body.toLowerCase(Locale.ROOT);
+        boolean mentionsTools = text.contains("tool") || text.contains("function calling")
+                || text.contains("function_call");
+        boolean unsupported = text.contains("not supported") || text.contains("unsupported")
+                || text.contains("does not support") || text.contains("doesn't support")
+                || text.contains("unknown") || text.contains("unrecognized")
+                || text.contains("not allowed") || text.contains("not permitted");
+        return mentionsTools && unsupported;
+    }
+
+    private Map<String, Object> payload(String model, List<ChatMessage> messages, boolean stream,
+                                        List<ToolDefinition> tools) {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("model", model);
         body.put("messages", messagePayloads(messages));
         body.put("stream", stream);
         // NFR7：单次任务 token 硬上限，超限由上游中断并返回明确错误
         body.put("max_tokens", maxTokens);
+        if (tools != null && !tools.isEmpty()) {
+            body.put("tools", tools.stream().map(tool -> {
+                Map<String, Object> function = new LinkedHashMap<>();
+                function.put("name", tool.name());
+                function.put("description", tool.description() == null ? "" : tool.description());
+                function.put("parameters", tool.parameters() == null ? Map.of() : tool.parameters());
+                Map<String, Object> item = new LinkedHashMap<>();
+                item.put("type", "function");
+                item.put("function", function);
+                return item;
+            }).toList());
+        }
         return body;
     }
 
-    /** 文本消息保持 {role, content}；带图片时 content 转为 OpenAI 视觉数组格式。 */
+    /** 文本消息保持 {role, content}；带图片时 content 转为 OpenAI 视觉数组格式；工具消息使用 tool 协议字段。 */
     private static List<Map<String, Object>> messagePayloads(List<ChatMessage> messages) {
         return messages.stream().map(message -> {
             Map<String, Object> node = new LinkedHashMap<>();
             node.put("role", message.role());
             String text = message.content() == null ? "" : message.content();
+            if ("tool".equals(message.role())) {
+                node.put("tool_call_id", message.toolCallId());
+                node.put("content", text);
+                return node;
+            }
+            if (message.toolCalls() != null && !message.toolCalls().isEmpty()) {
+                node.put("content", text);
+                node.put("tool_calls", message.toolCalls().stream().map(call -> {
+                    Map<String, Object> function = new LinkedHashMap<>();
+                    function.put("name", call.name());
+                    function.put("arguments", call.arguments() == null ? "" : call.arguments());
+                    Map<String, Object> item = new LinkedHashMap<>();
+                    item.put("id", call.id());
+                    item.put("type", "function");
+                    item.put("function", function);
+                    return item;
+                }).toList());
+                return node;
+            }
             if (message.imageUrl() == null) {
                 node.put("content", text);
             } else {
@@ -210,8 +289,52 @@ public class OpenAiCompatibleClient implements LlmClient {
         }).toList();
     }
 
+    private static List<ToolCall> toolCallsFrom(JsonNode array) {
+        if (array == null || !array.isArray() || array.isEmpty()) {
+            return List.of();
+        }
+        List<ToolCall> calls = new ArrayList<>();
+        for (JsonNode item : array) {
+            if (item == null) {
+                continue;
+            }
+            String id = textOrNull(item.get("id"));
+            JsonNode function = item.path("function");
+            String name = textOrNull(function.get("name"));
+            if (name == null || name.isBlank()) {
+                continue;
+            }
+            String arguments = function.hasNonNull("arguments") ? function.get("arguments").asText() : "";
+            calls.add(new ToolCall(id == null || id.isBlank() ? "call_" + calls.size() : id, name, arguments));
+        }
+        return calls;
+    }
+
+    private static List<ToolCallDelta> toolCallDeltasFrom(JsonNode array) {
+        if (array == null || !array.isArray() || array.isEmpty()) {
+            return List.of();
+        }
+        List<ToolCallDelta> deltas = new ArrayList<>();
+        for (JsonNode item : array) {
+            if (item == null) {
+                continue;
+            }
+            Integer index = intOrNull(item.get("index"));
+            String id = textOrNull(item.get("id"));
+            JsonNode function = item.path("function");
+            String name = textOrNull(function.get("name"));
+            String arguments = function.hasNonNull("arguments") ? function.get("arguments").asText() : null;
+            deltas.add(new ToolCallDelta(index, id, name, arguments));
+        }
+        return deltas;
+    }
+
     private static Integer intOrNull(JsonNode node) {
         return node == null || node.isMissingNode() || node.isNull() ? null : node.asInt();
+    }
+
+    private static String textOrNull(JsonNode node) {
+        return node == null || node.isMissingNode() || node.isNull() ? null : node.asText();
     }
 
     private static String truncate(String text) {

@@ -8,6 +8,7 @@ export interface PromptRule {
   placeholders: string[]
   requiredFields: string[]
   outputMode: 'JSON' | 'TEXT'
+  userTemplateRequired?: boolean
 }
 
 export interface ValidationMessages {
@@ -50,13 +51,14 @@ export function mergeValidation(...results: ValidationMessages[]): ValidationMes
 export function validatePrompt(rule: PromptRule, system: string, user: string): ValidationMessages {
   const errors: string[] = []
   const warnings: string[] = []
+  const userRequired = rule.userTemplateRequired !== false
   if (!system.trim()) {
     errors.push('system 模板不能为空')
   }
-  if (!user.trim()) {
+  if (userRequired && !user.trim()) {
     errors.push('user 模板不能为空')
   }
-  if (system.length > MAX_LENGTH || user.length > MAX_LENGTH) {
+  if (system.length > MAX_LENGTH || (userRequired && user.length > MAX_LENGTH)) {
     errors.push(`system/user 单段不能超过 ${MAX_LENGTH} 字符`)
   }
 

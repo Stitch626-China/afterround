@@ -10,7 +10,7 @@ import com.jobpilot.common.exception.BizException;
 import com.jobpilot.modules.llm.dto.LlmScene;
 import org.springframework.stereotype.Component;
 
-/** 12 组提示词的唯一元数据目录；新增调用方时必须同步 affectedFunctions / evalScene。 */
+/** 13 组提示词的唯一元数据目录；新增调用方时必须同步 affectedFunctions / evalScene。 */
 @Component
 public class PromptCatalog {
 
@@ -106,7 +106,14 @@ public class PromptCatalog {
                     List.of("searchRule", "materials"),
                     List.of("tendency", "reasons", "prospect", "risks", "sources"),
                     PromptOutputMode.JSON, PromptModelScope.SCENE, LlmScene.OFFER_ANALYZE, null,
-                    List.of("Offer 前景与倾向分析"), "offer-analysis-v1"));
+                    List.of("Offer 前景与倾向分析"), "offer-analysis-v1"),
+
+            new PromptSpec("chat-assistant", "对话助手", "助手", "模型对话的 system 提示词与只读工具使用规则",
+                    "prompts/chat-assistant-system.st", null,
+                    List.of("toolAvailability"),
+                    List.of(),
+                    PromptOutputMode.TEXT, PromptModelScope.SESSION, null, null,
+                    List.of("模型对话"), "chat-assistant-v1"));
 
     private final Map<String, PromptSpec> byKey = SPECS.stream()
             .collect(Collectors.toUnmodifiableMap(PromptSpec::key, Function.identity()));

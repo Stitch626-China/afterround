@@ -81,7 +81,8 @@ public class PromptRegistry {
 
     private PromptTemplate loadBuiltin(PromptSpec spec) {
         String system = read(spec.systemFile());
-        String user = read(spec.userFile());
+        // 仅 system 模板的提示词（如 chat-assistant）没有 user 模板文件
+        String user = spec.userFile() == null ? "" : read(spec.userFile());
         return new PromptTemplate(spec.key(), system, user, spec.builtinVersion(), hash(system, user),
                 PromptVersionSource.BUILTIN);
     }

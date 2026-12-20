@@ -34,6 +34,19 @@ describe('prompt utils', () => {
       .toEqual({ valid: true, errors: [], warnings: [] })
   })
 
+  it('仅 system 模板的提示词允许 user 为空', () => {
+    const systemOnly = {
+      placeholders: ['toolAvailability'],
+      requiredFields: [],
+      outputMode: 'TEXT' as const,
+      userTemplateRequired: false,
+    }
+    expect(validatePrompt(systemOnly, '你是求职助手。{{toolAvailability}}', ''))
+      .toEqual({ valid: true, errors: [], warnings: [] })
+    expect(validatePrompt({ ...systemOnly, userTemplateRequired: true }, '系统', '').errors)
+      .toContain('user 模板不能为空')
+  })
+
   it('合并校验结果时去重且任一无效则整体无效', () => {
     const merged = mergeValidation(
       { valid: false, errors: ['a', 'a'], warnings: ['w'] },

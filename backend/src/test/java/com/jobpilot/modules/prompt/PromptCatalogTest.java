@@ -12,20 +12,29 @@ import com.jobpilot.modules.prompt.catalog.PromptSpec;
 import org.junit.jupiter.api.Test;
 import org.springframework.core.io.ClassPathResource;
 
-/** 12 组提示词元数据必须与实际模板保持一致。 */
+/** 13 组提示词元数据必须与实际模板保持一致。 */
 class PromptCatalogTest {
 
     private final PromptCatalog catalog = new PromptCatalog();
 
     @Test
-    void catalogCoversAllTwelvePrompts() {
+    void catalogCoversAllThirteenPrompts() {
         List<PromptSpec> all = catalog.all();
-        assertThat(all).hasSize(12);
+        assertThat(all).hasSize(13);
         assertThat(all).extracting(PromptSpec::key).doesNotHaveDuplicates();
         assertThat(all).extracting(PromptSpec::key).containsExactlyInAnyOrder(
                 "resume-analysis", "resume-comparison", "job-position-parse", "job-position-ocr",
                 "job-match", "review-analyze", "insights-summary", "interview-question",
-                "interview-followup", "interview-evaluate", "offer-extract", "offer-analysis");
+                "interview-followup", "interview-evaluate", "offer-extract", "offer-analysis",
+                "chat-assistant");
+    }
+
+    @Test
+    void chatAssistantIsSystemOnlyPrompt() {
+        PromptSpec spec = catalog.get("chat-assistant");
+        assertThat(spec.userFile()).isNull();
+        assertThat(spec.placeholders()).containsExactly("toolAvailability");
+        assertThat(spec.builtinVersion()).isEqualTo("chat-assistant-v1");
     }
 
     @Test
@@ -33,8 +42,10 @@ class PromptCatalogTest {
         for (PromptSpec spec : catalog.all()) {
             assertThat(new ClassPathResource(spec.systemFile()).exists())
                     .as(spec.key() + " system").isTrue();
-            assertThat(new ClassPathResource(spec.userFile()).exists())
-                    .as(spec.key() + " user").isTrue();
+            if (spec.userFile() != null) {
+                assertThat(new ClassPathResource(spec.userFile()).exists())
+                        .as(spec.key() + " user").isTrue();
+            }
         }
     }
 
@@ -49,7 +60,8 @@ class PromptCatalogTest {
     @Test
     void placeholdersExistInTemplates() throws IOException {
         for (PromptSpec spec : catalog.all()) {
-            String template = read(spec.systemFile()) + read(spec.userFile());
+            String user = spec.userFile() == null ? "" : read(spec.userFile());
+            String template = read(spec.systemFile()) + user;
             for (String placeholder : spec.placeholders()) {
                 assertThat(template)
                         .as(spec.key() + " 缺少占位符 {{" + placeholder + "}}")

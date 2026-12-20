@@ -64,6 +64,43 @@ class OpenAiCompatibleClientTest {
                 write(out, "data: {\"error\":{\"message\":\"secret-internal\"}}\n\n");
             }
         });
+        server.createContext("/v1/tools/chat/completions", exchange -> {
+            String body = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
+            LAST_BODY.set(body);
+            exchange.getResponseHeaders().add("Content-Type", "text/event-stream; charset=utf-8");
+            exchange.sendResponseHeaders(200, 0);
+            try (OutputStream out = exchange.getResponseBody()) {
+                write(out, "data: {\"model\":\"real-model\",\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_1\",\"type\":\"function\",\"function\":{\"name\":\"list_resumes\",\"arguments\":\"{\\\"page\\\":\"}}]}}]}\n\n");
+                write(out, "data: {\"model\":\"real-model\",\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":0,\"function\":{\"arguments\":\"1}\"}}]}}]}\n\n");
+                write(out, "data: {\"model\":\"real-model\",\"choices\":[{\"delta\":{},\"finish_reason\":\"tool_calls\"}]}\n\n");
+                write(out, "data: {\"choices\":[],\"usage\":{\"prompt_tokens\":10,\"completion_tokens\":2,\"total_tokens\":12}}\n\n");
+                write(out, "data: [DONE]\n\n");
+            }
+        });
+        server.createContext("/v1/toolresp/chat/completions", exchange -> {
+            exchange.getRequestBody().readAllBytes();
+            respond(exchange, 200, """
+                    {"model":"real-model","choices":[{"message":{"content":null,"tool_calls":[
+                      {"id":"call_9","type":"function","function":{"name":"get_resume","arguments":"{\\"resumeId\\":1}"}}
+                    ]},"finish_reason":"tool_calls"}],"usage":{"total_tokens":4}}
+                    """);
+        });
+        server.createContext("/v1/notools/chat/completions", exchange -> {
+            exchange.getRequestBody().readAllBytes();
+            respond(exchange, 400, "{\"error\":{\"message\":\"tools are not supported by this model\"}}");
+        });
+        server.createContext("/v1/toolerr/chat/completions", exchange -> {
+            exchange.getRequestBody().readAllBytes();
+            exchange.getResponseHeaders().add("Content-Type", "text/event-stream; charset=utf-8");
+            exchange.sendResponseHeaders(200, 0);
+            try (OutputStream out = exchange.getResponseBody()) {
+                write(out, "data: {\"error\":{\"message\":\"tool calling is not supported\"}}\n\n");
+            }
+        });
+        server.createContext("/v1/badrequest/chat/completions", exchange -> {
+            exchange.getRequestBody().readAllBytes();
+            respond(exchange, 400, "{\"error\":{\"message\":\"invalid model\"}}");
+        });
         server.createContext("/bad/chat/completions", exchange ->
                 respond(exchange, 401, "{\"error\":\"invalid token\"}"));
         server.start();
@@ -107,6 +144,99 @@ class OpenAiCompatibleClientTest {
         assertThat(chunks.get(2).totalTokens()).isEqualTo(7);
         assertThat(chunks.get(0).model()).isEqualTo("real-model");
         assertThat(LAST_BODY.get()).contains("\"max_tokens\":4096");
+        assertThat(LAST_BODY.get()).doesNotContain("\"tools\"");
+    }
+
+    @Test
+    void streamWithToolsSendsSchemaAndParsesToolCallDeltas() {
+        ToolDefinition tool = new ToolDefinition("list_resumes", "查询简历列表",
+                java.util.Map.of("type", "object", "properties", java.util.Map.of("page",
+                        java.util.Map.of("type", "integer"))));
+        List<StreamChunk> chunks = new OpenAiCompatibleClient(baseUrl + "/v1/tools", "sk-test")
+                .stream("m", List.of(ChatMessage.user("看看我的简历")), List.of(tool))
+                .collectList()
+                .block(Duration.ofSeconds(10));
+
+        assertThat(chunks).isNotNull();
+        assertThat(LAST_BODY.get()).contains("\"tools\":[{\"type\":\"function\"")
+                .contains("\"name\":\"list_resumes\"")
+                .doesNotContain("\"tool_choice\"");
+        List<ToolCallDelta> deltas = chunks.stream().flatMap(chunk -> chunk.toolCalls().stream()).toList();
+        ToolCallAccumulator accumulator = new ToolCallAccumulator();
+        deltas.forEach(accumulator::add);
+        List<ToolCall> calls = accumulator.build();
+        assertThat(calls).hasSize(1);
+        assertThat(calls.get(0).id()).isEqualTo("call_1");
+        assertThat(calls.get(0).name()).isEqualTo("list_resumes");
+        assertThat(calls.get(0).arguments()).isEqualTo("{\"page\":1}");
+        assertThat(chunks).extracting(StreamChunk::finishReason).contains("tool_calls");
+        StreamChunk usage = chunks.get(chunks.size() - 1);
+        assertThat(usage.promptTokens()).isEqualTo(10);
+        assertThat(usage.completionTokens()).isEqualTo(2);
+        assertThat(usage.totalTokens()).isEqualTo(12);
+    }
+
+    @Test
+    void messagePayloadsSupportAssistantToolCallsAndToolResults() {
+        new OpenAiCompatibleClient(baseUrl + "/v1", "sk-test").chat("m", List.of(
+                ChatMessage.user("查一下"),
+                ChatMessage.assistantToolCalls(List.of(new ToolCall("call_1", "list_resumes", "{}")), null),
+                ChatMessage.tool("call_1", "{\"items\":[]}")));
+
+        assertThat(LAST_BODY.get())
+                .contains("\"role\":\"assistant\"")
+                .contains("\"tool_calls\":[{\"id\":\"call_1\",\"type\":\"function\",\"function\":{\"name\":\"list_resumes\",\"arguments\":\"{}\"}}]")
+                .contains("\"role\":\"tool\"")
+                .contains("\"tool_call_id\":\"call_1\"");
+    }
+
+    @Test
+    void nonStreamingToolCallsAreParsed() {
+        ChatResult result = new OpenAiCompatibleClient(baseUrl + "/v1/toolresp", "sk-test")
+                .chat("m", List.of(ChatMessage.user("查简历")));
+
+        assertThat(result.content()).isEmpty();
+        assertThat(result.toolCalls()).containsExactly(new ToolCall("call_9", "get_resume", "{\"resumeId\":1}"));
+        assertThat(result.finishReason()).isEqualTo("tool_calls");
+    }
+
+    @Test
+    void toolsUnsupportedHttpErrorIsClassified() {
+        ToolDefinition tool = new ToolDefinition("list_resumes", "查询简历", java.util.Map.of("type", "object"));
+        assertThatThrownBy(() -> new OpenAiCompatibleClient(baseUrl + "/v1/notools", "sk-test")
+                .stream("m", List.of(ChatMessage.user("hi")), List.of(tool))
+                .collectList()
+                .block(Duration.ofSeconds(10)))
+                .isInstanceOf(ToolCallingUnsupportedException.class)
+                .hasMessageNotContaining("not supported by this model");
+    }
+
+    @Test
+    void toolsUnsupportedErrorFrameIsClassified() {
+        ToolDefinition tool = new ToolDefinition("list_resumes", "查询简历", java.util.Map.of("type", "object"));
+        assertThatThrownBy(() -> new OpenAiCompatibleClient(baseUrl + "/v1/toolerr", "sk-test")
+                .stream("m", List.of(ChatMessage.user("hi")), List.of(tool))
+                .collectList()
+                .block(Duration.ofSeconds(10)))
+                .isInstanceOf(ToolCallingUnsupportedException.class);
+    }
+
+    @Test
+    void ordinaryHttpErrorsAreNotClassifiedAsToolUnsupported() {
+        ToolDefinition tool = new ToolDefinition("list_resumes", "查询简历", java.util.Map.of("type", "object"));
+        assertThatThrownBy(() -> new OpenAiCompatibleClient(baseUrl + "/v1/badrequest", "sk-test")
+                .stream("m", List.of(ChatMessage.user("hi")), List.of(tool))
+                .collectList()
+                .block(Duration.ofSeconds(10)))
+                .isInstanceOfSatisfying(LlmException.class,
+                        ex -> assertThat(ex).isNotInstanceOf(ToolCallingUnsupportedException.class))
+                .hasMessageContaining("HTTP 400");
+        assertThatThrownBy(() -> new OpenAiCompatibleClient(baseUrl + "/bad", "sk-test")
+                .stream("m", List.of(ChatMessage.user("hi")), List.of(tool))
+                .collectList()
+                .block(Duration.ofSeconds(10)))
+                .isInstanceOfSatisfying(LlmException.class,
+                        ex -> assertThat(ex).isNotInstanceOf(ToolCallingUnsupportedException.class));
     }
 
     @Test

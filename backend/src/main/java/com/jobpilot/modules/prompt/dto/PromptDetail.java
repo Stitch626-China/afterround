@@ -26,6 +26,7 @@ public record PromptDetail(
         PromptVersionSummary activeVersion,
         String builtinVersion,
         boolean hasDraft,
+        boolean userTemplateRequired,
         OffsetDateTime updatedAt,
         PromptVersionDetail active,
         PromptVersionDetail builtIn,

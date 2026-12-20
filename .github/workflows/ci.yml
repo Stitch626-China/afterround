@@ -70,6 +70,7 @@ jobs:
           required=(
             TEST-com.jobpilot.JobPilotApplicationTests.xml
             TEST-com.jobpilot.modules.M1bApiIntegrationTest.xml
+            TEST-com.jobpilot.modules.ChatToolApiIntegrationTest.xml
             TEST-com.jobpilot.modules.M1cResumeApiIntegrationTest.xml
             TEST-com.jobpilot.modules.M2Batch1ApiIntegrationTest.xml
             TEST-com.jobpilot.modules.M2Batch2ApiIntegrationTest.xml

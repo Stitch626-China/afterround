@@ -56,18 +56,22 @@ class PromptApiIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    @DisplayName("列表 12 组、详情回退内置默认、未知 key 404")
+    @DisplayName("列表 13 组、详情回退内置默认、未知 key 404")
     void listsPromptsAndFallsBackToBuiltin() {
         client.get().uri(BASE).exchange().expectStatus().isOk()
                 .expectBody()
-                .jsonPath("$.data.length()").isEqualTo(12)
+                .jsonPath("$.data.length()").isEqualTo(13)
                 .jsonPath("$.data[0].key").isEqualTo(KEY)
                 .jsonPath("$.data[0].activeVersion.source").isEqualTo("BUILTIN")
                 .jsonPath("$.data[0].activeVersion.versionNo").isEqualTo(0)
                 .jsonPath("$.data[0].builtinVersion").isEqualTo("resume-analysis-v3")
                 .jsonPath("$.data[0].hasEvalCorpus").isEqualTo(true)
                 .jsonPath("$.data[0].placeholders[0]").isEqualTo("resumeText")
-                .jsonPath("$.data[0].hasDraft").isEqualTo(false);
+                .jsonPath("$.data[0].hasDraft").isEqualTo(false)
+                .jsonPath("$.data[0].userTemplateRequired").isEqualTo(true)
+                .jsonPath("$.data[12].key").isEqualTo("chat-assistant")
+                .jsonPath("$.data[12].userTemplateRequired").isEqualTo(false)
+                .jsonPath("$.data[12].placeholders[0]").isEqualTo("toolAvailability");
 
         client.get().uri(BASE + "/" + KEY).exchange().expectStatus().isOk()
                 .expectBody()
@@ -198,6 +202,36 @@ class PromptApiIntegrationTest extends AbstractIntegrationTest {
 
         // 幂等：没有草稿时再次丢弃仍 200
         client.delete().uri(BASE + "/" + KEY + "/draft").exchange().expectStatus().isOk();
+    }
+
+    @Test
+    @DisplayName("system-only 提示词允许空 user 草稿并发布回滚")
+    void systemOnlyPromptAllowsEmptyUserDraftAndPublish() {
+        String key = "chat-assistant";
+        String base = BASE + "/" + key;
+        client.get().uri(base).exchange().expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$.data.userTemplateRequired").isEqualTo(false)
+                .jsonPath("$.data.builtIn.userContent").isEqualTo("")
+                .jsonPath("$.data.placeholders[0]").isEqualTo("toolAvailability");
+
+        String system = "你是求职助手。{{toolAvailability}}";
+        client.put().uri(base + "/draft").contentType(MediaType.APPLICATION_JSON)
+                .bodyValue(Map.of("systemContent", system, "userContent", "", "note", "system-only"))
+                .exchange().expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$.data.validation.valid").isEqualTo(true)
+                .jsonPath("$.data.draft.userContent").isEqualTo("")
+                .jsonPath("$.data.draft.systemContent").isEqualTo(system);
+
+        client.post().uri(base + "/publish").contentType(MediaType.APPLICATION_JSON)
+                .bodyValue(Map.of("note", "发布"))
+                .exchange().expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$.data.activeVersion.source").isEqualTo("DB")
+                .jsonPath("$.data.active.userContent").isEqualTo("");
+
+        client.post().uri(base + "/versions/1/activate").exchange().expectStatus().isOk();
     }
 
     @Test

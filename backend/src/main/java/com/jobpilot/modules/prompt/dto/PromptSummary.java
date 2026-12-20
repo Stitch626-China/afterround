@@ -23,5 +23,6 @@ public record PromptSummary(
         PromptVersionSummary activeVersion,
         String builtinVersion,
         boolean hasDraft,
+        boolean userTemplateRequired,
         OffsetDateTime updatedAt) {
 }
