@@ -280,9 +280,9 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="room">
-    <div class="room-head">
-      <div>
+  <div class="room page">
+    <header class="room-head">
+      <div class="head-main">
         <button type="button" class="back" @click="router.push('/interviews')">← 返回面试列表</button>
         <h1>{{ detail?.directionLabel ?? '模拟面试' }}</h1>
         <p class="meta">{{ refs() }}</p>
@@ -295,17 +295,28 @@ onBeforeUnmount(() => {
           {{ detail.currentProviderKey }} / {{ detail.currentModel }}
         </span>
       </div>
-    </div>
+    </header>
 
     <section class="model-switch">
       <span class="model-title">会话模型</span>
-      <select v-model="modelForm.providerKey" :disabled="!canSwitch" @change="onProviderChange">
+      <select
+        v-model="modelForm.providerKey"
+        class="select model-select"
+        :disabled="!canSwitch"
+        aria-label="会话 Provider"
+        @change="onProviderChange"
+      >
         <option value="" disabled>选择 Provider</option>
         <option v-for="item in providers" :key="item.providerKey" :value="item.providerKey">
           {{ item.label }}
         </option>
       </select>
-      <select v-model="modelForm.model" :disabled="!canSwitch">
+      <select
+        v-model="modelForm.model"
+        class="select model-select"
+        :disabled="!canSwitch"
+        aria-label="会话模型"
+      >
         <option value="" disabled>选择模型</option>
         <option v-for="item in models" :key="item.modelName" :value="item.modelName">
           {{ item.label || item.modelName }}
@@ -341,13 +352,21 @@ onBeforeUnmount(() => {
 
     <template v-else-if="status === 'IN_PROGRESS' || status === 'GENERATING'">
       <div class="progress-line">
-        <span class="numeric">{{ progressText(detail?.answeredCount ?? 0, questions.length) }}</span>
+        <div class="progress-track" aria-hidden="true">
+          <div
+            class="progress-value"
+            :style="{
+              width: `${questions.length ? Math.min(100, Math.round(((detail?.answeredCount ?? 0) / questions.length) * 100)) : 0}%`,
+            }"
+          />
+        </div>
+        <span class="progress-text numeric">{{ progressText(detail?.answeredCount ?? 0, questions.length) }}</span>
         <span v-if="status === 'GENERATING'" class="tag warning">正在生成追问…</span>
       </div>
 
       <section v-if="current" class="question-card">
         <div class="q-head">
-          <span class="tag">第 {{ current.questionIndex }} 题</span>
+          <span class="tag primary">第 {{ current.questionIndex }} 题</span>
           <span class="tag">{{ QUESTION_TYPE_TEXT[current.type] ?? current.type }}</span>
           <span class="tag" :class="difficultyTone(current.difficulty)">
             {{ DIFFICULTY_TEXT[current.difficulty] ?? current.difficulty }}
@@ -357,8 +376,8 @@ onBeforeUnmount(() => {
         <p class="q-content">{{ current.content }}</p>
         <textarea
           v-model="answerText"
-          class="answer-box"
-          rows="6"
+          class="textarea answer-box"
+          rows="7"
           maxlength="5000"
           placeholder="写下你的回答，尽量包含具体做法、取舍与结果…"
           :disabled="status === 'GENERATING'"
@@ -381,7 +400,7 @@ onBeforeUnmount(() => {
           <button
             v-else
             type="button"
-            class="link"
+            class="link skip-link"
             :disabled="status === 'GENERATING'"
             @click="skipTarget = current.questionIndex"
           >
@@ -397,7 +416,7 @@ onBeforeUnmount(() => {
       </section>
 
       <section class="answered">
-        <button type="button" class="link" @click="showAnswered = !showAnswered">
+        <button type="button" class="btn ghost quiet answered-toggle" @click="showAnswered = !showAnswered">
           {{ showAnswered ? '收起' : '查看' }}已答题目（{{ answered.length }}）
         </button>
         <ul v-if="showAnswered" class="answered-list">
@@ -483,13 +502,13 @@ onBeforeUnmount(() => {
       </div>
 
       <div class="two-col">
-        <div>
+        <div class="note-col">
           <h4>优势</h4>
           <ul>
             <li v-for="(item, index) in report.strengths" :key="`s-${index}`">{{ item }}</li>
           </ul>
         </div>
-        <div>
+        <div class="note-col">
           <h4>改进建议</h4>
           <ul>
             <li v-for="(item, index) in report.improvements" :key="`i-${index}`">{{ item }}</li>
@@ -497,7 +516,7 @@ onBeforeUnmount(() => {
         </div>
       </div>
 
-      <p class="hint">
+      <p class="hint report-meta">
         {{ report.llmProvider }} / {{ report.llmModel }} · {{ formatDateTime(report.evaluatedAt) }}
       </p>
 
@@ -523,16 +542,18 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .room {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-5);
+  gap: 24px;
 }
 
 .room-head {
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
-  gap: var(--space-3);
+  gap: 16px;
+}
+
+.head-main {
+  min-width: 0;
 }
 
 .back {
@@ -541,6 +562,8 @@ onBeforeUnmount(() => {
   background: none;
   color: var(--text-3);
   font-size: var(--fs-sm);
+  cursor: pointer;
+  transition: color var(--dur-1) var(--ease);
 }
 
 .back:hover {
@@ -548,77 +571,84 @@ onBeforeUnmount(() => {
 }
 
 .room-head h1 {
-  margin-top: var(--space-2);
-  font-size: var(--fs-h1);
+  margin: 8px 0 0;
+  color: var(--text);
+  line-height: 1.25;
 }
 
-.meta {
-  margin: 2px 0 0;
+.room-head .meta {
+  margin: 6px 0 0;
   color: var(--text-2);
   font-size: var(--fs-sm);
+  line-height: 1.6;
 }
 
 .head-status {
   display: flex;
+  flex: 0 0 auto;
   flex-direction: column;
   align-items: flex-end;
-  gap: var(--space-2);
+  gap: 8px;
+  padding-top: 4px;
 }
 
 .model-label {
+  padding: 2px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-tag);
+  background: var(--surface-muted);
   color: var(--text-3);
-  font-size: var(--fs-xs);
+  font-family: var(--font-mono);
+  font-size: var(--fs-sm);
+  line-height: 1.5;
 }
 
+/* 会话模型切换：单行纸带 */
 .model-switch {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-3) var(--space-4);
+  gap: 10px;
+  padding: 12px 16px;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-card);
+  box-shadow: var(--shadow-rest);
 }
 
 .model-title {
-  font-size: var(--fs-sm);
   color: var(--text-2);
-}
-
-.model-switch select {
-  height: 32px;
-  padding: 0 var(--space-3);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-btn);
-  background: var(--surface);
-  color: var(--text);
-  font-family: var(--font-sans);
   font-size: var(--fs-sm);
+  font-weight: 600;
 }
 
-.model-switch select:focus-visible,
-.answer-box:focus-visible {
-  outline: 1px solid var(--primary);
-  outline-offset: 0;
-  box-shadow: 0 0 0 3px var(--primary-soft);
+.model-select {
+  width: auto;
+  min-width: 170px;
+  padding: 0 10px;
+}
+
+.model-switch .hint {
+  margin-left: auto;
 }
 
 .hint {
   margin: 0;
   color: var(--text-3);
   font-size: var(--fs-sm);
+  line-height: 1.6;
 }
 
 .state-card {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
-  padding: var(--space-5);
+  gap: 10px;
+  padding: 24px 26px;
   background: var(--surface);
   border: 1px solid var(--border);
   border-left: 3px solid var(--primary);
   border-radius: var(--radius-card);
+  box-shadow: var(--shadow-rest);
 }
 
 .state-card.danger {
@@ -626,91 +656,135 @@ onBeforeUnmount(() => {
 }
 
 .state-card h3 {
-  font-size: var(--fs-h2);
+  margin: 0;
+  color: var(--text);
+  font-family: var(--font-serif);
+  font-size: 20px;
   font-weight: 600;
+  line-height: 1.4;
 }
 
 .state-card p {
   margin: 0;
   color: var(--text-2);
-  font-size: 13px;
+  font-size: var(--fs-body);
+  line-height: 1.7;
+}
+
+.state-card .btn {
+  align-self: flex-start;
+  margin-top: 4px;
 }
 
 .progress-line {
   display: flex;
   align-items: center;
-  gap: var(--space-3);
+  gap: 12px;
   color: var(--text-2);
   font-size: var(--fs-sm);
+}
+
+.progress-track {
+  flex: 1;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--border);
+  overflow: hidden;
+}
+
+.progress-value {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--primary);
+  transition: width var(--dur-3) var(--ease);
+}
+
+.progress-text {
+  flex: 0 0 auto;
+  font-weight: 500;
 }
 
 .question-card {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
-  padding: var(--space-5);
+  gap: 16px;
+  padding: 24px 28px;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-card);
+  box-shadow: var(--shadow-rest);
 }
 
 .q-head {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
+  gap: 8px;
   flex-wrap: wrap;
 }
 
 .topic {
+  margin-left: 4px;
   color: var(--text-3);
-  font-size: 12px;
+  font-size: var(--fs-sm);
 }
 
 .q-content {
   margin: 0;
-  font-size: var(--fs-h2);
-  line-height: 1.7;
+  max-width: var(--measure-read);
+  color: var(--text);
+  font-family: var(--font-serif);
+  font-size: var(--fs-title-lg);
+  font-weight: 600;
+  line-height: 1.62;
+  letter-spacing: -0.01em;
 }
 
 .answer-box {
-  width: 100%;
-  resize: vertical;
-  padding: var(--space-3);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-btn);
-  background: var(--surface);
-  color: var(--text);
-  font-family: var(--font-sans);
-  font-size: 13px;
-  line-height: 1.7;
+  min-height: 190px;
+  font-size: var(--fs-body);
+  line-height: 1.75;
 }
 
 .q-actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-3);
+  gap: 10px 14px;
+}
+
+.skip-link {
+  color: var(--text-2);
+}
+
+.skip-link:hover:not(:disabled) {
+  color: var(--primary);
 }
 
 .answered {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.answered-toggle {
+  align-self: flex-start;
 }
 
 .answered-list {
+  width: 100%;
   list-style: none;
   margin: 0;
   padding: 0;
-  display: flex;
-  flex-direction: column;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-card);
+  box-shadow: var(--shadow-rest);
   overflow: hidden;
 }
 
 .answered-list li {
-  padding: var(--space-3) var(--space-4);
+  padding: 14px 20px;
   border-top: 1px solid var(--border);
 }
 
@@ -721,20 +795,26 @@ onBeforeUnmount(() => {
 .answered-head {
   display: flex;
   justify-content: space-between;
-  gap: var(--space-2);
+  align-items: center;
+  gap: 10px;
+  color: var(--text-3);
   font-size: var(--fs-sm);
-  color: var(--text-2);
 }
 
 .answered-q {
-  margin: var(--space-2) 0 0;
-  font-size: 13px;
+  margin: 8px 0 0;
+  color: var(--text);
+  font-family: var(--font-serif);
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.6;
 }
 
 .answered-a {
-  margin: var(--space-1) 0 0;
+  margin: 6px 0 0;
   color: var(--text-2);
-  font-size: var(--fs-sm);
+  font-size: var(--fs-body);
+  line-height: 1.7;
   white-space: pre-wrap;
 }
 
@@ -742,34 +822,39 @@ onBeforeUnmount(() => {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-3) var(--space-4);
+  gap: 16px;
+  padding: 14px 18px;
   background: var(--surface-muted);
   border: 1px solid var(--border);
   border-radius: var(--radius-card);
   color: var(--text-2);
   font-size: var(--fs-sm);
+  line-height: 1.6;
 }
 
 .submit-actions {
   display: flex;
-  gap: var(--space-2);
+  flex: 0 0 auto;
+  gap: 8px;
 }
 
 .report {
   display: flex;
   flex-direction: column;
-  gap: var(--space-5);
-  padding: var(--space-5);
+  gap: 26px;
+  padding: 28px;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-card);
+  box-shadow: var(--shadow-rest);
 }
 
 .score-head {
   display: flex;
   align-items: center;
-  gap: var(--space-5);
+  gap: 28px;
+  padding-bottom: 24px;
+  border-bottom: 1px solid var(--border);
 }
 
 .score-big.high {
@@ -784,47 +869,68 @@ onBeforeUnmount(() => {
   color: var(--score-low);
 }
 
+.score-summary {
+  min-width: 0;
+}
+
 .score-summary h3 {
-  font-size: var(--fs-h2);
+  margin: 0;
+  color: var(--text);
+  font-family: var(--font-serif);
+  font-size: var(--fs-title-lg);
   font-weight: 600;
+  line-height: 1.35;
 }
 
 .score-summary p {
-  margin: var(--space-1) 0 0;
+  margin: 8px 0 0;
+  max-width: var(--measure-read);
   color: var(--text-2);
-  font-size: 13px;
+  font-size: var(--fs-body);
+  line-height: 1.8;
 }
 
 .categories {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px 28px;
+}
+
+.cat-row {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: 6px;
 }
 
 .cat-head {
   display: flex;
   justify-content: space-between;
-  font-size: var(--fs-sm);
+  align-items: baseline;
+  gap: 12px;
   color: var(--text-2);
+  font-size: var(--fs-sm);
 }
 
 .cat-head strong {
   color: var(--text);
+  font-family: var(--font-serif);
+  font-size: 18px;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 
 .track {
-  height: 6px;
-  margin-top: 4px;
+  height: 7px;
   border-radius: 999px;
   background: var(--surface-muted);
+  box-shadow: inset 0 1px 1px var(--border);
   overflow: hidden;
 }
 
 .fill {
   height: 100%;
   border-radius: 999px;
-  transition: width 0.3s var(--ease);
+  transition: width var(--dur-3) var(--ease);
 }
 
 .fill.high {
@@ -841,14 +947,30 @@ onBeforeUnmount(() => {
 
 .two-col {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--space-4);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+  padding-top: 22px;
+  border-top: 1px solid var(--border);
+}
+
+.note-col {
+  padding-left: 16px;
+  border-left: 2px solid var(--border-strong);
+}
+
+.note-col:first-child {
+  border-left-color: var(--success);
+}
+
+.note-col:last-child {
+  border-left-color: var(--accent);
 }
 
 .two-col h4,
 .review h4 {
-  margin: 0 0 var(--space-2);
-  font-size: 13.5px;
+  margin: 0 0 10px;
+  color: var(--text);
+  font-size: var(--fs-body);
   font-weight: 600;
 }
 
@@ -857,73 +979,98 @@ onBeforeUnmount(() => {
   padding-left: 18px;
   color: var(--text-2);
   font-size: var(--fs-sm);
-  line-height: 1.8;
+  line-height: 1.85;
+}
+
+.report-meta {
+  padding-top: 2px;
 }
 
 .review {
   display: flex;
   flex-direction: column;
+  padding-top: 22px;
+  border-top: 1px solid var(--border);
 }
 
-/* 逐题点评用墨线分隔，不再套小卡片 */
+.review > h4 {
+  margin: 0 0 6px;
+  font-size: var(--fs-h2);
+}
+
 .review-item {
-  padding: var(--space-3) 0;
+  padding: 16px 0;
   border-top: 1px solid var(--border);
 }
 
 .review-item:first-of-type {
+  padding-top: 8px;
   border-top: none;
 }
 
 .review-head {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
   flex-wrap: wrap;
-  font-size: var(--fs-sm);
+  gap: 8px;
   color: var(--text-2);
+  font-size: var(--fs-sm);
+}
+
+.review-head strong {
+  margin-left: auto;
+  color: var(--text);
+  font-family: var(--font-serif);
+  font-size: 18px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
 .review-q {
-  margin: var(--space-2) 0 0;
-  font-size: 13px;
-  font-weight: 500;
+  margin: 8px 0 0;
+  max-width: var(--measure-read);
+  color: var(--text);
+  font-family: var(--font-serif);
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.7;
 }
 
 .review-a,
 .review-feedback,
-.review-ref,
 .review-key,
 .review-skip {
-  margin: var(--space-1) 0 0;
+  margin: 6px 0 0;
   max-width: var(--measure-read);
-  font-size: var(--fs-sm);
   color: var(--text-2);
+  font-size: var(--fs-sm);
+  line-height: 1.75;
   white-space: pre-wrap;
 }
 
-.review-ref {
+.review-a {
+  font-size: var(--fs-body);
+}
+
+.review-key {
   color: var(--text-3);
+}
+
+.review-ref {
+  margin: 8px 0 0;
+  max-width: var(--measure-read);
+  padding: 10px 14px;
+  border-left: 2px solid var(--accent);
+  border-radius: 0 var(--radius-btn) var(--radius-btn) 0;
+  background: var(--surface-muted);
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+  line-height: 1.75;
+  white-space: pre-wrap;
 }
 
 .review-skip {
   color: var(--warning);
-}
-
-@media (max-width: 760px) {
-  .room-head,
-  .submit-bar,
-  .score-head {
-    flex-direction: column;
-    align-items: flex-start;
-  }
-
-  .head-status {
-    align-items: flex-start;
-  }
-
-  .two-col {
-    grid-template-columns: 1fr;
-  }
+  font-weight: 500;
 }
 </style>

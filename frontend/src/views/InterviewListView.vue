@@ -208,53 +208,69 @@ onBeforeUnmount(() => {
       <p class="lead">
         按方向或岗位 JD 生成模拟面试；关联简历后约 60% 的题目会深挖项目。出题、追问与评估均在后台异步执行。
       </p>
-      <button type="button" class="btn" :class="createOpen ? 'ghost' : 'primary'" @click="openCreate">
+      <button
+        type="button"
+        class="btn"
+        :class="createOpen || (!loading && !sessions.length) ? 'ghost' : 'primary'"
+        @click="openCreate"
+      >
         新建面试
       </button>
     </header>
 
     <section v-if="createOpen" class="create">
+      <div class="create-head">
+        <h2 class="card-title">新建模拟面试</h2>
+        <span class="meta">按方向或岗位 JD 出题；可选关联简历，进入面试后仍可切换模型</span>
+      </div>
       <div class="create-grid">
-        <label>
-          <span>面试方向</span>
-          <select v-model="form.direction">
+        <div class="field">
+          <label class="field-label" for="interview-direction">面试方向</label>
+          <select id="interview-direction" v-model="form.direction" class="select">
             <option value="">由岗位 JD 自动匹配</option>
             <option v-for="item in directions" :key="item.key" :value="item.key">
               {{ item.label }}
             </option>
           </select>
-        </label>
-        <label>
-          <span>关联岗位（可选）</span>
-          <select v-model="form.jobPositionId">
+        </div>
+        <div class="field">
+          <label class="field-label" for="interview-job">关联岗位（可选）</label>
+          <select id="interview-job" v-model="form.jobPositionId" class="select">
             <option value="">不关联</option>
             <option v-for="item in jobs" :key="item.id" :value="String(item.id)">
               {{ item.title }}{{ item.companyName ? ` · ${item.companyName}` : '' }}
             </option>
           </select>
-        </label>
-        <label>
-          <span>关联简历（可选）</span>
-          <select v-model="form.resumeId">
+        </div>
+        <div class="field">
+          <label class="field-label" for="interview-resume">关联简历（可选）</label>
+          <select id="interview-resume" v-model="form.resumeId" class="select">
             <option value="">不关联（全部方向题）</option>
             <option v-for="item in completedResumes" :key="item.id" :value="String(item.id)">
               {{ item.fileName }}
             </option>
           </select>
-        </label>
-        <label>
-          <span>主问题数量</span>
-          <input v-model.number="form.questionCount" type="number" min="5" max="15" />
-        </label>
-        <label>
-          <span>每题追问数</span>
-          <select v-model.number="form.followUpCount">
+        </div>
+        <div class="field">
+          <label class="field-label" for="interview-question-count">主问题数量</label>
+          <input
+            id="interview-question-count"
+            v-model.number="form.questionCount"
+            class="input"
+            type="number"
+            min="5"
+            max="15"
+          />
+        </div>
+        <div class="field">
+          <label class="field-label" for="interview-followup-count">每题追问数</label>
+          <select id="interview-followup-count" v-model.number="form.followUpCount" class="select">
             <option :value="0">不追问</option>
             <option :value="1">1 个</option>
             <option :value="2">2 个</option>
             <option :value="3">3 个</option>
           </select>
-        </label>
+        </div>
       </div>
       <p class="hint">
         模型按「场景模型 → INTERVIEW_QUESTION」绑定，未绑定则使用全局默认；进入面试后可随时两级切换。
@@ -268,13 +284,13 @@ onBeforeUnmount(() => {
     </section>
 
     <div class="filters">
-      <select v-model="filters.direction" @change="search">
+      <select v-model="filters.direction" class="select filter-select" aria-label="按方向筛选" @change="search">
         <option value="">全部方向</option>
         <option v-for="item in directions" :key="item.key" :value="item.key">
           {{ item.label }}
         </option>
       </select>
-      <select v-model="filters.status" @change="search">
+      <select v-model="filters.status" class="select filter-select" aria-label="按状态筛选" @change="search">
         <option value="">全部状态</option>
         <option value="PREPARING">出题中</option>
         <option value="IN_PROGRESS">进行中</option>
@@ -304,43 +320,49 @@ onBeforeUnmount(() => {
     />
 
     <template v-else>
-      <ul class="list">
-        <li v-for="item in sessions" :key="item.id" class="row">
-          <div class="row-main" @click="open(item)">
-            <div class="row-title-line">
-              <strong class="row-title">{{ item.directionLabel ?? item.direction ?? '模拟面试' }}</strong>
-              <span class="status" :class="SESSION_STATUS_TONE[item.status]">
-                {{ SESSION_STATUS_TEXT[item.status] ?? item.status }}
-              </span>
-              <span
-                v-if="item.status === 'SUBMITTED' || item.status === 'COMPLETED'"
-                class="tag"
-                :class="item.evaluateStatus === 'FAILED' ? 'danger' : item.evaluateStatus === 'COMPLETED' ? 'success' : 'warning'"
-              >
-                评估 {{ item.evaluateStatus }}
-              </span>
+      <section class="list-sheet">
+        <div class="list-head">
+          <span>模拟面试</span>
+          <span class="head-actions">操作</span>
+        </div>
+        <ul class="list">
+          <li v-for="item in sessions" :key="item.id" class="row">
+            <div class="row-main" @click="open(item)">
+              <div class="row-title-line">
+                <strong class="row-title">{{ item.directionLabel ?? item.direction ?? '模拟面试' }}</strong>
+                <span class="status" :class="SESSION_STATUS_TONE[item.status]">
+                  {{ SESSION_STATUS_TEXT[item.status] ?? item.status }}
+                </span>
+                <span
+                  v-if="item.status === 'SUBMITTED' || item.status === 'COMPLETED'"
+                  class="tag"
+                  :class="item.evaluateStatus === 'FAILED' ? 'danger' : item.evaluateStatus === 'COMPLETED' ? 'success' : 'warning'"
+                >
+                  评估 {{ item.evaluateStatus }}
+                </span>
+              </div>
+              <p class="row-meta">{{ refs(item) }}</p>
+              <p class="row-progress numeric">
+                已答 {{ item.answeredCount }} / 主问题 {{ item.questionCount }} · 每题追问 {{ item.followUpCount }}
+                · {{ formatDateTime(item.createdAt) }}
+              </p>
+              <p v-if="item.status === 'FAILED'" class="row-error">出题失败，可进入详情重试。</p>
             </div>
-            <p class="row-meta">{{ refs(item) }}</p>
-            <p class="row-progress numeric">
-              已答 {{ item.answeredCount }} / 主问题 {{ item.questionCount }} · 每题追问 {{ item.followUpCount }}
-              · {{ formatDateTime(item.createdAt) }}
-            </p>
-            <p v-if="item.status === 'FAILED'" class="row-error">出题失败，可进入详情重试。</p>
-          </div>
-          <div class="row-actions">
-            <template v-if="deletingId === item.id">
-              <button type="button" class="link danger" @click="remove(item)">确认删除</button>
-              <button type="button" class="link" @click="deletingId = null">取消</button>
-            </template>
-            <template v-else>
-              <button type="button" class="link" @click="open(item)">
-                {{ item.status === 'COMPLETED' ? '查看报告' : '继续面试' }}
-              </button>
-              <button type="button" class="link danger" @click="deletingId = item.id">删除</button>
-            </template>
-          </div>
-        </li>
-      </ul>
+            <div class="row-actions">
+              <template v-if="deletingId === item.id">
+                <button type="button" class="link danger" @click="remove(item)">确认删除</button>
+                <button type="button" class="link" @click="deletingId = null">取消</button>
+              </template>
+              <template v-else>
+                <button type="button" class="link" @click="open(item)">
+                  {{ item.status === 'COMPLETED' ? '查看报告' : '继续面试' }}
+                </button>
+                <button type="button" class="link danger" @click="deletingId = item.id">删除</button>
+              </template>
+            </div>
+          </li>
+        </ul>
+      </section>
 
       <footer v-if="total > size" class="pager">
         <span>共 {{ total }} 场面试 · 第 {{ page }} / {{ pages }} 页</span>
@@ -355,102 +377,103 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .page {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-5);
-}
-
-.lead {
-  margin: 0;
-  max-width: 680px;
-  color: var(--text-2);
+  gap: 24px;
 }
 
 .create {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
-  padding: var(--space-5);
+  gap: 14px;
+  padding: 22px 26px 24px;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-card);
+  box-shadow: var(--shadow-rest);
+}
+
+.create-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 0;
+}
+
+.create-head .card-title {
+  margin: 0;
+}
+
+.create-head .meta {
+  line-height: 1.6;
 }
 
 .create-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
-  gap: var(--space-3);
-}
-
-.create-grid label {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.create-grid span {
-  font-size: var(--fs-overline);
-  font-weight: 500;
-  letter-spacing: 0.04em;
-  color: var(--text-3);
-}
-
-.create-grid select,
-.create-grid input,
-.filters select {
-  height: 34px;
-  padding: 0 var(--space-3);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-btn);
-  background: var(--surface);
-  color: var(--text);
-  font-family: var(--font-sans);
-  font-size: var(--fs-sm);
-}
-
-.create-grid select:focus-visible,
-.create-grid input:focus-visible,
-.filters select:focus-visible {
-  outline: 1px solid var(--primary);
-  outline-offset: 0;
-  box-shadow: 0 0 0 3px var(--primary-soft);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px 14px;
 }
 
 .hint {
   margin: 0;
-  font-size: var(--fs-sm);
   color: var(--text-3);
+  font-size: var(--fs-sm);
+  line-height: 1.6;
 }
 
 .create-actions {
   display: flex;
-  gap: var(--space-2);
+  gap: 8px;
+  padding-top: 2px;
 }
 
 .filters {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-2);
+  align-items: center;
+  gap: 8px;
+}
+
+.filter-select {
+  width: 160px;
+}
+
+.list-sheet {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-rest);
+  overflow: hidden;
+}
+
+.list-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 16px;
+  height: 42px;
+  padding: 0 24px;
+  border-bottom: 1px solid var(--border-strong);
+  color: var(--text-3);
+  font-size: var(--fs-sm);
+  font-weight: 500;
+}
+
+.head-actions {
+  text-align: right;
 }
 
 .list {
   list-style: none;
   margin: 0;
   padding: 0;
-  display: flex;
-  flex-direction: column;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-card);
-  overflow: hidden;
 }
 
 .row {
   display: grid;
-  grid-template-columns: 1fr auto;
-  align-items: center;
-  gap: var(--space-3);
-  padding: 12px 20px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 16px;
+  padding: 16px 24px;
   border-bottom: 1px solid var(--border);
   transition: background var(--dur-1) var(--ease);
 }
@@ -464,63 +487,58 @@ onBeforeUnmount(() => {
 }
 
 .row-main {
-  cursor: pointer;
   min-width: 0;
+  cursor: pointer;
 }
 
 .row-title-line {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
   flex-wrap: wrap;
+  gap: 8px;
 }
 
 .row-title {
-  font-size: 13.5px;
-  font-weight: 500;
+  color: var(--text);
+  font-family: var(--font-serif);
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.45;
+  letter-spacing: -0.01em;
 }
 
 .row-meta {
-  margin: 3px 0 0;
-  font-size: 12px;
+  margin: 5px 0 0;
   color: var(--text-2);
+  font-size: var(--fs-sm);
+  line-height: 1.6;
 }
 
 .row-progress {
   margin: 3px 0 0;
-  font-size: 12px;
   color: var(--text-3);
+  font-size: var(--fs-sm);
+  line-height: 1.55;
 }
 
 .row-error {
-  margin: 3px 0 0;
-  font-size: 12px;
+  margin: 5px 0 0;
   color: var(--danger);
+  font-size: var(--fs-sm);
+  font-weight: 500;
 }
 
 .row-actions {
   display: flex;
-  gap: var(--space-3);
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 14px;
+  padding-top: 4px;
   white-space: nowrap;
 }
 
 .pager-actions {
   display: flex;
-  gap: var(--space-2);
-}
-
-@media (max-width: 760px) {
-  .page-head {
-    flex-direction: column;
-    align-items: flex-start;
-  }
-
-  .row {
-    grid-template-columns: 1fr;
-  }
-
-  .row-actions {
-    justify-content: flex-end;
-  }
+  gap: 8px;
 }
 </style>

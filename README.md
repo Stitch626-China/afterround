@@ -13,7 +13,7 @@
 当前为**个人自用版**：免登录、单用户、本地部署；数据表预留 `user_id`，不堵死后续产品化路径。
 项目**没有登录鉴权**，只能在本机或内网使用，请勿把端口直接暴露到公网。
 
-> 当前版本 **v1.1.0**（2026-11-30 结项）；需求文档 v1.41，接口契约 1.29.0。2026-11-25 的 v1.0.0 保留为预览版。
+> 当前版本 **v1.1.0**（2026-11-30 结项）；需求文档 v1.42，接口契约 1.29.0。2026-11-25 的 v1.0.0 保留为预览版。
 
 ## 截图
 
@@ -125,6 +125,23 @@
 | <img src="docs/screenshots/after-settings-appearance.png" width="100%" alt="改动后：设置外观" /> | <img src="docs/screenshots/after-workbench-models-dark.png" width="100%" alt="改动后：暗色 LLM 工作台" /> |
 | Light / Dark 卡片用真实令牌渲染迷你稿面，当前主题描边高亮 | 炭黑纸桌 + 暖纸标题 + 深色纸张卡片与琥珀 / 松绿语义色 |
 
+### 模拟面试（纸墨 2.0 · 编辑台）
+
+| 模拟面试：纸张列表 | 答题房间：宋体题干与作答纸 |
+|:---:|:---:|
+| <img src="docs/screenshots/after-interviews.png" width="100%" alt="改动后：模拟面试列表" /> | <img src="docs/screenshots/after-interview-room.png" width="100%" alt="改动后：模拟面试答题房间" /> |
+| 方向标题宋体、状态 / 评估 / 进度同排；单一墨黑主按钮与折叠式新建面板 | 单行纸带会话模型切换 + 细进度条 + 宋体大题干 + 共享文本域与提交 / 跳过 |
+
+| 评估报告：总分与分类条 | 逐题点评与参考答案 |
+|:---:|:---:|
+| <img src="docs/screenshots/after-interview-report.png" width="100%" alt="改动后：模拟面试评估报告" /> | <img src="docs/screenshots/after-interview-review.png" width="100%" alt="改动后：模拟面试逐题点评" /> |
+| 80px 宋体总分封面 + 两栏分类得分条 + 松绿 / 朱砂边线优劣势批注 | 问题宋体强调、墨线分隔逐题点评，参考答案为浅底朱砂边线纸面块 |
+
+| 新建模拟面试面板 | 暗色主题：答题房间 |
+|:---:|:---:|
+| <img src="docs/screenshots/after-interview-create.png" width="100%" alt="改动后：新建模拟面试面板" /> | <img src="docs/screenshots/after-interview-room-dark.png" width="100%" alt="改动后：暗色模拟面试答题房间" /> |
+| 三列共享表单控件（方向 / 岗位 / 简历 / 题量与追问数），展开时主按钮转移 | 炭黑纸桌 + 暖纸题干与输入面 + 松绿 / 琥珀 / 朱砂语义色 |
+
 ### 暗色主题（改动后）
 
 | 模型对话 | 求职洞察 |
@@ -139,7 +156,7 @@
 | <img src="docs/screenshots/review-detail.png" width="100%" alt="改动前：面试复盘详情" /> | <img src="docs/screenshots/offers.png" width="100%" alt="改动前：Offer 决策" /> |
 | 转写、结构化分析、失分标签与改进行动 | 固定 12 维同维度对比，保留 / 淘汰可反悔 |
 
-> P1 已完成设计地基、应用外壳、分析报告、简历中心、设置（数据与本地存储）、模型对话与求职洞察；P2 已完成岗位库与岗位详情、面试复盘与改进看板、Offer 决策、LLM 工作台与设置其余 Tab；模拟面试将在 P2 继续按新规范升级。
+> P1 已完成设计地基、应用外壳、分析报告、简历中心、设置（数据与本地存储）、模型对话与求职洞察；P2 已完成岗位库与岗位详情、面试复盘与改进看板、Offer 决策、LLM 工作台与设置其余 Tab、模拟面试，页面升级全部收口。
 
 ## 为什么做
 
