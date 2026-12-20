@@ -17,156 +17,133 @@
 
 ## 截图
 
-### 分析报告：改动前 vs 改动后（纸墨 2.0 · 编辑台）
+> 以下截图为当前最新界面，使用虚构示例数据，不包含本机真实简历、对话或面试信息。视觉升级「纸墨 2.0 · 编辑台」的改动前后对比见 [视觉升级改动对比](docs/视觉升级改动对比.md)。
 
-| 改动前（v1.15「纸墨」历史截图） | 改动后（v1.36「纸墨 2.0 · 编辑台」） |
+### 分析报告与简历中心
+
+| 分析报告：档案封面与改稿建议 | 暗色主题：分析报告 |
 |:---:|:---:|
-| <img src="docs/screenshots/resume-report.png" width="100%" alt="改动前：简历分析报告" /> | <img src="docs/screenshots/after-resume-report.png" width="100%" alt="改动后：简历分析报告" /> |
-| 暖纸白 + 墨蓝按钮 + 系统字体，信息平铺在同质白卡中；总分 32px 黑体 | 档案封面评分（80px 宋体总分 + 五维评分条）+ 墨黑主按钮 + 朱砂点睛 + 自托管思源宋体 / 黑体 |
+| <img src="docs/screenshots/after-resume-report.png" width="100%" alt="简历分析报告" /> | <img src="docs/screenshots/after-resume-report-dark.png" width="100%" alt="暗色简历分析报告" /> |
+| 档案封面评分（80px 宋体总分 + 五维评分条）+ 墨黑主按钮 + 朱砂点睛 + 自托管思源宋体 / 黑体 | 炭黑纸桌 + 暖纸反相主按钮 + 朱砂 / 松绿 / 琥珀评分条 |
 
-### 改动后截图：报告细节、简历中心与设置
-
-| 报告下半部：批注与改稿纸 | 暗色主题 |
+| 报告下半部：批注与改稿纸 | 简历中心 |
 |:---:|:---:|
-| <img src="docs/screenshots/after-resume-report-detail.png" width="100%" alt="改动后：报告下半部批注与改稿纸" /> | <img src="docs/screenshots/after-resume-report-dark.png" width="100%" alt="改动后：暗色分析报告" /> |
-| 优势 / 短板左右批注栏、原句→改写「改稿纸」、无卡岗位方向索引 | 炭黑纸桌 + 暖纸反相主按钮 + 朱砂 / 松绿 / 琥珀评分条 |
-
-| 简历中心 | 设置 · 数据与本地存储 |
-|:---:|:---:|
-| <img src="docs/screenshots/after-resume-list.png" width="100%" alt="改动后：简历中心" /> | <img src="docs/screenshots/after-settings-storage.png" width="100%" alt="改动后：设置 · 数据与本地存储" /> |
-| 纸张列表 + 宋体分数 + 语义化上传入口；列头、元信息与操作区统一为新版纸墨层级 | 纸墨 2.0 共享按钮 / 宋体汇总数字 / 墨线分区与最小 13px 字号；560px 抽屉内只读查看磁盘占用与 14 类记录 |
+| <img src="docs/screenshots/after-resume-report-detail.png" width="100%" alt="报告下半部批注与改稿纸" /> | <img src="docs/screenshots/after-resume-list.png" width="100%" alt="简历中心" /> |
+| 优势 / 短板左右批注栏、原句→改写「改稿纸」、无卡岗位方向索引 | 纸张列表 + 宋体分数 + 语义化上传入口；列头、元信息与操作区统一为新版纸墨层级 |
 
 | 简历版本对比：对照封面与五维变化 | 暗色主题：简历版本对比 |
 |:---:|:---:|
-| <img src="docs/screenshots/after-resume-compare.png" width="100%" alt="改动后：简历版本对比" /> | <img src="docs/screenshots/after-resume-compare-dark.png" width="100%" alt="改动后：暗色简历版本对比" /> |
+| <img src="docs/screenshots/after-resume-compare.png" width="100%" alt="简历版本对比" /> | <img src="docs/screenshots/after-resume-compare-dark.png" width="100%" alt="暗色简历版本对比" /> |
 | 纸张选择器 + 基准 / 对比对照封面 + 宋体总分差 + 双条五维变化；优势 / 短板 / 方向变化三栏墨线卡片，改动点评为朱砂边线宋体结论 | 炭黑纸桌 + 暖纸对照卡与双条变化条 + 松绿 / 朱砂差值语义色 |
 
-> 以上改动后截图均使用虚构示例数据，不包含本机真实简历、对话或面试信息。
+| 设置 · 数据与本地存储 |
+|:---:|
+| <img src="docs/screenshots/after-settings-storage.png" width="100%" alt="设置 · 数据与本地存储" /> |
+| 纸墨 2.0 共享按钮 / 宋体汇总数字 / 墨线分区与最小 13px 字号；560px 抽屉内只读查看磁盘占用与 14 类记录 |
 
-### 模型对话（纸墨 2.0 · 编辑台）
+### 模型对话
 
 | 对话阅读与输入区 | 空白会话：开场提示 |
 |:---:|:---:|
-| <img src="docs/screenshots/after-chat.png" width="100%" alt="改动后：模型对话" /> | <img src="docs/screenshots/after-chat-empty.png" width="100%" alt="改动后：模型对话空白会话" /> |
+| <img src="docs/screenshots/after-chat.png" width="100%" alt="模型对话" /> | <img src="docs/screenshots/after-chat-empty.png" width="100%" alt="模型对话空白会话" /> |
 | 纸张会话侧栏 + 当前项朱砂短线；助手左侧墨线 / 用户浅纸气泡；输入区右下角模型选择与发送 | 衬线开场标题 + 三条可点击提示（只回填输入框，由用户确认发送），不伪造业务数据读取能力 |
 
-### 求职洞察：改动前 vs 改动后
+| 暗色主题：模型对话 |
+|:---:|
+| <img src="docs/screenshots/after-chat-dark.png" width="100%" alt="暗色模型对话" /> |
+| 炭黑纸桌 + 浅纸用户气泡 + 暖纸反相发送按钮 |
 
-| 改动前（v1.15「纸墨」历史截图） | 改动后（纸墨 2.0 · 编辑台） |
+### 求职洞察
+
+| 求职洞察：结论先行与两栏 bento | 暗色主题：求职洞察 |
 |:---:|:---:|
-| <img src="docs/screenshots/insights.png" width="100%" alt="改动前：求职洞察" /> | <img src="docs/screenshots/after-insights.png" width="100%" alt="改动后：求职洞察" /> |
-| 顶部统计条、单列同质白卡、12px 辅助文字 | 结论先行的宋体总结块 + 两栏 bento 分析布局 + 统一 13px 辅助文字与入场条形 |
+| <img src="docs/screenshots/after-insights.png" width="100%" alt="求职洞察" /> | <img src="docs/screenshots/after-insights-dark.png" width="100%" alt="暗色求职洞察" /> |
+| 结论先行的宋体总结块 + 两栏 bento 分析布局 + 统一 13px 辅助文字与入场条形 | 炭黑纸桌 + 宋体结论块 + 深色图表条与墨线层级 |
 
 | 归因分析：两栏指标卡展开 | 漏斗与渠道 |
 |:---:|:---:|
-| <img src="docs/screenshots/after-insights-grid.png" width="100%" alt="改动后：归因分析两栏指标卡" /> | <img src="docs/screenshots/after-insights-funnel.png" width="100%" alt="改动后：漏斗与渠道" /> |
+| <img src="docs/screenshots/after-insights-grid.png" width="100%" alt="归因分析两栏指标卡" /> | <img src="docs/screenshots/after-insights-funnel.png" width="100%" alt="漏斗与渠道" /> |
 | 知识点 / 失分类型 / 轮次通过率 / 公司画像 / 高频问题 / 跨场趋势 | 漏斗条入场动画 + 细墨线表格，数值列右对齐等宽 |
 
-### 岗位库与岗位详情（纸墨 2.0 · 编辑台）
+### 岗位库与岗位详情
 
 | 岗位库：纸张列表与筛选 | 行情洞察：两栏 bento 指标卡 |
 |:---:|:---:|
-| <img src="docs/screenshots/after-jobs.png" width="100%" alt="改动后：岗位库列表" /> | <img src="docs/screenshots/after-job-market.png" width="100%" alt="改动后：行情洞察" /> |
+| <img src="docs/screenshots/after-jobs.png" width="100%" alt="岗位库列表" /> | <img src="docs/screenshots/after-job-market.png" width="100%" alt="行情洞察" /> |
 | 页头墨黑主按钮 + 纸张列表（宋体岗位标题 / 最小 13px 元信息）+ 统一导入面板与批量操作条 | 技能词频 Top 20 两列条形 + 右侧薪资 / 经验 / 方向指标卡，条形入场展开 |
 
 | 岗位详情：三栏工作台 | 暗色主题 |
 |:---:|:---:|
-| <img src="docs/screenshots/after-job-detail.png" width="100%" alt="改动后：岗位详情" /> | <img src="docs/screenshots/after-job-detail-dark.png" width="100%" alt="改动后：暗色岗位详情" /> |
+| <img src="docs/screenshots/after-job-detail.png" width="100%" alt="岗位详情" /> | <img src="docs/screenshots/after-job-detail-dark.png" width="100%" alt="暗色岗位详情" /> |
 | 岗位摘要头（宋体薪资）+ 岗位信息 / 公司资料 / 简历匹配三栏同屏，统一共享表单控件与匹配结果大分数 | 炭黑纸桌 + 暖纸输入面 + 松绿 / 琥珀 / 朱砂语义色与图表条 |
 
 | 投递进度：纸张列表与时间线 | 暗色主题：投递进度 |
 |:---:|:---:|
-| <img src="docs/screenshots/after-applications.png" width="100%" alt="改动后：岗位库投递进度与时间线" /> | <img src="docs/screenshots/after-applications-dark.png" width="100%" alt="改动后：暗色投递进度与时间线" /> |
+| <img src="docs/screenshots/after-applications.png" width="100%" alt="岗位库投递进度与时间线" /> | <img src="docs/screenshots/after-applications-dark.png" width="100%" alt="暗色投递进度与时间线" /> |
 | 纸张容器 + 宋体岗位标题，筛选与状态下拉统一共享控件；展开时间线为浅底纸带（待验证提示、Offer、面试轮次与复盘链接） | 炭黑纸桌 + 暖纸标题与浅底时间线纸带，松绿 / 琥珀语义状态 |
 
-### 面试复盘与改进看板（纸墨 2.0 · 编辑台）
-
-| 改动前（v1.15「纸墨」历史截图） | 改动后（v1.39「纸墨 2.0 · 编辑台」） |
-|:---:|:---:|
-| <img src="docs/screenshots/review-detail.png" width="100%" alt="改动前：面试复盘详情" /> | <img src="docs/screenshots/after-review-detail.png" width="100%" alt="改动后：面试复盘详情" /> |
-| 13.5px 标题与同质卡片，逐题分析、总结与改进行动编辑混排 | 摘要带 + 转写长文阅读 + 逐题「标签 + 内容」对齐、证据宋体引用、总结与改进行动墨线分段 |
+### 面试复盘与改进看板
 
 | 复盘列表：纸张列表与统一新建面板 | 改进看板：证据批注与状态流转 |
 |:---:|:---:|
-| <img src="docs/screenshots/after-reviews.png" width="100%" alt="改动后：面试复盘列表" /> | <img src="docs/screenshots/after-improvements.png" width="100%" alt="改动后：改进看板" /> |
+| <img src="docs/screenshots/after-reviews.png" width="100%" alt="面试复盘列表" /> | <img src="docs/screenshots/after-improvements.png" width="100%" alt="改进看板" /> |
 | 宋体岗位标题 + 状态 / 输入方式 / 操作同排，命中片段按引用块高亮 | 行动宋体标题 + 证据与验证轮次批注（已验证松绿线）+ 统一状态选择与内联证据编辑 |
 
-| 暗色主题：复盘详情 |
-|:---:|
-| <img src="docs/screenshots/after-review-detail-dark.png" width="100%" alt="改动后：暗色面试复盘详情" /> |
-| 炭黑纸桌 + 宋体引用与浅纸面参考回答 + 墨线分段编辑区 |
-
-### Offer 决策：改动前 vs 改动后（纸墨 2.0 · 编辑台）
-
-| 改动前（v1.15「纸墨」历史截图） | 改动后（v1.40「纸墨 2.0 · 编辑台」） |
+| 复盘详情：编辑式阅读 | 暗色主题：复盘详情 |
 |:---:|:---:|
-| <img src="docs/screenshots/offers.png" width="100%" alt="改动前：Offer 决策" /> | <img src="docs/screenshots/after-offers.png" width="100%" alt="改动后：Offer 决策" /> |
-| 13.5px 标题、12px 元信息与同质白卡中的原始条款列表 | 纸张 Offer 列表 + 宋体薪资对照行 + 最终选择标记，状态与操作同排 |
+| <img src="docs/screenshots/after-review-detail.png" width="100%" alt="面试复盘详情" /> | <img src="docs/screenshots/after-review-detail-dark.png" width="100%" alt="暗色面试复盘详情" /> |
+| 摘要带 + 转写长文阅读 + 逐题「标签 + 内容」对齐、证据宋体引用、总结与改进行动墨线分段 | 炭黑纸桌 + 宋体引用与浅纸面参考回答 + 墨线分段编辑区 |
 
-| 前景分析：结论优先 | 保留组对比：纸张矩阵 |
+### Offer 决策
+
+| Offer 列表：纸张列表与薪资对照 | 前景分析：结论优先 |
 |:---:|:---:|
-| <img src="docs/screenshots/after-offer-analysis.png" width="100%" alt="改动后：Offer 前景分析" /> | <img src="docs/screenshots/after-offer-compare.png" width="100%" alt="改动后：保留组对比" /> |
-| 倾向理由 / 风险两栏对照 + 宋体结论（朱砂左边线），主按钮随分析展开转移 | 固定 12 行矩阵，首行月薪宋体强调，缺失字段统一「未填写」 |
+| <img src="docs/screenshots/after-offers.png" width="100%" alt="Offer 决策" /> | <img src="docs/screenshots/after-offer-analysis.png" width="100%" alt="Offer 前景分析" /> |
+| 纸张 Offer 列表 + 宋体薪资对照行 + 最终选择标记，状态与操作同排 | 倾向理由 / 风险两栏对照 + 宋体结论（朱砂左边线），主按钮随分析展开转移 |
 
-| 暗色主题：Offer 列表 |
-|:---:|
-| <img src="docs/screenshots/after-offer-dark.png" width="100%" alt="改动后：暗色 Offer 决策" /> |
-| 炭黑纸桌 + 暖纸薪资数字 + 松绿 / 朱砂语义标记 |
+| 保留组对比：纸张矩阵 | 暗色主题：Offer 列表 |
+|:---:|:---:|
+| <img src="docs/screenshots/after-offer-compare.png" width="100%" alt="保留组对比" /> | <img src="docs/screenshots/after-offer-dark.png" width="100%" alt="暗色 Offer 决策" /> |
+| 固定 12 行矩阵，首行月薪宋体强调，缺失字段统一「未填写」 | 炭黑纸桌 + 暖纸薪资数字 + 松绿 / 朱砂语义标记 |
 
-### LLM 工作台与设置（纸墨 2.0 · 编辑台）
+### LLM 工作台与设置
 
 | LLM 工作台 · 模型与绑定 | LLM 工作台 · 提示词编辑 |
 |:---:|:---:|
-| <img src="docs/screenshots/after-workbench-models.png" width="100%" alt="改动后：LLM 工作台模型与绑定" /> | <img src="docs/screenshots/after-workbench-prompts.png" width="100%" alt="改动后：LLM 工作台提示词编辑" /> |
+| <img src="docs/screenshots/after-workbench-models.png" width="100%" alt="LLM 工作台模型与绑定" /> | <img src="docs/screenshots/after-workbench-prompts.png" width="100%" alt="LLM 工作台提示词编辑" /> |
 | 全局默认、场景绑定与评测生效模型分张呈列（宋体页标题、共享下拉、生效模型行） | 提示词纸张侧栏（朱砂短线标当前项）+ 宋体标题编辑纸 + 规格带 + 13px 等宽模板编辑区 |
 
 | LLM 工作台 · 评测与基线 | 与基线对比：结论与四维指标 |
 |:---:|:---:|
-| <img src="docs/screenshots/after-workbench-eval.png" width="100%" alt="改动后：LLM 工作台评测与基线" /> | <img src="docs/screenshots/after-workbench-compare.png" width="100%" alt="改动后：评测与基线对比" /> |
+| <img src="docs/screenshots/after-workbench-eval.png" width="100%" alt="LLM 工作台评测与基线" /> | <img src="docs/screenshots/after-workbench-compare.png" width="100%" alt="评测与基线对比" /> |
 | 场景选择浅底方块（已选主色描边）、单一墨黑主按钮与运行摘要；L1 / L2 / 成本 / 耗时改为墨线指标带 | 宋体结论条 + 四维对比指标 + 用例变化表；历史运行与基线记录统一纸张卡片与共享表格 |
 
 | 设置 · 模型服务（480px 抽屉） | 设置 · 调用统计（560px 抽屉） |
 |:---:|:---:|
-| <img src="docs/screenshots/after-settings-model.png" width="100%" alt="改动后：设置模型服务" /> | <img src="docs/screenshots/after-settings-usage.png" width="100%" alt="改动后：设置调用统计" /> |
+| <img src="docs/screenshots/after-settings-model.png" width="100%" alt="设置模型服务" /> | <img src="docs/screenshots/after-settings-usage.png" width="100%" alt="设置调用统计" /> |
 | 全局默认只读带 + 服务商纸张卡片 + 连通测试结果 + 模型行内操作 | 2×2 宋体汇总数字 + 每日 / 每周 Token 图表 + 按场景 / 模型分布；最小 13px |
 
 | 设置 · 外观（明暗预览） | 暗色主题：LLM 工作台 |
 |:---:|:---:|
-| <img src="docs/screenshots/after-settings-appearance.png" width="100%" alt="改动后：设置外观" /> | <img src="docs/screenshots/after-workbench-models-dark.png" width="100%" alt="改动后：暗色 LLM 工作台" /> |
+| <img src="docs/screenshots/after-settings-appearance.png" width="100%" alt="设置外观" /> | <img src="docs/screenshots/after-workbench-models-dark.png" width="100%" alt="暗色 LLM 工作台" /> |
 | Light / Dark 卡片用真实令牌渲染迷你稿面，当前主题描边高亮 | 炭黑纸桌 + 暖纸标题 + 深色纸张卡片与琥珀 / 松绿语义色 |
 
-### 模拟面试（纸墨 2.0 · 编辑台）
+### 模拟面试
 
 | 模拟面试：纸张列表 | 答题房间：宋体题干与作答纸 |
 |:---:|:---:|
-| <img src="docs/screenshots/after-interviews.png" width="100%" alt="改动后：模拟面试列表" /> | <img src="docs/screenshots/after-interview-room.png" width="100%" alt="改动后：模拟面试答题房间" /> |
+| <img src="docs/screenshots/after-interviews.png" width="100%" alt="模拟面试列表" /> | <img src="docs/screenshots/after-interview-room.png" width="100%" alt="模拟面试答题房间" /> |
 | 方向标题宋体、状态 / 评估 / 进度同排；单一墨黑主按钮与折叠式新建面板 | 单行纸带会话模型切换 + 细进度条 + 宋体大题干 + 共享文本域与提交 / 跳过 |
 
 | 评估报告：总分与分类条 | 逐题点评与参考答案 |
 |:---:|:---:|
-| <img src="docs/screenshots/after-interview-report.png" width="100%" alt="改动后：模拟面试评估报告" /> | <img src="docs/screenshots/after-interview-review.png" width="100%" alt="改动后：模拟面试逐题点评" /> |
+| <img src="docs/screenshots/after-interview-report.png" width="100%" alt="模拟面试评估报告" /> | <img src="docs/screenshots/after-interview-review.png" width="100%" alt="模拟面试逐题点评" /> |
 | 80px 宋体总分封面 + 两栏分类得分条 + 松绿 / 朱砂边线优劣势批注 | 问题宋体强调、墨线分隔逐题点评，参考答案为浅底朱砂边线纸面块 |
 
 | 新建模拟面试面板 | 暗色主题：答题房间 |
 |:---:|:---:|
-| <img src="docs/screenshots/after-interview-create.png" width="100%" alt="改动后：新建模拟面试面板" /> | <img src="docs/screenshots/after-interview-room-dark.png" width="100%" alt="改动后：暗色模拟面试答题房间" /> |
+| <img src="docs/screenshots/after-interview-create.png" width="100%" alt="新建模拟面试面板" /> | <img src="docs/screenshots/after-interview-room-dark.png" width="100%" alt="暗色模拟面试答题房间" /> |
 | 三列共享表单控件（方向 / 岗位 / 简历 / 题量与追问数），展开时主按钮转移 | 炭黑纸桌 + 暖纸题干与输入面 + 松绿 / 琥珀 / 朱砂语义色 |
-
-### 暗色主题（改动后）
-
-| 模型对话 | 求职洞察 |
-|:---:|:---:|
-| <img src="docs/screenshots/after-chat-dark.png" width="100%" alt="改动后：暗色模型对话" /> | <img src="docs/screenshots/after-insights-dark.png" width="100%" alt="改动后：暗色求职洞察" /> |
-| 炭黑纸桌 + 浅纸用户气泡 + 暖纸反相发送按钮 | 炭黑纸桌 + 宋体结论块 + 深色图表条与墨线层级 |
-
-### 改动前截图（v1.15「纸墨」历史截图）
-
-| 真实面试复盘（改动前） | Offer 决策（改动前） |
-|:---:|:---:|
-| <img src="docs/screenshots/review-detail.png" width="100%" alt="改动前：面试复盘详情" /> | <img src="docs/screenshots/offers.png" width="100%" alt="改动前：Offer 决策" /> |
-| 转写、结构化分析、失分标签与改进行动 | 固定 12 维同维度对比，保留 / 淘汰可反悔 |
-
-> P1 已完成设计地基、应用外壳、分析报告、简历中心、设置（数据与本地存储）、模型对话与求职洞察；P2 已完成岗位库与岗位详情、面试复盘与改进看板、Offer 决策、LLM 工作台与设置其余 Tab、模拟面试，页面升级全部收口。
 
 ## 为什么做
 
@@ -368,6 +345,7 @@ afterround/
 |---|---|
 | [开发手册](docs/开发手册.md) | 完整配置、部署、多设备、接口清单、前端实现、测试与协作流程 |
 | [文档治理与弃用台账](docs/文档治理与弃用台账.md) | 文档状态索引、弃用项与替代、数据清理边界、回溯与验收检查 |
+| [视觉升级改动对比](docs/视觉升级改动对比.md) | 纸墨 2.0「编辑台」改动前 / 改动后界面截图对比（README 只展示最新截图） |
 | [数据存储与数据库版本管理](docs/数据存储与数据库版本管理.md) | JAR / PostgreSQL / 本地磁盘 / 内存各存什么，SQL 位置与改表版本规则，备份恢复 |
 | [技术选型与架构说明](docs/技术选型与架构说明.md) | 技术栈、选型理由、备选方案、代价与重评条件 |
 | [LLM 评测集语料规范](docs/LLM评测集语料规范.md) | 语料分层、目录结构、meta/expect 规范、脱敏与基线规则 |
