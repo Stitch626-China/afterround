@@ -849,7 +849,7 @@ onBeforeUnmount(stopPolling)
             </div>
             <label class="filter">
               筛选
-              <select v-model="caseFilter" aria-label="结果筛选">
+              <select v-model="caseFilter" class="select filter-select" aria-label="结果筛选">
                 <option value="PROBLEM">问题用例（{{ detailCounts.failed + detailCounts.errors }}）</option>
                 <option value="ALL">全部用例（{{ detailCounts.total }}）</option>
                 <option value="PASS">通过用例（{{ detailCounts.passed }}）</option>
@@ -859,7 +859,8 @@ onBeforeUnmount(stopPolling)
           <p v-if="!filteredCases.length" class="meta">
             {{ caseFilter === 'PROBLEM' ? '没有未通过或执行错误用例。' : caseFilter === 'PASS' ? '没有通过用例。' : '没有用例。' }}
           </p>
-          <table v-else class="table">
+          <div v-else class="table-wrap">
+          <table class="table">
             <thead>
               <tr>
                 <th>场景</th>
@@ -893,6 +894,7 @@ onBeforeUnmount(stopPolling)
               </tr>
             </tbody>
           </table>
+          </div>
         </div>
 
         <details class="snapshot-details">
@@ -937,14 +939,14 @@ onBeforeUnmount(stopPolling)
           <div class="pick-row">
             <label>
               <span>基准运行（左）</span>
-              <select v-model.number="leftId" aria-label="左侧运行">
+              <select v-model.number="leftId" class="select" aria-label="左侧运行">
                 <option :value="null">未选择</option>
                 <option v-for="item in runOptions" :key="`l-${item.id}`" :value="item.id">{{ item.label }}</option>
               </select>
             </label>
             <label>
               <span>对比运行（右）</span>
-              <select v-model.number="rightId" aria-label="右侧运行">
+              <select v-model.number="rightId" class="select" aria-label="右侧运行">
                 <option :value="null">未选择</option>
                 <option v-for="item in runOptions" :key="`r-${item.id}`" :value="item.id">{{ item.label }}</option>
               </select>
@@ -1033,7 +1035,7 @@ onBeforeUnmount(stopPolling)
                 </div>
                 <label class="filter">
                   筛选
-                  <select v-model="changeFilter" aria-label="用例筛选">
+                  <select v-model="changeFilter" class="select filter-select" aria-label="用例筛选">
                     <option v-for="item in CHANGE_FILTERS" :key="item.value" :value="item.value">{{ item.label }}</option>
                   </select>
                 </label>
@@ -1043,7 +1045,8 @@ onBeforeUnmount(stopPolling)
                   ? `无显著变化：全部 ${compare.cases?.length ?? 0} 例保持一致，可在右侧切换「全部」查看明细。`
                   : '当前筛选没有用例。' }}
               </p>
-              <table v-else class="table">
+              <div v-else class="table-wrap">
+              <table class="table">
                 <thead>
                   <tr>
                     <th>用例</th>
@@ -1071,6 +1074,7 @@ onBeforeUnmount(stopPolling)
                   </tr>
                 </tbody>
               </table>
+              </div>
               <p class="meta legend">
                 无显著变化：状态未变，且分数差 ≤10、标签相似度 ≥0.7（不适用维度不参与）。
                 <template v-if="tagApplicable">标签相似度 0=完全不同，1=完全一致，低于 0.7 记为标签变化。</template>
@@ -1092,7 +1096,8 @@ onBeforeUnmount(stopPolling)
           </div>
         </div>
         <p v-if="!runs.length" class="meta">还没有评测运行。选择场景后点「开始运行」。</p>
-        <table v-else class="table">
+        <div v-else class="table-wrap">
+        <table class="table">
           <thead>
             <tr>
               <th>#</th>
@@ -1124,6 +1129,7 @@ onBeforeUnmount(stopPolling)
             </tr>
           </tbody>
         </table>
+        </div>
       </section>
 
       <!-- 基线记录 -->
@@ -1135,7 +1141,8 @@ onBeforeUnmount(stopPolling)
           </div>
         </div>
         <p v-if="!baselines.length" class="meta">还没有基线。完成运行后点「设为基线」。</p>
-        <table v-else class="table">
+        <div v-else class="table-wrap">
+        <table class="table">
           <thead>
             <tr>
               <th>场景</th>
@@ -1180,6 +1187,7 @@ onBeforeUnmount(stopPolling)
             </tr>
           </tbody>
         </table>
+        </div>
         <button
           v-if="baselines.length < baselineTotal"
           type="button"
@@ -1202,7 +1210,7 @@ onBeforeUnmount(stopPolling)
           <p class="dialog-scenes">场景：{{ selectedScenes.map((scene) => scene.name).join(' / ') }}</p>
           <label class="dialog-field">
             重复次数
-            <select v-model.number="repeat" aria-label="重复次数">
+            <select v-model.number="repeat" class="select" aria-label="重复次数">
               <option :value="1">1 次</option>
               <option :value="2">2 次（稳定性观察）</option>
             </select>
@@ -1234,7 +1242,13 @@ onBeforeUnmount(stopPolling)
           </p>
           <label class="dialog-field">
             备注（可选）
-            <input v-model="baselineLabel" maxlength="100" aria-label="基线备注" placeholder="例如：v3 发布后的首次运行" />
+            <input
+              v-model="baselineLabel"
+              class="input"
+              maxlength="100"
+              aria-label="基线备注"
+              placeholder="例如：v3 发布后的首次运行"
+            />
           </label>
           <div class="dialog-actions">
             <button type="button" class="btn primary" :disabled="busy" @click="confirmBaseline">设为基线</button>
@@ -1250,50 +1264,77 @@ onBeforeUnmount(stopPolling)
 .eval-panel {
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
+  gap: 20px;
 }
 
 .block {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: 16px;
+  padding: 22px 26px 24px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-rest);
 }
 
 .block-head {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: var(--space-3);
+  gap: 16px;
 }
 
 .block-head h3 {
   margin: 0;
+  color: var(--text);
   font-size: var(--fs-h2);
-  font-weight: 500;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.block-head h3.run-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-serif);
+  font-size: 19px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.run-title .status,
+.run-title .tag {
+  font-family: var(--font-sans);
+  letter-spacing: 0;
 }
 
 .block-head .meta {
-  margin: 3px 0 0;
+  margin: 4px 0 0;
+  line-height: 1.6;
 }
 
 .scene-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-3);
+  gap: 12px;
 }
 
 .scene-card {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
-  padding: var(--space-3) var(--space-4);
+  gap: 10px;
+  padding: 14px 16px;
   border: 1px solid var(--border);
-  border-radius: var(--radius-card);
-  background: var(--surface);
+  border-radius: var(--radius-btn);
+  background: var(--surface-muted);
+  transition: border-color var(--dur-1) var(--ease), background var(--dur-1) var(--ease);
 }
 
 .scene-card.selected {
   border-color: var(--primary);
+  background: var(--primary-soft);
 }
 
 .scene-card.disabled {
@@ -1303,42 +1344,55 @@ onBeforeUnmount(stopPolling)
 .scene-check {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
+  gap: 8px;
+  flex-wrap: wrap;
   cursor: pointer;
 }
 
 .scene-check input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
   accent-color: var(--primary);
+  cursor: pointer;
 }
 
 .scene-name {
-  font-weight: 500;
+  color: var(--text);
+  font-size: var(--fs-body);
+  font-weight: 600;
 }
 
 .scene-meta {
   display: grid;
   gap: 4px;
   margin: 0;
-  font-size: var(--fs-xs);
+  font-size: var(--fs-sm);
+  line-height: 1.55;
 }
 
 .scene-meta div {
   display: flex;
   justify-content: space-between;
-  gap: var(--space-2);
+  gap: 12px;
 }
 
 .scene-meta dt {
+  flex: 0 0 auto;
   color: var(--text-3);
 }
 
 .scene-meta dd {
   margin: 0;
+  min-width: 0;
+  color: var(--text-2);
   text-align: right;
+  overflow-wrap: anywhere;
 }
 
 .missing {
-  color: var(--danger, #b04a3f);
+  color: var(--danger);
+  font-weight: 500;
 }
 
 .scene-action {
@@ -1348,98 +1402,124 @@ onBeforeUnmount(stopPolling)
 .scene-reasons {
   margin: 0;
   color: var(--text-3);
-  font-size: var(--fs-xs);
+  font-size: var(--fs-sm);
+  line-height: 1.6;
 }
 
 .start-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-3);
-  padding-top: var(--space-3);
+  gap: 16px;
+  padding-top: 16px;
   border-top: 1px solid var(--border);
 }
 
 .start-info {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-3);
+  align-items: baseline;
+  gap: 6px 12px;
 }
 
-.run-title {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
+.start-info strong {
+  color: var(--text);
+  font-size: var(--fs-body);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
 .detail-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-2);
+  gap: 8px;
   justify-content: flex-end;
 }
 
 .progress-line {
   display: flex;
   align-items: center;
-  gap: var(--space-3);
+  gap: 12px;
 }
 
 .progress-track {
   flex: 1;
   height: 6px;
-  border-radius: 3px;
+  border-radius: 999px;
   background: var(--border);
   overflow: hidden;
 }
 
 .progress-value {
   height: 100%;
-  border-radius: 3px;
+  border-radius: 999px;
   background: var(--primary);
-  transition: width 0.3s ease;
+  transition: width var(--dur-3) var(--ease);
 }
 
 .metric-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--space-3);
+  gap: 0;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
 }
 
 .metric {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  padding: var(--space-3);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-card);
-  background: var(--surface);
+  min-width: 0;
+  padding: 12px 18px;
+  border-left: 1px solid var(--border);
+}
+
+.metric:first-child {
+  padding-left: 0;
+  border-left: none;
+}
+
+.metric:last-child {
+  padding-right: 0;
 }
 
 .metric-label {
   color: var(--text-3);
-  font-size: var(--fs-xs);
+  font-size: var(--fs-sm);
+  font-weight: 500;
 }
 
 .metric strong {
-  font-size: 18px;
+  color: var(--text);
+  font-family: var(--font-serif);
+  font-size: 20px;
   font-weight: 600;
-  font-variant-numeric: tabular-nums;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
+  font-variant-numeric: lining-nums tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.compare-block .metric strong {
+  font-size: 18px;
 }
 
 .metric-sub {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-2);
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.metric .meta {
+  line-height: 1.55;
 }
 
 .result-counts {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-4);
+  gap: 6px 18px;
 }
 
 .case-head {
@@ -1447,8 +1527,8 @@ onBeforeUnmount(stopPolling)
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-3);
-  padding-top: var(--space-3);
+  gap: 12px;
+  padding-top: 16px;
   border-top: 1px solid var(--border);
 }
 
@@ -1456,65 +1536,77 @@ onBeforeUnmount(stopPolling)
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-3);
+  gap: 6px 12px;
 }
 
 .case-head h4 {
   margin: 0;
-  font-size: var(--fs-sm);
-  font-weight: 500;
+  color: var(--text);
+  font-size: var(--fs-body);
+  font-weight: 600;
 }
 
 .change-summary {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-3);
+  gap: 6px 14px;
 }
 
 .filter {
   display: inline-flex;
   align-items: center;
-  gap: var(--space-2);
+  gap: 8px;
   color: var(--text-3);
-  font-size: var(--fs-xs);
-}
-
-.filter select,
-.pick-row select,
-.dialog-field select {
-  height: 32px;
-  padding: 0 var(--space-2);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-btn);
-  background: var(--surface);
-  color: var(--text);
-  font-family: var(--font-sans);
   font-size: var(--fs-sm);
 }
 
+.filter-select {
+  width: auto;
+  height: 34px;
+  padding: 0 10px;
+}
+
+.table-wrap {
+  overflow-x: auto;
+}
+
+.table-wrap .table td {
+  vertical-align: top;
+}
+
 .case-id {
+  color: var(--text-2);
   font-family: var(--font-mono);
-  font-size: var(--fs-xs);
+  font-size: var(--fs-sm);
+  white-space: nowrap;
 }
 
 .case-error {
   max-width: 300px;
   color: var(--text-3);
-  font-size: var(--fs-xs);
+  font-size: var(--fs-sm);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
+.case-detail {
+  max-width: 360px;
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+}
+
 .snapshot-details {
-  padding-top: var(--space-2);
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
 }
 
 .snapshot-details summary {
   cursor: pointer;
   color: var(--text-2);
-  font-size: var(--fs-sm);
+  font-size: var(--fs-body);
+  font-weight: 500;
 }
 
 .snapshot-details summary:hover {
@@ -1524,14 +1616,15 @@ onBeforeUnmount(stopPolling)
 .snapshot-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-3);
-  margin-top: var(--space-3);
+  gap: 16px;
+  margin-top: 14px;
 }
 
 .snapshot-grid h4 {
-  margin: 0 0 var(--space-2);
-  font-size: var(--fs-sm);
-  font-weight: 500;
+  margin: 0 0 8px;
+  color: var(--text);
+  font-size: var(--fs-body);
+  font-weight: 600;
 }
 
 .snapshot-list {
@@ -1539,15 +1632,16 @@ onBeforeUnmount(stopPolling)
   margin: 0;
   padding: 0;
   border: 1px solid var(--border);
-  border-radius: var(--radius-card);
-  background: var(--surface);
+  border-radius: var(--radius-btn);
+  background: var(--surface-muted);
+  overflow: hidden;
 }
 
 .snapshot-list li {
   display: flex;
   justify-content: space-between;
-  gap: var(--space-2);
-  padding: var(--space-2) var(--space-3);
+  gap: 12px;
+  padding: 9px 12px;
   border-top: 1px solid var(--border);
   font-size: var(--fs-sm);
 }
@@ -1556,37 +1650,47 @@ onBeforeUnmount(stopPolling)
   border-top: none;
 }
 
+.snapshot-list li > span:first-child {
+  color: var(--text);
+}
+
 .pick-row {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
-  gap: var(--space-3);
+  gap: 12px 16px;
 }
 
 .pick-row label {
   display: flex;
   flex: 1 1 280px;
   flex-direction: column;
-  gap: 4px;
+  gap: 6px;
   color: var(--text-3);
-  font-size: var(--fs-xs);
+  font-size: var(--fs-sm);
+  font-weight: 500;
 }
 
 .compare-line {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-4);
+  gap: 6px 18px;
   color: var(--text-3);
-  font-size: var(--fs-xs);
+  font-size: var(--fs-sm);
+  line-height: 1.6;
+  font-variant-numeric: tabular-nums;
 }
 
 .verdict {
+  align-items: baseline;
   justify-content: flex-start;
   flex-wrap: wrap;
-  gap: var(--space-2) var(--space-3);
+  gap: 6px 12px;
 }
 
 .verdict strong {
+  font-family: var(--font-serif);
+  font-size: 16px;
   font-weight: 600;
 }
 
@@ -1613,8 +1717,12 @@ td .tag {
   background: var(--primary-soft);
 }
 
+.clickable.selected td:first-child {
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+
 .legend {
-  font-size: var(--fs-xs);
+  line-height: 1.65;
 }
 
 .dialog-mask {
@@ -1627,9 +1735,9 @@ td .tag {
 }
 
 .dialog {
-  width: 420px;
+  width: 440px;
   max-width: calc(100vw - 32px);
-  padding: var(--space-5);
+  padding: 24px;
   border: 1px solid var(--border);
   border-radius: var(--radius-card);
   background: var(--surface);
@@ -1637,57 +1745,37 @@ td .tag {
 }
 
 .dialog h2 {
-  margin: 0 0 var(--space-2);
-  font-size: var(--fs-h2);
+  margin: 0 0 10px;
+  font-family: var(--font-serif);
+  font-size: 19px;
   font-weight: 600;
+  line-height: 1.4;
 }
 
 .dialog p {
-  margin: 0 0 var(--space-4);
+  margin: 0 0 16px;
   color: var(--text-2);
-  font-size: var(--fs-sm);
+  font-size: var(--fs-body);
+  line-height: 1.7;
 }
 
 .dialog-scenes {
   color: var(--text-3) !important;
-  font-size: var(--fs-xs) !important;
+  font-size: var(--fs-sm) !important;
 }
 
 .dialog-field {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  margin-bottom: var(--space-4);
+  gap: 6px;
+  margin-bottom: 18px;
   color: var(--text-3);
-  font-size: var(--fs-xs);
-}
-
-.dialog-field input {
-  height: 34px;
-  padding: 0 var(--space-3);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-btn);
-  background: var(--surface);
-  color: var(--text);
-  font-family: var(--font-sans);
   font-size: var(--fs-sm);
+  font-weight: 500;
 }
 
 .dialog-actions {
   display: flex;
-  gap: var(--space-2);
-}
-
-@media (max-width: 900px) {
-  .scene-grid,
-  .metric-grid,
-  .snapshot-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .start-bar {
-    align-items: flex-start;
-    flex-direction: column;
-  }
+  gap: 8px;
 }
 </style>

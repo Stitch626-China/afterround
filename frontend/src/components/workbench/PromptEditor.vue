@@ -256,7 +256,7 @@ defineExpose({ saveDraft })
 
     <template v-else-if="detail">
       <header class="head">
-        <div>
+        <div class="head-main">
           <h2>{{ detail.name }}</h2>
           <p class="meta">{{ detail.key }} · {{ detail.category }} · {{ detail.description }}</p>
         </div>
@@ -277,25 +277,26 @@ defineExpose({ saveDraft })
         <span>更新 {{ shortTime(detail.updatedAt) }}</span>
       </div>
 
-      <p v-if="suggestions.length" class="impact">
-        <span>{{ impactReasons }}。</span>
+      <p v-if="suggestions.length" class="impact" :class="{ stale: staleScenes.length }">
+        <span class="impact-text">{{ impactReasons }}。</span>
         <button type="button" class="link" @click="emit('go-eval', impactTargets)">去评测</button>
       </p>
 
-      <p class="functions">
-        影响功能：
-        <span v-for="name in detail.affectedFunctions" :key="name" class="tag">{{ name }}</span>
-      </p>
-
-      <p class="placeholders">
-        占位符：
-        <code v-for="name in detail.placeholders" :key="name">{{ placeholderLabel(name) }}</code>
-        <span v-if="!detail.placeholders.length" class="meta">无</span>
-      </p>
-      <p v-if="detail.requiredFields.length" class="placeholders">
-        发布必须保留的 JSON 字段：
-        <code v-for="field in detail.requiredFields" :key="field">{{ field }}</code>
-      </p>
+      <div class="spec">
+        <p class="functions">
+          <span class="spec-label">影响功能</span>
+          <span v-for="name in detail.affectedFunctions" :key="name" class="tag">{{ name }}</span>
+        </p>
+        <p class="placeholders">
+          <span class="spec-label">占位符</span>
+          <code v-for="name in detail.placeholders" :key="name">{{ placeholderLabel(name) }}</code>
+          <span v-if="!detail.placeholders.length" class="meta">无</span>
+        </p>
+        <p v-if="detail.requiredFields.length" class="placeholders">
+          <span class="spec-label">发布必须保留的 JSON 字段</span>
+          <code v-for="field in detail.requiredFields" :key="field">{{ field }}</code>
+        </p>
+      </div>
 
       <div v-if="detail.active.source === 'DB'" class="banner warning">
         <span>当前使用 DB 覆盖版本；内置默认 {{ detail.builtinVersion }} 可随时恢复。</span>
@@ -311,48 +312,70 @@ defineExpose({ saveDraft })
 
       <div class="grid">
         <label class="field">
-          <span>system</span>
-          <textarea v-model="systemContent" aria-label="system 模板" rows="14" spellcheck="false" />
+          <span class="field-label">system</span>
+          <textarea
+            v-model="systemContent"
+            class="textarea code-area"
+            aria-label="system 模板"
+            rows="14"
+            spellcheck="false"
+          />
         </label>
         <label class="field">
-          <span>user</span>
-          <textarea v-model="userContent" aria-label="user 模板" rows="14" spellcheck="false" />
+          <span class="field-label">user</span>
+          <textarea
+            v-model="userContent"
+            class="textarea code-area"
+            aria-label="user 模板"
+            rows="14"
+            spellcheck="false"
+          />
         </label>
       </div>
 
-      <label class="note">
-        <span>版本备注（可选）</span>
-        <input v-model="note" aria-label="版本备注" maxlength="200" placeholder="例如：补强引用原文约束" />
+      <label class="field note-field">
+        <span class="field-label">版本备注（可选）</span>
+        <input
+          v-model="note"
+          class="input"
+          aria-label="版本备注"
+          maxlength="200"
+          placeholder="例如：补强引用原文约束"
+        />
       </label>
 
       <div class="actions">
-        <button type="button" class="btn primary" :disabled="busy || !validation.valid" @click="publish">
-          发布
-        </button>
-        <button type="button" class="btn ghost" :disabled="busy" @click="saveDraft">保存草稿</button>
-        <button
-          v-if="detail.hasDraft || dirty"
-          type="button"
-          class="btn quiet"
-          :disabled="busy"
-          @click="discard"
-        >
-          丢弃草稿
-        </button>
-        <button type="button" class="btn quiet" :disabled="busy" @click="restoreBuiltin">恢复内置默认</button>
-        <button type="button" class="btn quiet" :disabled="busy" @click="showDiff = !showDiff">
-          {{ showDiff ? '收起对比' : '与当前生效对比' }}
-        </button>
-        <button type="button" class="btn quiet" :disabled="busy" @click="toggleHistory">
-          {{ showHistory ? '收起版本历史' : '版本历史' }}
-        </button>
-        <span class="meta">发布会立即生效，但不会自动跑评测。</span>
+        <div class="action-main">
+          <button type="button" class="btn primary" :disabled="busy || !validation.valid" @click="publish">
+            发布
+          </button>
+          <button type="button" class="btn ghost" :disabled="busy" @click="saveDraft">保存草稿</button>
+          <button
+            v-if="detail.hasDraft || dirty"
+            type="button"
+            class="btn quiet"
+            :disabled="busy"
+            @click="discard"
+          >
+            丢弃草稿
+          </button>
+        </div>
+        <div class="action-tools">
+          <button type="button" class="btn quiet" :disabled="busy" @click="restoreBuiltin">恢复内置默认</button>
+          <button type="button" class="btn quiet" :disabled="busy" @click="showDiff = !showDiff">
+            {{ showDiff ? '收起对比' : '与当前生效对比' }}
+          </button>
+          <button type="button" class="btn quiet" :disabled="busy" @click="toggleHistory">
+            {{ showHistory ? '收起版本历史' : '版本历史' }}
+          </button>
+        </div>
       </div>
+      <p class="meta action-hint">发布会立即生效，但不会自动跑评测。</p>
 
       <div v-if="showDiff && baseContent" class="panel">
         <div class="panel-head">
           <span>对比基线</span>
-          <select v-model="diffBase" aria-label="对比基线">
+          <select v-model="diffBase" class="select compact-select" aria-label="对比基线">
             <option value="active">当前生效版本</option>
             <option value="builtIn">代码内置默认</option>
           </select>
@@ -379,154 +402,191 @@ defineExpose({ saveDraft })
 .editor {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: 16px;
   min-width: 0;
+  padding: 22px 26px 24px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-rest);
 }
 
 .head {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: var(--space-3);
+  gap: 16px;
+}
+
+.head-main {
+  min-width: 0;
 }
 
 .head h2 {
-  margin: 0;
-  font-size: var(--fs-h2);
+  margin: 0 0 4px;
+  color: var(--text);
+  font-family: var(--font-serif);
+  font-size: 22px;
   font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
+}
+
+.head .meta {
+  line-height: 1.6;
 }
 
 .badges {
   display: flex;
+  flex: 0 0 auto;
   flex-wrap: wrap;
-  gap: var(--space-1);
+  gap: 6px;
   justify-content: flex-end;
+  max-width: 360px;
+  padding-top: 5px;
 }
 
 .facts {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-3);
+  gap: 4px 18px;
+  padding: 10px 0;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
   color: var(--text-3);
-  font-size: var(--fs-xs);
-}
-
-.functions,
-.placeholders {
-  margin: 0;
-  color: var(--text-2);
-  font-size: var(--fs-xs);
-  line-height: 1.8;
+  font-size: var(--fs-sm);
+  line-height: 1.6;
 }
 
 .impact {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-2);
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin: 0;
+  padding: 10px 14px;
+  border-left: 2px solid var(--border-strong);
+  border-radius: var(--radius-btn);
+  background: var(--surface-muted);
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+  line-height: 1.6;
+}
+
+.impact.stale {
+  border-left-color: var(--warning);
+  background: var(--warning-soft);
+  color: var(--warning);
+}
+
+.impact.stale .link {
+  color: var(--warning);
+}
+
+.spec {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.functions,
+.placeholders {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
   margin: 0;
   color: var(--text-2);
-  font-size: var(--fs-xs);
+  font-size: var(--fs-sm);
+  line-height: 1.7;
+}
+
+.spec-label {
+  color: var(--text-3);
 }
 
 .functions .tag {
-  margin-right: 4px;
+  margin-right: 0;
 }
 
 code {
-  margin-right: 6px;
-  padding: 1px 5px;
+  padding: 1px 6px;
+  border: 1px solid var(--border);
   border-radius: var(--radius-tag);
   background: var(--surface-muted);
   color: var(--text-2);
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--fs-sm);
+  line-height: 1.5;
 }
 
 .grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-3);
+  gap: 14px;
 }
 
-.field {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  color: var(--text-3);
-  font-size: var(--fs-overline);
-  letter-spacing: 0.08em;
-}
-
-textarea,
-input,
-select {
-  width: 100%;
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-btn);
-  background: var(--surface);
-  color: var(--text);
+.code-area {
+  min-height: 300px;
   font-family: var(--font-mono);
-  font-size: 12px;
-  line-height: 1.55;
+  font-size: var(--fs-sm);
+  line-height: 1.7;
 }
 
-textarea {
-  resize: vertical;
-  min-height: 220px;
-}
-
-.note {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  color: var(--text-3);
-  font-size: var(--fs-xs);
-}
-
-.note input {
-  font-family: var(--font-sans);
+.note-field {
+  max-width: 560px;
 }
 
 .actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-2);
+  justify-content: space-between;
+  gap: 10px 16px;
+  padding-top: 2px;
 }
 
-.actions .meta {
-  margin-left: auto;
+.action-main,
+.action-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.action-tools {
+  gap: 2px;
+}
+
+.action-tools .btn.quiet:hover:not(:disabled) {
+  background: var(--surface-muted);
+  color: var(--text);
+}
+
+.action-hint {
+  margin: -6px 0 0;
 }
 
 .panel {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
-  padding-top: var(--space-3);
+  gap: 12px;
+  padding-top: 16px;
   border-top: 1px solid var(--border);
 }
 
 .panel-head {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
+  gap: 10px;
   color: var(--text-3);
-  font-size: var(--fs-xs);
+  font-size: var(--fs-sm);
 }
 
-.panel-head select {
+.compact-select {
   width: auto;
-  font-family: var(--font-sans);
-}
-
-@media (max-width: 900px) {
-  .grid {
-    grid-template-columns: 1fr;
-  }
-
-  .actions .meta {
-    margin-left: 0;
-  }
+  height: 32px;
+  padding: 0 10px;
 }
 </style>

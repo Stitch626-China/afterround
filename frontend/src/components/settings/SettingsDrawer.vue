@@ -106,7 +106,7 @@ onBeforeUnmount(() => {
         >
           <header class="drawer-head">
             <h2>设置</h2>
-            <button ref="closeBtn" type="button" class="close" @click="emit('close')">关闭</button>
+            <button ref="closeBtn" type="button" class="btn ghost quiet close-btn" @click="emit('close')">关闭</button>
           </header>
 
           <SegmentedTabs
@@ -165,41 +165,36 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: var(--space-5) var(--space-5) var(--space-3);
+  gap: 12px;
+  padding: 22px 24px 10px;
 }
 
 .drawer-head h2 {
-  font-size: var(--fs-h2);
-  font-weight: 600;
-}
-
-.close {
-  height: 30px;
-  padding: 0 10px;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-btn);
-  background: var(--surface);
-  color: var(--text-2);
-  font-size: var(--fs-sm);
-}
-
-.close:hover {
-  background: var(--surface-muted);
+  margin: 0;
   color: var(--text);
+  font-family: var(--font-serif);
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+}
+
+.close-btn {
+  flex: 0 0 auto;
 }
 
 .drawer-tabs {
-  padding: 0 var(--space-5);
+  padding: 0 24px;
 }
 
 .drawer-body {
   flex: 1;
   overflow-y: auto;
-  padding: var(--space-5);
+  padding: 20px 24px 24px;
 }
 
 .drawer-foot {
-  padding: var(--space-3) var(--space-5);
+  padding: 12px 24px;
   border-top: 1px solid var(--border);
   font-size: var(--fs-sm);
 }

@@ -79,6 +79,11 @@ async function saveModelLabel(provider: LlmProvider, model: LlmModel): Promise<v
 const globalProvider = computed(() =>
   providers.value.find((item) => item.providerKey === global.value.defaultProviderKey),
 )
+/** 有上游模型选择面板展开时，主按钮让位给「添加所选模型」。 */
+const upstreamOpen = computed(() =>
+  providers.value.some((provider) => !!upstream[provider.providerKey]),
+)
+const toolbarPrimary = computed(() => !showForm.value && !upstreamOpen.value)
 
 function draftFor(key: string): { modelName: string; label: string } {
   if (!drafts[key]) {
@@ -405,14 +410,16 @@ onMounted(load)
 <template>
   <div class="panel">
     <section class="global">
-      <span class="global-label">全局默认</span>
-      <template v-if="globalProvider && global.defaultModel">
-        <strong>{{ globalProvider.label }}</strong>
-        <code>{{ global.defaultModel }}</code>
-      </template>
-      <template v-else>
-        <span class="global-empty">未设置 · 简历分析前必须设置</span>
-      </template>
+      <div class="global-main">
+        <span class="global-label">全局默认</span>
+        <template v-if="globalProvider && global.defaultModel">
+          <strong>{{ globalProvider.label }}</strong>
+          <code>{{ global.defaultModel }}</code>
+        </template>
+        <template v-else>
+          <span class="global-empty">未设置 · 简历分析前必须设置</span>
+        </template>
+      </div>
       <button type="button" class="link global-link" @click="emit('open-workbench')">
         {{ globalProvider && global.defaultModel ? '去 LLM 工作台修改' : '去 LLM 工作台设置' }}
       </button>
@@ -422,7 +429,9 @@ onMounted(load)
     </p>
 
     <div class="toolbar">
-      <button type="button" class="btn primary" @click="openCreate">新增服务商</button>
+      <button type="button" class="btn" :class="toolbarPrimary ? 'primary' : 'ghost'" @click="openCreate">
+        新增服务商
+      </button>
       <button type="button" class="btn ghost" @click="load">刷新</button>
     </div>
 
@@ -432,24 +441,35 @@ onMounted(load)
     <!-- 新增 / 编辑服务商 -->
     <form v-if="showForm" class="card form" @submit.prevent="saveProvider">
       <h3 class="card-title">{{ editingKey ? '编辑服务商' : '新增服务商' }}</h3>
-      <label>
-        <span>标识（创建后不可改）</span>
-        <input v-model="providerForm.providerKey" :disabled="!!editingKey" placeholder="corp-gateway" required />
+      <label class="field">
+        <span class="field-label">标识（创建后不可改）</span>
+        <input
+          v-model="providerForm.providerKey"
+          class="input"
+          :disabled="!!editingKey"
+          placeholder="corp-gateway"
+          required
+        />
       </label>
-      <label>
-        <span>展示名称</span>
-        <input v-model="providerForm.label" placeholder="公司内网网关" required />
+      <label class="field">
+        <span class="field-label">展示名称</span>
+        <input v-model="providerForm.label" class="input" placeholder="公司内网网关" required />
       </label>
-      <label>
-        <span>Base URL（按厂商文档填写，多数以 /v1 结尾）</span>
-        <input v-model="providerForm.baseUrl" placeholder="https://api.deepseek.com/v1 或 https://api.deepseek.com" required />
+      <label class="field">
+        <span class="field-label">Base URL（按厂商文档填写，多数以 /v1 结尾）</span>
+        <input
+          v-model="providerForm.baseUrl"
+          class="input"
+          placeholder="https://api.deepseek.com/v1 或 https://api.deepseek.com"
+          required
+        />
       </label>
-      <p class="muted" style="margin: -4px 0 4px; font-size: 12px;">
+      <p class="field-hint">
         客户端会在 Base URL 后追加 <code>/chat/completions</code> 与 <code>/models</code>，请填写到厂商文档给出的 API 地址；带不带 <code>/v1</code> 以厂商要求为准。
       </p>
-      <label>
-        <span>API Key {{ editingKey ? '（留空保持不变）' : '' }}</span>
-        <input v-model="providerForm.apiKey" type="password" :required="!editingKey" placeholder="sk-..." />
+      <label class="field">
+        <span class="field-label">API Key {{ editingKey ? '（留空保持不变）' : '' }}</span>
+        <input v-model="providerForm.apiKey" class="input" type="password" :required="!editingKey" placeholder="sk-..." />
       </label>
       <div class="form-actions">
         <button type="submit" class="btn primary" :disabled="busy">保存</button>
@@ -457,8 +477,8 @@ onMounted(load)
       </div>
     </form>
 
-    <p v-if="loading" class="muted">加载中…</p>
-    <p v-else-if="!providers.length" class="muted">
+    <p v-if="loading" class="meta">加载中…</p>
+    <p v-else-if="!providers.length" class="meta empty-hint">
       还没有服务商。新增一个，填入地址与密钥即可使用；一个服务商可挂多个模型。
     </p>
 
@@ -493,7 +513,11 @@ onMounted(load)
 
       <p class="provider-meta">{{ provider.baseUrl }} · {{ provider.apiKeyMasked || '密钥未回显' }}</p>
 
-      <p v-if="tests[provider.providerKey]" class="status" :class="tests[provider.providerKey]!.success ? 'success' : 'danger'">
+      <p
+        v-if="tests[provider.providerKey]"
+        class="status test-result"
+        :class="tests[provider.providerKey]!.success ? 'success' : 'danger'"
+      >
         {{ tests[provider.providerKey]!.success ? '连通正常' : '连接失败' }}
         · {{ tests[provider.providerKey]!.latencyMs }}ms
         <template v-if="tests[provider.providerKey]!.upstreamModel">
@@ -510,7 +534,7 @@ onMounted(load)
             <input
               v-if="editingModelKey === modelKey(provider, model)"
               v-model="editingLabel"
-              class="inline-input"
+              class="input inline-input"
               :disabled="busy"
             />
             <span v-else>{{ model.label }}</span>
@@ -549,7 +573,7 @@ onMounted(load)
       </ul>
 
       <div v-if="!modelsOf(provider).length" class="model-empty">
-        <span class="muted small">还没有模型：从上游拉取后勾选启用，或手动填写模型名。</span>
+        <span class="meta">还没有模型：从上游拉取后勾选启用，或手动填写模型名。</span>
         <button
           type="button"
           class="link"
@@ -559,8 +583,8 @@ onMounted(load)
       </div>
 
       <form class="model-form" @submit.prevent="addModel(provider)">
-        <input v-model="draftFor(provider.providerKey).modelName" placeholder="模型名，如 Qwen3.8-27B" />
-        <input v-model="draftFor(provider.providerKey).label" placeholder="展示名（可空）" />
+        <input v-model="draftFor(provider.providerKey).modelName" class="input" placeholder="模型名，如 Qwen3.8-27B" />
+        <input v-model="draftFor(provider.providerKey).label" class="input" placeholder="展示名（可空）" />
         <button type="submit" class="btn ghost" :disabled="busy">手动添加</button>
       </form>
 
@@ -586,7 +610,8 @@ onMounted(load)
           <div class="upstream-actions">
             <button
               type="button"
-              class="btn primary"
+              class="btn"
+              :class="showForm ? 'ghost' : 'primary'"
               :disabled="busy || !selectedOf(provider).length"
               @click="addSelectedUpstream(provider)"
             >添加所选模型（{{ selectedOf(provider).length }}）</button>
@@ -594,7 +619,7 @@ onMounted(load)
             <button type="button" class="btn ghost" :disabled="busy" @click="clearSelected(provider)">清空</button>
           </div>
         </template>
-        <p v-else class="muted small">上游模型都已添加，可直接做连通测试。</p>
+        <p v-else class="meta">上游模型都已添加，可直接做连通测试。</p>
       </section>
     </section>
   </div>
@@ -604,88 +629,114 @@ onMounted(load)
 .panel {
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
+  gap: 14px;
 }
 
 .global {
   display: flex;
   align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-3) var(--space-4);
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
   border: 1px solid var(--border);
   border-radius: var(--radius-btn);
   background: var(--surface-muted);
-  font-size: 13px;
+}
+
+.global-main {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  min-width: 0;
 }
 
 .global-label {
   color: var(--text-3);
-  font-size: 12px;
+  font-size: var(--fs-sm);
+  font-weight: 500;
+}
+
+.global-main strong {
+  color: var(--text);
+  font-size: var(--fs-body);
+  font-weight: 600;
 }
 
 .global code,
-.provider code,
-.model code {
-  font-family: var(--font-mono);
-  font-size: 11.5px;
-  color: var(--text-2);
-  background: var(--surface-muted);
+.provider-title code,
+.model-title code,
+.upstream-option code {
   padding: 1px 6px;
+  border: 1px solid var(--border);
   border-radius: var(--radius-tag);
+  background: var(--surface);
+  color: var(--text-2);
+  font-family: var(--font-mono);
+  font-size: var(--fs-sm);
+  line-height: 1.5;
 }
 
 .global-empty {
   color: var(--text-3);
+  font-size: var(--fs-sm);
 }
 
 .global-link {
-  margin-left: auto;
+  flex: 0 0 auto;
 }
 
 .global-hint {
-  margin: calc(var(--space-2) * -1) 0 0;
-  font-size: 11.5px;
+  margin: -4px 0 0;
   color: var(--text-3);
+  font-size: var(--fs-sm);
+  line-height: 1.65;
 }
 
 .toolbar {
   display: flex;
-  gap: var(--space-2);
+  gap: 8px;
   flex-wrap: wrap;
+}
+
+.form,
+.provider {
+  padding: 18px;
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-rest);
 }
 
 .form {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: 12px;
 }
 
-.form label {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  font-size: var(--fs-xs);
+.form .card-title {
+  margin: 0 0 2px;
+}
+
+.field-hint {
+  margin: -4px 0 2px;
   color: var(--text-3);
-}
-
-input {
-  height: 34px;
-  padding: 0 10px;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-btn);
-  background: var(--surface);
-  color: var(--text);
   font-size: var(--fs-sm);
+  line-height: 1.65;
 }
 
-input:focus-visible {
-  outline: 2px solid var(--primary);
-  outline-offset: 1px;
+.field-hint code {
+  color: var(--text-2);
+  font-family: var(--font-mono);
+  font-size: var(--fs-sm);
 }
 
 .form-actions {
   display: flex;
-  gap: var(--space-2);
+  gap: 8px;
+  padding-top: 2px;
+}
+
+.empty-hint {
+  line-height: 1.65;
 }
 
 .provider-head {
@@ -693,36 +744,55 @@ input:focus-visible {
   flex-wrap: wrap;
   justify-content: space-between;
   align-items: flex-start;
-  gap: var(--space-2) var(--space-3);
+  gap: 8px 12px;
 }
 
 .provider-title {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
   flex-wrap: wrap;
-  font-size: 13.5px;
+  gap: 8px;
+  min-width: 0;
+}
+
+.provider-title strong {
+  color: var(--text);
+  font-family: var(--font-serif);
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: -0.01em;
 }
 
 .provider-meta {
-  margin: var(--space-1) 0 var(--space-3);
-  font-size: 12px;
+  margin: 6px 0 0;
   color: var(--text-3);
+  font-size: var(--fs-sm);
+  line-height: 1.6;
   word-break: break-all;
 }
 
 .row-actions {
   display: flex;
-  gap: var(--space-3);
+  gap: 4px 12px;
   flex-wrap: wrap;
+}
+
+.row-actions .link {
+  white-space: nowrap;
+}
+
+.test-result {
+  flex-wrap: wrap;
+  margin-top: 10px;
+  white-space: normal;
+  line-height: 1.6;
 }
 
 .models {
   list-style: none;
-  margin: 0;
+  margin: 10px 0 0;
   padding: 0;
-  display: flex;
-  flex-direction: column;
 }
 
 .model {
@@ -730,96 +800,109 @@ input:focus-visible {
   flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
-  gap: var(--space-2) var(--space-3);
-  padding: var(--space-2) 0;
+  gap: 8px 12px;
+  padding: 10px 0;
   border-top: 1px solid var(--border);
+}
+
+.model:last-child {
+  padding-bottom: 2px;
 }
 
 .model-title {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
-  font-size: var(--fs-sm);
   flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+  font-size: var(--fs-body);
+}
+
+.model-title > span:not(.tag) {
+  color: var(--text);
+  font-weight: 500;
 }
 
 .model-form {
   display: flex;
-  gap: var(--space-2);
-  margin-top: var(--space-3);
   flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
 }
 
-.model-form input {
-  flex: 1;
-  min-width: 120px;
+.model-form .input {
+  flex: 1 1 130px;
+  min-width: 0;
 }
 
 .model-empty {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
   flex-wrap: wrap;
-  margin-top: var(--space-2);
+  gap: 8px;
+  margin-top: 12px;
 }
 
 .upstream-panel {
-  margin-top: var(--space-3);
-  padding: var(--space-3);
-  border-radius: var(--radius-btn);
-  background: var(--surface-muted);
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
+  gap: 10px;
+  margin-top: 12px;
+  padding: 12px 14px;
+  border-radius: var(--radius-btn);
+  background: var(--surface-muted);
 }
 
 .upstream-head {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: var(--space-2);
+  gap: 10px;
   margin: 0;
-  font-size: var(--fs-xs);
   color: var(--text-3);
+  font-size: var(--fs-sm);
+  line-height: 1.6;
 }
 
 .upstream-head p {
   margin: 0;
 }
 
+.upstream-head .link {
+  flex: 0 0 auto;
+}
+
 .upstream-options {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-2) var(--space-4);
+  gap: 8px 16px;
 }
 
 .upstream-option {
   display: inline-flex;
   align-items: center;
-  gap: var(--space-1);
+  gap: 6px;
   font-size: var(--fs-sm);
+  cursor: pointer;
+}
+
+.upstream-option input {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  accent-color: var(--primary);
   cursor: pointer;
 }
 
 .upstream-actions {
   display: flex;
-  gap: var(--space-2);
   flex-wrap: wrap;
+  gap: 8px;
 }
 
 .inline-input {
-  width: 140px;
-  height: 28px;
-  padding: 0 8px;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-btn);
-  background: var(--surface);
-  color: var(--text);
-  font-size: var(--fs-sm);
-}
-
-.small {
-  font-size: var(--fs-xs);
-  margin-top: var(--space-2);
+  width: 150px;
+  height: 32px;
+  padding: 0 10px;
 }
 </style>

@@ -268,67 +268,74 @@ onMounted(() => void load(30))
 .usage {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 16px;
 }
 
 .usage-head {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: var(--space-3);
+  gap: 12px;
 }
 
 .usage-lead {
   margin: 0;
   color: var(--text-3);
   font-size: var(--fs-sm);
-  line-height: 1.55;
+  line-height: 1.65;
 }
 
 .usage-lead code {
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--surface-muted);
+  color: var(--text-2);
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--fs-sm);
 }
 
 .range-switch {
   display: inline-flex;
-  flex-shrink: 0;
+  flex: 0 0 auto;
   gap: 2px;
   padding: 2px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  background: var(--surface-muted);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-btn);
+  background: var(--surface);
 }
 
 .range-switch button {
-  height: 26px;
-  padding: 0 10px;
+  height: 30px;
+  padding: 0 12px;
   border: none;
-  border-radius: 999px;
+  border-radius: 8px;
   background: transparent;
   color: var(--text-3);
   font-family: var(--font-sans);
-  font-size: var(--fs-xs);
+  font-size: var(--fs-sm);
+  font-weight: 500;
   white-space: nowrap;
   transition: background var(--dur-1) var(--ease), color var(--dur-1) var(--ease);
 }
 
 .range-switch button:hover:not(:disabled) {
   color: var(--text);
+  background: var(--surface-muted);
 }
 
 .range-switch button.active {
-  background: var(--surface);
-  color: var(--text);
-  font-weight: 500;
+  background: var(--primary-soft);
+  color: var(--primary);
+  font-weight: 600;
 }
 
 .range-switch button:disabled {
   opacity: 0.6;
+  cursor: not-allowed;
 }
 
 .usage-empty {
-  padding: var(--space-5) var(--space-4);
+  padding: 24px 18px;
   border: 1px dashed var(--border-strong);
   border-radius: var(--radius-card);
   background: var(--surface-muted);
@@ -337,103 +344,121 @@ onMounted(() => void load(30))
 
 .empty-title {
   margin: 0 0 4px;
-  color: var(--text-2);
-  font-size: var(--fs-sm);
-  font-weight: 500;
+  color: var(--text);
+  font-family: var(--font-serif);
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.45;
 }
 
 .empty-title + .meta {
-  font-size: var(--fs-xs);
+  font-size: var(--fs-sm);
 }
 
 .summary-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  overflow: hidden;
 }
 
 .summary-card {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  padding: 13px 14px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-card);
-  background: var(--surface-muted);
+  gap: 3px;
+  padding: 14px 18px;
+  border-top: 1px solid var(--border);
+  border-right: 1px solid var(--border);
+}
+
+.summary-card:nth-child(1),
+.summary-card:nth-child(2) {
+  border-top: none;
+}
+
+.summary-card:nth-child(even) {
+  border-right: none;
 }
 
 .summary-label {
   color: var(--text-3);
-  font-size: 11.5px;
+  font-size: var(--fs-sm);
+  font-weight: 500;
 }
 
 .summary-value {
   color: var(--text);
-  font-size: 21px;
+  font-family: var(--font-serif);
+  font-size: 26px;
   font-weight: 600;
-  letter-spacing: -0.01em;
-  line-height: 1.3;
-  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+  font-variant-numeric: lining-nums tabular-nums;
 }
 
 .summary-sub {
   color: var(--text-3);
-  font-size: 11px;
-  line-height: 1.45;
+  font-size: var(--fs-sm);
+  line-height: 1.5;
 }
 
+/* 抽屉内面板用墨线分隔，不再套第二层浅底卡片 */
 .panel {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
-  padding: var(--space-4);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-card);
-  background: var(--surface-muted);
+  gap: 12px;
+  padding: 18px 0 2px;
+  border-top: 1px solid var(--border);
 }
 
 .panel-head {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: var(--space-2);
+  gap: 12px;
 }
 
 .panel-head h3 {
   margin: 0;
-  color: var(--text-2);
-  font-size: var(--fs-sm);
+  color: var(--text);
+  font-size: var(--fs-h2);
   font-weight: 600;
+  letter-spacing: -0.01em;
 }
 
 .panel-head .meta {
-  margin: 3px 0 0;
-  font-size: 11.5px;
+  margin: 4px 0 0;
+  font-size: var(--fs-sm);
+  line-height: 1.55;
 }
 
 .hover-info {
+  flex: 0 0 auto;
+  padding-top: 2px;
   color: var(--primary);
-  font-size: 11.5px;
+  font-size: var(--fs-sm);
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
-  padding-top: 1px;
 }
 
 .chart-body {
   display: flex;
-  gap: 8px;
+  gap: 10px;
 }
 
 .y-axis {
   display: flex;
-  flex: 0 0 34px;
+  flex: 0 0 42px;
   flex-direction: column;
   justify-content: space-between;
   align-items: flex-end;
-  height: 140px;
+  height: 160px;
   padding-right: 2px;
   color: var(--text-3);
-  font-size: 10.5px;
+  font-size: var(--fs-sm);
   line-height: 1;
   font-variant-numeric: tabular-nums;
 }
@@ -443,7 +468,7 @@ onMounted(() => void load(30))
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
 }
 
 .bars {
@@ -451,7 +476,7 @@ onMounted(() => void load(30))
   display: flex;
   align-items: flex-end;
   gap: 2px;
-  height: 140px;
+  height: 160px;
 }
 
 .grid-lines {
@@ -467,7 +492,7 @@ onMounted(() => void load(30))
   display: block;
   height: 1px;
   background: var(--border);
-  opacity: 0.8;
+  opacity: 0.85;
 }
 
 .bar-col {
@@ -486,7 +511,8 @@ onMounted(() => void load(30))
   border-radius: 3px 3px 1px 1px;
   background: var(--chart-1);
   opacity: 0.78;
-  transition: opacity var(--dur-1) var(--ease), height var(--dur-2) var(--ease);
+  transition: opacity var(--dur-1) var(--ease), height var(--dur-2) var(--ease),
+    background var(--dur-1) var(--ease);
 }
 
 .bar-col:hover .bar,
@@ -499,7 +525,7 @@ onMounted(() => void load(30))
   display: flex;
   justify-content: space-between;
   color: var(--text-3);
-  font-size: 10.5px;
+  font-size: var(--fs-sm);
   font-variant-numeric: tabular-nums;
 }
 
@@ -509,29 +535,30 @@ onMounted(() => void load(30))
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: 14px;
 }
 
 .breakdown-row {
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 6px;
 }
 
 .row-top {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  gap: var(--space-2);
+  gap: 10px;
 }
 
 .row-name {
   display: inline-flex;
   align-items: baseline;
-  gap: 6px;
+  gap: 8px;
   min-width: 0;
   color: var(--text);
-  font-size: var(--fs-sm);
+  font-size: var(--fs-body);
+  font-weight: 500;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -541,35 +568,35 @@ onMounted(() => void load(30))
   flex: 0 0 auto;
   color: var(--text-3);
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: var(--fs-sm);
 }
 
 .row-tokens {
   flex: 0 0 auto;
   color: var(--text);
-  font-size: var(--fs-sm);
-  font-weight: 500;
+  font-size: var(--fs-body);
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
 .row-tokens small {
   color: var(--text-3);
-  font-size: 10.5px;
+  font-size: var(--fs-sm);
   font-weight: 400;
 }
 
 .row-track {
-  height: 4px;
-  border-radius: 2px;
-  background: var(--border);
+  height: 6px;
+  border-radius: 999px;
+  background: var(--surface-muted);
   overflow: hidden;
 }
 
 .row-track i {
   display: block;
   height: 100%;
-  border-radius: 2px;
+  border-radius: 999px;
   background: var(--chart-1);
   transition: width var(--dur-2) var(--ease);
 }
@@ -583,17 +610,7 @@ onMounted(() => void load(30))
   flex-wrap: wrap;
   gap: 2px 10px;
   color: var(--text-3);
-  font-size: 11px;
+  font-size: var(--fs-sm);
   font-variant-numeric: tabular-nums;
-}
-
-@media (max-width: 420px) {
-  .summary-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .usage-head {
-    flex-direction: column;
-  }
 }
 </style>

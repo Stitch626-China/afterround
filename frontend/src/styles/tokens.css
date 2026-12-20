@@ -4,7 +4,8 @@
  * 任何组件都必须使用这里的变量，禁止写死色值。
  */
 
-:root {
+:root,
+[data-theme='light'] {
   color-scheme: light;
 
   /* 背景与层次：桌面 / 纸张 / 凹陷纸面 */

@@ -178,7 +178,7 @@ onMounted(load)
 
 <template>
   <section class="binding">
-    <div class="head">
+    <div class="intro">
       <div>
         <p class="lead">全局默认供未绑定场景使用；场景绑定优先于全局。所有修改点「保存修改」后才生效。</p>
         <p class="meta">Provider / Model 的增删仍在设置抽屉，与设置同步。</p>
@@ -198,96 +198,121 @@ onMounted(load)
     </div>
 
     <template v-else>
-      <section class="block">
-        <div class="block-head">
-          <h3>全局默认</h3>
+      <section class="panel-card">
+        <header class="section-head">
+          <div class="section-title">
+            <h3>全局默认</h3>
+            <span class="section-desc">供所有未绑定场景使用；JD 解析等未枚举场景也跟随全局默认</span>
+          </div>
           <span class="status primary">未绑定场景使用</span>
-        </div>
-        <div class="inline">
-          <select v-model="globalProviderKey" aria-label="全局 Provider" @change="onGlobalProviderChange">
-            <option value="" disabled>选择 Provider</option>
-            <option v-for="provider in providers" :key="provider.providerKey" :value="provider.providerKey">
-              {{ provider.label }}（{{ provider.providerKey }}）
-            </option>
-          </select>
-          <select v-model="globalModel" aria-label="全局模型">
-            <option value="" disabled>选择模型</option>
-            <option v-for="model in modelsFor(globalProviderKey)" :key="model.modelName" :value="model.modelName">
-              {{ model.label || model.modelName }}
-            </option>
-          </select>
+        </header>
+        <div class="global-grid">
+          <div class="field">
+            <span class="field-label">Provider</span>
+            <select
+              v-model="globalProviderKey"
+              class="select"
+              aria-label="全局 Provider"
+              @change="onGlobalProviderChange"
+            >
+              <option value="" disabled>选择 Provider</option>
+              <option v-for="provider in providers" :key="provider.providerKey" :value="provider.providerKey">
+                {{ provider.label }}（{{ provider.providerKey }}）
+              </option>
+            </select>
+          </div>
+          <div class="field">
+            <span class="field-label">模型</span>
+            <select v-model="globalModel" class="select" aria-label="全局模型">
+              <option value="" disabled>选择模型</option>
+              <option v-for="model in modelsFor(globalProviderKey)" :key="model.modelName" :value="model.modelName">
+                {{ model.label || model.modelName }}
+              </option>
+            </select>
+          </div>
         </div>
       </section>
 
-      <section class="block">
-        <div class="block-head">
-          <h3>场景绑定</h3>
+      <section class="panel-card">
+        <header class="section-head">
+          <div class="section-title">
+            <h3>场景绑定</h3>
+            <span class="section-desc">为单个业务场景指定专用模型，优先于全局默认</span>
+          </div>
           <span class="meta">留空表示继承全局</span>
-        </div>
+        </header>
         <ul class="rows">
           <li v-for="scene in scenes" :key="scene.scene" class="row">
             <div class="row-title">
               <strong>{{ scene.label }}</strong>
-              <span class="meta">{{ scene.scene }}</span>
+              <span class="key">{{ scene.scene }}</span>
             </div>
-            <div class="inline">
-              <select
-                :value="sceneDrafts[scene.scene]?.providerKey ?? ''"
-                :aria-label="`${scene.label} Provider`"
-                @change="(event) => {
-                  const target = sceneDrafts[scene.scene]
-                  if (target) target.providerKey = (event.target as HTMLSelectElement).value
-                  onSceneProviderChange(scene.scene)
-                }"
-              >
-                <option value="">继承全局</option>
-                <option v-for="provider in providers" :key="provider.providerKey" :value="provider.providerKey">
-                  {{ provider.label }}
-                </option>
-              </select>
-              <select
-                :value="sceneDrafts[scene.scene]?.model ?? ''"
-                :disabled="!sceneDrafts[scene.scene]?.providerKey"
-                :aria-label="`${scene.label} 模型`"
-                @change="(event) => {
-                  const target = sceneDrafts[scene.scene]
-                  if (target) target.model = (event.target as HTMLSelectElement).value
-                }"
-              >
-                <option value="" disabled>选择模型</option>
-                <option
-                  v-for="model in modelsFor(sceneDrafts[scene.scene]?.providerKey ?? '')"
-                  :key="model.modelName"
-                  :value="model.modelName"
+            <div class="row-controls">
+              <div class="inline">
+                <select
+                  class="select"
+                  :value="sceneDrafts[scene.scene]?.providerKey ?? ''"
+                  :aria-label="`${scene.label} Provider`"
+                  @change="(event) => {
+                    const target = sceneDrafts[scene.scene]
+                    if (target) target.providerKey = (event.target as HTMLSelectElement).value
+                    onSceneProviderChange(scene.scene)
+                  }"
                 >
-                  {{ model.label || model.modelName }}
-                </option>
-              </select>
+                  <option value="">继承全局</option>
+                  <option v-for="provider in providers" :key="provider.providerKey" :value="provider.providerKey">
+                    {{ provider.label }}
+                  </option>
+                </select>
+                <select
+                  class="select"
+                  :value="sceneDrafts[scene.scene]?.model ?? ''"
+                  :disabled="!sceneDrafts[scene.scene]?.providerKey"
+                  :aria-label="`${scene.label} 模型`"
+                  @change="(event) => {
+                    const target = sceneDrafts[scene.scene]
+                    if (target) target.model = (event.target as HTMLSelectElement).value
+                  }"
+                >
+                  <option value="" disabled>选择模型</option>
+                  <option
+                    v-for="model in modelsFor(sceneDrafts[scene.scene]?.providerKey ?? '')"
+                    :key="model.modelName"
+                    :value="model.modelName"
+                  >
+                    {{ model.label || model.modelName }}
+                  </option>
+                </select>
+              </div>
+              <p class="effective">生效：{{ effectiveText(scene.scene) }}</p>
             </div>
-            <p class="effective">生效：{{ effectiveText(scene.scene) }}</p>
           </li>
         </ul>
       </section>
 
-      <section class="block">
-        <div class="block-head">
-          <h3>评测场景生效模型</h3>
-          <span class="meta">评测场景跟随对应业务场景的生效模型；JD 解析跟随全局默认</span>
+      <section class="panel-card">
+        <header class="section-head">
+          <div class="section-title">
+            <h3>评测场景生效模型</h3>
+            <span class="section-desc">评测场景跟随对应业务场景的生效模型；JD 解析跟随全局默认</span>
+          </div>
+        </header>
+        <div class="table-wrap">
+          <table class="table">
+            <thead>
+              <tr>
+                <th>评测场景</th>
+                <th>生效模型</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="item in evalScenes" :key="item.key">
+                <td>{{ item.label }}<span class="key">{{ item.key }}</span></td>
+                <td class="model-cell">{{ item.text }}</td>
+              </tr>
+            </tbody>
+          </table>
         </div>
-        <table class="table">
-          <thead>
-            <tr>
-              <th>评测场景</th>
-              <th>生效模型</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="item in evalScenes" :key="item.key">
-              <td>{{ item.label }}<span class="key">{{ item.key }}</span></td>
-              <td>{{ item.text }}</td>
-            </tr>
-          </tbody>
-        </table>
       </section>
 
       <div class="save-bar">
@@ -305,108 +330,165 @@ onMounted(load)
 .binding {
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
+  gap: 16px;
 }
 
-.head,
-.block-head,
-.save-bar {
+.intro {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: var(--space-3);
+  gap: 16px;
+  margin-bottom: 4px;
 }
 
-.head .meta {
-  margin: 3px 0 0;
+.intro .meta {
+  margin-top: 4px;
 }
 
-.block {
+.intro .link {
+  flex: 0 0 auto;
+  padding-top: 3px;
+}
+
+.panel-card {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
+  gap: 14px;
+  padding: 22px 24px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-rest);
 }
 
-.block-head {
-  align-items: center;
+.section-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
 }
 
-.block-head h3 {
+.section-title {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.section-title h3 {
   margin: 0;
+  color: var(--text);
   font-size: var(--fs-h2);
-  font-weight: 500;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.section-desc {
+  color: var(--text-3);
+  font-size: var(--fs-sm);
+  line-height: 1.6;
+}
+
+.section-head .meta,
+.section-head .status {
+  flex: 0 0 auto;
+  padding-top: 2px;
+}
+
+.global-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 16px;
 }
 
 .rows {
   list-style: none;
   margin: 0;
   padding: 0;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-card);
-  overflow: hidden;
 }
 
 .row {
-  padding: var(--space-3) var(--space-4);
+  display: grid;
+  grid-template-columns: 190px minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+  padding: 14px 0;
   border-top: 1px solid var(--border);
 }
 
 .row:first-child {
+  padding-top: 2px;
   border-top: none;
+}
+
+.row:last-child {
+  padding-bottom: 2px;
 }
 
 .row-title {
   display: flex;
-  align-items: baseline;
-  gap: var(--space-2);
-  margin-bottom: var(--space-2);
+  flex-direction: column;
+  gap: 2px;
+  padding-top: 6px;
 }
 
 .row-title strong {
+  color: var(--text);
   font-size: var(--fs-body);
-  font-weight: 500;
+  font-weight: 600;
+}
+
+.key {
+  color: var(--text-3);
+  font-family: var(--font-mono);
+  font-size: var(--fs-sm);
+}
+
+.row-title .key {
+  margin-left: 0;
 }
 
 .inline {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-2);
-}
-
-select {
-  width: 100%;
-  height: 34px;
-  padding: 0 var(--space-3);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-btn);
-  background: var(--surface);
-  color: var(--text);
-  font-family: var(--font-sans);
-  font-size: var(--fs-sm);
+  gap: 10px;
 }
 
 .effective {
-  margin: 4px 0 0;
+  margin: 8px 0 0;
   color: var(--text-3);
-  font-size: var(--fs-xs);
+  font-size: var(--fs-sm);
+  line-height: 1.55;
 }
 
-.key {
-  margin-left: 6px;
-  color: var(--text-3);
-  font-size: var(--fs-overline);
+.table-wrap {
+  overflow-x: auto;
+}
+
+.table th:first-child,
+.table td:first-child {
+  padding-left: 0;
+}
+
+.table th:last-child,
+.table td:last-child {
+  padding-right: 0;
+}
+
+.table td .key {
+  margin-left: 8px;
+}
+
+.model-cell {
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
 }
 
 .save-bar {
+  display: flex;
   align-items: center;
-  padding-top: var(--space-3);
+  justify-content: space-between;
+  gap: 16px;
+  padding-top: 16px;
   border-top: 1px solid var(--border);
-}
-
-@media (max-width: 900px) {
-  .inline {
-    grid-template-columns: 1fr;
-  }
 }
 </style>

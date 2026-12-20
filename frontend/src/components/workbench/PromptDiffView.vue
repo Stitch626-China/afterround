@@ -49,7 +49,7 @@ const changed = computed(() => rows.value.filter((row) => row.type !== 'same').l
 .diff-block {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
+  gap: 10px;
   min-width: 0;
 }
 
@@ -57,53 +57,59 @@ const changed = computed(() => rows.value.filter((row) => row.type !== 'same').l
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-3);
-  font-size: var(--fs-sm);
+  gap: 12px;
+  font-size: var(--fs-body);
+}
+
+.diff-head strong {
+  font-weight: 600;
 }
 
 .arrow {
-  margin: 0 var(--space-2);
+  margin: 0 8px;
   color: var(--text-3);
 }
 
 .diff-scroll {
-  max-height: 360px;
+  max-height: 380px;
   overflow: auto;
   border: 1px solid var(--border);
-  border-radius: var(--radius-card);
-  background: var(--surface);
+  border-radius: var(--radius-btn);
+  background: var(--surface-muted);
 }
 
 .diff {
   width: 100%;
   border-collapse: collapse;
+  color: var(--text-2);
   font-family: var(--font-mono);
-  font-size: 11.5px;
-  line-height: 1.55;
+  font-size: var(--fs-sm);
+  line-height: 1.65;
   table-layout: fixed;
 }
 
 .diff td {
-  padding: 1px 6px;
+  padding: 2px 8px;
   vertical-align: top;
   word-break: break-word;
   white-space: pre-wrap;
 }
 
 .no {
-  width: 34px;
+  width: 40px;
   color: var(--text-3);
   text-align: right;
   user-select: none;
+  font-variant-numeric: tabular-nums;
 }
 
 .line {
-  width: calc(50% - 34px);
+  width: calc(50% - 40px);
 }
 
 .mark {
   display: inline-block;
-  width: 12px;
+  width: 14px;
   color: inherit;
   font-weight: 600;
 }

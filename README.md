@@ -13,7 +13,7 @@
 当前为**个人自用版**：免登录、单用户、本地部署；数据表预留 `user_id`，不堵死后续产品化路径。
 项目**没有登录鉴权**，只能在本机或内网使用，请勿把端口直接暴露到公网。
 
-> 当前版本 **v1.1.0**（2026-11-30 结项）；需求文档 v1.40，接口契约 1.29.0。2026-11-25 的 v1.0.0 保留为预览版。
+> 当前版本 **v1.1.0**（2026-11-30 结项）；需求文档 v1.41，接口契约 1.29.0。2026-11-25 的 v1.0.0 保留为预览版。
 
 ## 截图
 
@@ -103,6 +103,28 @@
 | <img src="docs/screenshots/after-offer-dark.png" width="100%" alt="改动后：暗色 Offer 决策" /> |
 | 炭黑纸桌 + 暖纸薪资数字 + 松绿 / 朱砂语义标记 |
 
+### LLM 工作台与设置（纸墨 2.0 · 编辑台）
+
+| LLM 工作台 · 模型与绑定 | LLM 工作台 · 提示词编辑 |
+|:---:|:---:|
+| <img src="docs/screenshots/after-workbench-models.png" width="100%" alt="改动后：LLM 工作台模型与绑定" /> | <img src="docs/screenshots/after-workbench-prompts.png" width="100%" alt="改动后：LLM 工作台提示词编辑" /> |
+| 全局默认、场景绑定与评测生效模型分张呈列（宋体页标题、共享下拉、生效模型行） | 提示词纸张侧栏（朱砂短线标当前项）+ 宋体标题编辑纸 + 规格带 + 13px 等宽模板编辑区 |
+
+| LLM 工作台 · 评测与基线 | 与基线对比：结论与四维指标 |
+|:---:|:---:|
+| <img src="docs/screenshots/after-workbench-eval.png" width="100%" alt="改动后：LLM 工作台评测与基线" /> | <img src="docs/screenshots/after-workbench-compare.png" width="100%" alt="改动后：评测与基线对比" /> |
+| 场景选择浅底方块（已选主色描边）、单一墨黑主按钮与运行摘要；L1 / L2 / 成本 / 耗时改为墨线指标带 | 宋体结论条 + 四维对比指标 + 用例变化表；历史运行与基线记录统一纸张卡片与共享表格 |
+
+| 设置 · 模型服务（480px 抽屉） | 设置 · 调用统计（560px 抽屉） |
+|:---:|:---:|
+| <img src="docs/screenshots/after-settings-model.png" width="100%" alt="改动后：设置模型服务" /> | <img src="docs/screenshots/after-settings-usage.png" width="100%" alt="改动后：设置调用统计" /> |
+| 全局默认只读带 + 服务商纸张卡片 + 连通测试结果 + 模型行内操作 | 2×2 宋体汇总数字 + 每日 / 每周 Token 图表 + 按场景 / 模型分布；最小 13px |
+
+| 设置 · 外观（明暗预览） | 暗色主题：LLM 工作台 |
+|:---:|:---:|
+| <img src="docs/screenshots/after-settings-appearance.png" width="100%" alt="改动后：设置外观" /> | <img src="docs/screenshots/after-workbench-models-dark.png" width="100%" alt="改动后：暗色 LLM 工作台" /> |
+| Light / Dark 卡片用真实令牌渲染迷你稿面，当前主题描边高亮 | 炭黑纸桌 + 暖纸标题 + 深色纸张卡片与琥珀 / 松绿语义色 |
+
 ### 暗色主题（改动后）
 
 | 模型对话 | 求职洞察 |
@@ -117,7 +139,7 @@
 | <img src="docs/screenshots/review-detail.png" width="100%" alt="改动前：面试复盘详情" /> | <img src="docs/screenshots/offers.png" width="100%" alt="改动前：Offer 决策" /> |
 | 转写、结构化分析、失分标签与改进行动 | 固定 12 维同维度对比，保留 / 淘汰可反悔 |
 
-> P1 已完成设计地基、应用外壳、分析报告、简历中心、设置（数据与本地存储）、模型对话与求职洞察；P2 已完成岗位库与岗位详情、面试复盘与改进看板、Offer 决策；LLM 工作台与设置其余 Tab、模拟面试将在 P2 继续按新规范逐页升级。
+> P1 已完成设计地基、应用外壳、分析报告、简历中心、设置（数据与本地存储）、模型对话与求职洞察；P2 已完成岗位库与岗位详情、面试复盘与改进看板、Offer 决策、LLM 工作台与设置其余 Tab；模拟面试将在 P2 继续按新规范升级。
 
 ## 为什么做
 

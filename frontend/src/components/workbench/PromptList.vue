@@ -49,8 +49,11 @@ async function exportAll(): Promise<void> {
 <template>
   <aside class="prompt-list">
     <div class="list-head">
-      <span class="meta">{{ loading ? '加载中' : `${items.length} 组` }}</span>
-      <button type="button" class="btn quiet" :disabled="loading || exporting || !items.length" @click="exportAll">
+      <div class="list-title">
+        <span class="list-heading">提示词</span>
+        <span class="meta">{{ loading ? '加载中' : `${items.length} 组` }}</span>
+      </div>
+      <button type="button" class="btn ghost quiet" :disabled="loading || exporting || !items.length" @click="exportAll">
         {{ exporting ? '导出中…' : '导出 JSON' }}
       </button>
     </div>
@@ -59,8 +62,8 @@ async function exportAll(): Promise<void> {
       <div class="skeleton-row" />
       <div class="skeleton-row" />
     </div>
-    <ul v-else>
-      <li v-for="item in items" :key="item.key">
+    <ul v-else class="rows">
+      <li v-for="item in items" :key="item.key" class="item">
         <button
           type="button"
           class="row"
@@ -72,7 +75,8 @@ async function exportAll(): Promise<void> {
             <span v-if="item.hasDraft" class="tag warning">草稿</span>
           </span>
           <span class="row-meta">
-            {{ item.category }} · {{ versionLabel(item.activeVersion, item.builtinVersion) }}
+            <span>{{ item.category }}</span>
+            <span class="row-version">{{ versionLabel(item.activeVersion, item.builtinVersion) }}</span>
           </span>
           <span v-if="item.hasEvalCorpus" class="row-eval">有评测语料</span>
         </button>
@@ -84,8 +88,11 @@ async function exportAll(): Promise<void> {
 <style scoped>
 .prompt-list {
   min-width: 0;
-  border-right: 1px solid var(--border);
-  padding-right: var(--space-3);
+  padding: 18px 12px 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-rest);
 }
 
 .list-head {
@@ -93,37 +100,60 @@ async function exportAll(): Promise<void> {
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
-  margin-bottom: var(--space-2);
+  margin-bottom: 8px;
+  padding: 0 6px 12px;
+  border-bottom: 1px solid var(--border-strong);
+}
+
+.list-title {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+
+.list-heading {
+  color: var(--text);
+  font-size: var(--fs-body);
+  font-weight: 600;
 }
 
 .export-error {
-  margin: 0 0 var(--space-2);
-  color: var(--danger, #b04a3f);
-  font-size: var(--fs-xs);
+  margin: 0 6px 8px;
+  color: var(--danger);
+  font-size: var(--fs-sm);
+  line-height: 1.55;
 }
 
-ul {
+.rows {
   list-style: none;
   margin: 0;
   padding: 0;
 }
 
+.item + .item {
+  border-top: 1px solid var(--border);
+}
+
 .row {
+  position: relative;
   width: 100%;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 2px;
-  padding: var(--space-2) var(--space-3);
+  gap: 3px;
+  padding: 11px 10px 11px 14px;
   border: none;
-  border-radius: var(--radius-btn);
+  border-radius: 6px;
   background: none;
   color: var(--text-2);
   text-align: left;
+  transition: background var(--dur-1) var(--ease), color var(--dur-1) var(--ease);
 }
 
 .row:hover {
   background: var(--surface-muted);
+  color: var(--text);
 }
 
 .row.active {
@@ -131,46 +161,50 @@ ul {
   color: var(--text);
 }
 
+.row.active::before {
+  content: '';
+  position: absolute;
+  left: 4px;
+  top: 12px;
+  bottom: 12px;
+  width: 2px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+
 .row-top {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
-  font-size: var(--fs-sm);
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: var(--fs-body);
 }
 
 .row-top strong {
-  font-weight: 500;
+  color: inherit;
+  font-family: var(--font-serif);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.45;
+  letter-spacing: -0.01em;
 }
 
 .row-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
   color: var(--text-3);
-  font-size: var(--fs-overline);
+  font-size: var(--fs-sm);
+  line-height: 1.45;
+}
+
+.row-version {
+  white-space: nowrap;
 }
 
 .row-eval {
   color: var(--primary);
-  font-size: var(--fs-overline);
-}
-
-@media (max-width: 900px) {
-  .prompt-list {
-    border-right: none;
-    border-bottom: 1px solid var(--border);
-    padding: 0 0 var(--space-3);
-  }
-
-  ul {
-    display: flex;
-    gap: var(--space-1);
-    overflow-x: auto;
-  }
-
-  li {
-    flex: 0 0 auto;
-  }
-
-  .row {
-    min-width: 170px;
-  }
+  font-size: var(--fs-sm);
+  line-height: 1.5;
 }
 </style>

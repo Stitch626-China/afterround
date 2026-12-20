@@ -168,7 +168,7 @@ onMounted(() => {
           把满意的运行设为基线做对比。修改配置不会自动触发评测；跑评测必须由你主动发起。
         </p>
       </div>
-      <span class="tag">{{ promptCount }}提示词</span>
+      <span class="tag count-tag">{{ promptCount }}提示词</span>
     </header>
 
     <SegmentedTabs
@@ -208,7 +208,7 @@ onMounted(() => {
 
   <Teleport to="body">
     <div v-if="guardOpen" class="guard-mask" @click.self="cancelGuard">
-      <div class="guard" role="dialog" aria-label="未保存修改">
+      <div class="guard" role="dialog" aria-modal="true" aria-label="未保存修改">
         <h2>有未保存的修改</h2>
         <p>切换后会丢失当前编辑内容。要保存为草稿再继续吗？</p>
         <div class="guard-actions">
@@ -223,19 +223,28 @@ onMounted(() => {
 
 <style scoped>
 .workbench {
-  gap: var(--space-4);
+  gap: 24px;
 }
 
 .title {
-  margin: 0 0 var(--space-2);
+  margin: 0 0 10px;
+  color: var(--text);
+  font-family: var(--font-serif);
   font-size: var(--fs-h1);
   font-weight: 600;
+  line-height: 1.25;
+}
+
+.count-tag {
+  flex: 0 0 auto;
+  margin-top: 8px;
+  padding: 3px 10px;
 }
 
 .prompts {
   display: grid;
-  grid-template-columns: 240px minmax(0, 1fr);
-  gap: var(--space-4);
+  grid-template-columns: 300px minmax(0, 1fr);
+  gap: 24px;
   align-items: start;
 }
 
@@ -249,9 +258,9 @@ onMounted(() => {
 }
 
 .guard {
-  width: 380px;
+  width: 420px;
   max-width: calc(100vw - 32px);
-  padding: var(--space-5);
+  padding: 24px;
   border: 1px solid var(--border);
   border-radius: var(--radius-card);
   background: var(--surface);
@@ -259,26 +268,23 @@ onMounted(() => {
 }
 
 .guard h2 {
-  margin: 0 0 var(--space-2);
-  font-size: var(--fs-h2);
+  margin: 0 0 10px;
+  font-family: var(--font-serif);
+  font-size: 19px;
   font-weight: 600;
+  line-height: 1.4;
 }
 
 .guard p {
-  margin: 0 0 var(--space-4);
+  margin: 0 0 20px;
   color: var(--text-2);
-  font-size: var(--fs-sm);
+  font-size: var(--fs-body);
+  line-height: 1.7;
 }
 
 .guard-actions {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
-}
-
-@media (max-width: 900px) {
-  .prompts {
-    grid-template-columns: 1fr;
-  }
 }
 </style>

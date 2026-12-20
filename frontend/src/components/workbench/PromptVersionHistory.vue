@@ -141,8 +141,8 @@ onMounted(load)
 .history {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
-  padding-top: var(--space-3);
+  gap: 10px;
+  padding-top: 16px;
   border-top: 1px solid var(--border);
 }
 
@@ -150,7 +150,13 @@ onMounted(load)
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-size: var(--fs-sm);
+  gap: 12px;
+  font-size: var(--fs-body);
+}
+
+.history-head strong {
+  color: var(--text);
+  font-weight: 600;
 }
 
 .list {
@@ -160,59 +166,78 @@ onMounted(load)
 }
 
 .row {
-  padding: var(--space-2) 0;
+  padding: 12px 0;
   border-top: 1px solid var(--border);
 }
 
 .row:first-child {
+  padding-top: 2px;
   border-top: none;
+}
+
+.row:last-child {
+  padding-bottom: 2px;
 }
 
 .row-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-2);
-  font-size: var(--fs-sm);
+  gap: 12px;
+  font-size: var(--fs-body);
+}
+
+.row-head strong {
+  font-weight: 600;
 }
 
 .row-head .status {
-  margin-left: var(--space-2);
+  margin-left: 10px;
 }
 
 .note {
-  margin: 3px 0 0;
+  margin: 4px 0 0;
   color: var(--text-2);
-  font-size: var(--fs-xs);
+  font-size: var(--fs-sm);
+  line-height: 1.6;
 }
 
 .actions {
   display: flex;
-  gap: var(--space-3);
-  margin-top: 4px;
+  gap: 14px;
+  margin-top: 6px;
 }
 
 .preview {
-  margin-top: var(--space-2);
+  margin-top: 10px;
+  padding: 12px;
+  border-radius: var(--radius-btn);
+  background: var(--surface-muted);
 }
 
 .preview-label {
-  margin: var(--space-2) 0 2px;
+  margin: 10px 0 4px;
   color: var(--text-3);
-  font-size: var(--fs-overline);
-  letter-spacing: 0.08em;
+  font-family: var(--font-mono);
+  font-size: var(--fs-sm);
+}
+
+.preview-label:first-child {
+  margin-top: 0;
 }
 
 pre {
-  max-height: 180px;
+  max-height: 220px;
   margin: 0;
-  padding: var(--space-2);
+  padding: 10px 12px;
   overflow: auto;
   border: 1px solid var(--border);
-  border-radius: var(--radius-btn);
-  background: var(--surface-muted);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text-2);
   font-family: var(--font-mono);
-  font-size: 11.5px;
+  font-size: var(--fs-sm);
+  line-height: 1.65;
   white-space: pre-wrap;
   word-break: break-word;
 }
