@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * 数据与本地存储（1.29.0）：只读展示业务数据条数与本地磁盘占用。
+ * 数据与本地存储（纸墨 2.0）：只读展示业务数据条数与本地磁盘占用。
  * 数据来自 GET /api/system/storage（单条 SQL 计数 + 目录元信息扫描），不读取文件内容、不修改任何数据。
  */
 import { computed, onMounted, ref } from 'vue'
@@ -67,8 +67,27 @@ onMounted(() => void load())
       <p class="storage-lead">
         汇总本机业务数据条数与本地磁盘占用，只读统计：不读取文件内容，也不会修改任何数据。
       </p>
-      <button type="button" class="refresh-btn" :disabled="loading || refreshing" @click="load">
-        {{ refreshing ? '刷新中…' : '刷新' }}
+      <button
+        type="button"
+        class="btn ghost quiet refresh-btn"
+        :class="{ spinning: refreshing }"
+        :disabled="loading || refreshing"
+        @click="load"
+      >
+        <svg
+          viewBox="0 0 24 24"
+          width="14"
+          height="14"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.8"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M21 12a9 9 0 1 1-2.64-6.36M21 3v6h-6" />
+        </svg>
+        <span>{{ refreshing ? '刷新中…' : '刷新' }}</span>
       </button>
     </div>
 
@@ -152,12 +171,12 @@ onMounted(() => void load())
 .storage {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 16px;
 }
 
 .storage-head {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
 }
@@ -166,76 +185,73 @@ onMounted(() => void load())
   margin: 0;
   color: var(--text-3);
   font-size: var(--fs-sm);
-  line-height: 1.55;
+  line-height: 1.65;
 }
 
 .refresh-btn {
   flex: 0 0 auto;
-  height: 26px;
-  padding: 0 10px;
-  border: 1px solid var(--border-strong);
-  border-radius: 999px;
-  background: var(--surface);
-  color: var(--text-2);
-  font-family: var(--font-sans);
-  font-size: var(--fs-xs);
-  white-space: nowrap;
-  transition: background var(--dur-1) var(--ease), color var(--dur-1) var(--ease);
 }
 
-.refresh-btn:hover:not(:disabled) {
-  background: var(--surface-muted);
-  color: var(--text);
+.refresh-btn svg {
+  flex: 0 0 14px;
+  transition: transform var(--dur-2) var(--ease);
 }
 
-.refresh-btn:disabled {
-  opacity: 0.6;
+.refresh-btn.spinning svg {
+  animation: spin 800ms linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 .summary-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
+  gap: 12px;
 }
 
 .summary-card {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  padding: 13px 14px;
+  gap: 4px;
+  padding: 16px 18px;
   border: 1px solid var(--border);
-  border-radius: var(--radius-card);
-  background: var(--surface-muted);
+  border-radius: 12px;
+  background: var(--bg);
 }
 
 .summary-label {
   color: var(--text-3);
-  font-size: 11.5px;
+  font-size: var(--fs-sm);
+  font-weight: 500;
 }
 
 .summary-value {
   color: var(--text);
-  font-size: 21px;
+  font-family: var(--font-serif);
+  font-size: 28px;
   font-weight: 600;
-  letter-spacing: -0.01em;
-  line-height: 1.3;
-  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  font-variant-numeric: lining-nums tabular-nums;
 }
 
 .summary-sub {
   color: var(--text-3);
-  font-size: 11px;
-  line-height: 1.45;
+  font-size: var(--fs-sm);
+  line-height: 1.5;
 }
 
+/* 面板改用墨线分隔，不再在抽屉里继续套浅底卡片 */
 .panel {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
-  padding: var(--space-4);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-card);
-  background: var(--surface-muted);
+  gap: 12px;
+  padding: 18px 0 2px;
+  border-top: 1px solid var(--border);
 }
 
 .panel-head {
@@ -247,14 +263,16 @@ onMounted(() => void load())
 
 .panel-head h3 {
   margin: 0;
-  color: var(--text-2);
-  font-size: var(--fs-sm);
+  color: var(--text);
+  font-size: var(--fs-h2);
   font-weight: 600;
+  letter-spacing: -0.01em;
 }
 
 .panel-head .meta {
-  margin: 3px 0 0;
-  font-size: 11.5px;
+  margin: 4px 0 0;
+  font-size: var(--fs-sm);
+  line-height: 1.55;
 }
 
 .file-list {
@@ -263,13 +281,23 @@ onMounted(() => void load())
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
 }
 
 .file-row {
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 7px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.file-row:first-child {
+  padding-top: 2px;
+}
+
+.file-row:last-child {
+  padding-bottom: 2px;
+  border-bottom: none;
 }
 
 .row-top {
@@ -282,7 +310,7 @@ onMounted(() => void load())
 .row-name {
   min-width: 0;
   color: var(--text);
-  font-size: var(--fs-sm);
+  font-size: var(--fs-body);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -291,29 +319,29 @@ onMounted(() => void load())
 .row-tokens {
   flex: 0 0 auto;
   color: var(--text);
-  font-size: var(--fs-sm);
-  font-weight: 500;
+  font-size: var(--fs-body);
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
 .row-tokens small {
   color: var(--text-3);
-  font-size: 10.5px;
+  font-size: var(--fs-sm);
   font-weight: 400;
 }
 
 .row-track {
-  height: 4px;
-  border-radius: 2px;
-  background: var(--border);
+  height: 6px;
+  border-radius: 999px;
+  background: var(--bg);
   overflow: hidden;
 }
 
 .row-track i {
   display: block;
   height: 100%;
-  border-radius: 2px;
+  border-radius: 999px;
   background: var(--chart-1);
   transition: width var(--dur-2) var(--ease);
 }
@@ -330,7 +358,7 @@ onMounted(() => void load())
   margin: 0;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
+  column-gap: 28px;
 }
 
 .record-item {
@@ -338,10 +366,8 @@ onMounted(() => void load())
   align-items: baseline;
   justify-content: space-between;
   gap: var(--space-2);
-  padding: 8px 10px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-btn);
-  background: var(--surface);
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
 }
 
 .record-item dt {
@@ -357,35 +383,46 @@ onMounted(() => void load())
   margin: 0;
   flex: 0 0 auto;
   color: var(--text);
-  font-size: var(--fs-sm);
-  font-weight: 500;
+  font-size: 15px;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 
 .tips {
+  list-style: none;
   margin: 0;
-  padding-left: 16px;
+  padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  color: var(--text-3);
-  font-size: var(--fs-xs);
-  line-height: 1.6;
+  gap: 8px;
+}
+
+.tips li {
+  position: relative;
+  padding-left: 14px;
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+  line-height: 1.7;
+}
+
+.tips li::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 8px;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--border-strong);
 }
 
 .tips code {
+  padding: 1px 6px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--bg);
+  color: var(--text);
   font-family: var(--font-mono);
-  font-size: 10.5px;
-}
-
-@media (max-width: 420px) {
-  .summary-grid,
-  .record-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .storage-head {
-    flex-direction: column;
-  }
+  font-size: var(--fs-sm);
 }
 </style>

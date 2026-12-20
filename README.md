@@ -24,17 +24,17 @@
 | <img src="docs/screenshots/resume-report.png" width="100%" alt="改动前：简历分析报告" /> | <img src="docs/screenshots/after-resume-report.png" width="100%" alt="改动后：简历分析报告" /> |
 | 暖纸白 + 墨蓝按钮 + 系统字体，信息平铺在同质白卡中；总分 32px 黑体 | 档案封面评分（80px 宋体总分 + 五维评分条）+ 墨黑主按钮 + 朱砂点睛 + 自托管思源宋体 / 黑体 |
 
-### 改动后截图：报告细节与简历中心
+### 改动后截图：报告细节、简历中心与设置
 
 | 报告下半部：批注与改稿纸 | 暗色主题 |
 |:---:|:---:|
 | <img src="docs/screenshots/after-resume-report-detail.png" width="100%" alt="改动后：报告下半部批注与改稿纸" /> | <img src="docs/screenshots/after-resume-report-dark.png" width="100%" alt="改动后：暗色分析报告" /> |
 | 优势 / 短板左右批注栏、原句→改写「改稿纸」、无卡岗位方向索引 | 炭黑纸桌 + 暖纸反相主按钮 + 朱砂 / 松绿 / 琥珀评分条 |
 
-| 简历中心（改动后） |
-|:---:|
-| <img src="docs/screenshots/after-resume-list.png" width="100%" alt="改动后：简历中心" /> |
-| 纸张列表 + 宋体分数 + 语义化上传入口；列头、元信息与操作区统一为新版纸墨层级 |
+| 简历中心 | 设置 · 数据与本地存储 |
+|:---:|:---:|
+| <img src="docs/screenshots/after-resume-list.png" width="100%" alt="改动后：简历中心" /> | <img src="docs/screenshots/after-settings-storage.png" width="100%" alt="改动后：设置 · 数据与本地存储" /> |
+| 纸张列表 + 宋体分数 + 语义化上传入口；列头、元信息与操作区统一为新版纸墨层级 | 纸墨 2.0 共享按钮 / 宋体汇总数字 / 墨线分区与最小 13px 字号；560px 抽屉内只读查看磁盘占用与 14 类记录 |
 
 > 以上改动后截图使用虚构示例数据（张三 / 李四 / 王五），不包含本机真实简历信息。
 
