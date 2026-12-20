@@ -1,14 +1,14 @@
 <script setup lang="ts">
 /**
- * 应用外壳（§6.10 v1.15）：侧栏按「档案 / 复盘 / 决策 / 助手 / 练习」分组，48px 面包屑顶栏；
- * 模型配置/主题收进左下角齿轮的右侧抽屉；模型对话保留为一级入口并缓存页面，切走再切回不中断生成。
+ * 应用外壳（纸墨 2.0 · 编辑台）：桌面侧栏按「档案 / 复盘 / 决策 / 助手 / 练习」分组，
+ * 暖纸桌面 + 纸张式内容面 + 朱砂只标当前入口；模型对话保留缓存，切走再切回不中断生成。
  */
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 import SettingsDrawer from '@/components/settings/SettingsDrawer.vue'
 import { openSettings, settingsOpen } from '@/composables/useSettings'
 
-/** 图标统一 24 视窗、1.6 描边，保持线性克制。 */
+/** 图标统一 24 视窗、1.7 描边，保持线性克制。 */
 const groups = [
   {
     label: '档案',
@@ -97,14 +97,14 @@ function isActive(to: string): boolean {
   <div class="layout">
     <aside class="sidebar">
       <div class="brand">
-        <span class="brand-mark">面</span>
+        <span class="brand-mark" aria-hidden="true">面</span>
         <span class="brand-text">
           <strong>面后</strong>
           <small>AfterRound</small>
         </span>
       </div>
 
-      <nav class="nav">
+      <nav class="nav" aria-label="主导航">
         <div v-for="group in groups" :key="group.label" class="nav-group">
           <p class="nav-label">{{ group.label }}</p>
           <RouterLink
@@ -116,11 +116,11 @@ function isActive(to: string): boolean {
           >
             <svg
               viewBox="0 0 24 24"
-              width="15"
-              height="15"
+              width="18"
+              height="18"
               fill="none"
               stroke="currentColor"
-              stroke-width="1.6"
+              stroke-width="1.7"
               stroke-linecap="round"
               stroke-linejoin="round"
               aria-hidden="true"
@@ -140,11 +140,11 @@ function isActive(to: string): boolean {
         >
           <svg
             viewBox="0 0 24 24"
-            width="15"
-            height="15"
+            width="18"
+            height="18"
             fill="none"
             stroke="currentColor"
-            stroke-width="1.6"
+            stroke-width="1.7"
             stroke-linecap="round"
             stroke-linejoin="round"
             aria-hidden="true"
@@ -153,14 +153,14 @@ function isActive(to: string): boolean {
           </svg>
           <span>{{ toolItem.label }}</span>
         </RouterLink>
-        <button type="button" class="settings-btn" @click="openSettings('model')">
+        <button type="button" class="nav-item settings-btn" @click="openSettings('model')">
           <svg
             viewBox="0 0 24 24"
-            width="15"
-            height="15"
+            width="18"
+            height="18"
             fill="none"
             stroke="currentColor"
-            stroke-width="1.6"
+            stroke-width="1.7"
             stroke-linecap="round"
             stroke-linejoin="round"
             aria-hidden="true"
@@ -170,11 +170,12 @@ function isActive(to: string): boolean {
               d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.09a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.09a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"
             />
           </svg>
-          设置
+          <span>设置</span>
         </button>
         <div class="sidebar-foot">
-          <span class="dot" />
-          v1.1.0 · 个人自用版
+          <span>v1.1.0</span>
+          <span class="foot-sep" aria-hidden="true">·</span>
+          <span>个人自用版</span>
         </div>
       </div>
     </aside>
@@ -207,62 +208,71 @@ function isActive(to: string): boolean {
 .layout {
   display: flex;
   height: 100%;
+  background: var(--bg);
 }
 
-/* ---------- 侧栏 ---------- */
+/* ---------- 侧栏：与桌面同纸色，只用墨线分隔 ---------- */
 .sidebar {
   width: var(--nav-width);
   flex: 0 0 var(--nav-width);
   display: flex;
   flex-direction: column;
-  background: var(--surface);
+  padding: 28px 16px 20px;
+  background: var(--bg);
   border-right: 1px solid var(--border);
-  padding: var(--space-5) var(--space-3) var(--space-4);
 }
 
 .brand {
   display: flex;
   align-items: center;
-  gap: var(--space-3);
-  padding: 0 var(--space-2) var(--space-5);
+  gap: 12px;
+  padding: 0 8px 28px;
 }
 
 .brand-mark {
-  width: 30px;
-  height: 30px;
-  flex: 0 0 30px;
+  width: 36px;
+  height: 36px;
+  flex: 0 0 36px;
   display: grid;
   place-items: center;
-  border-radius: 7px;
-  background: var(--primary-solid);
-  color: var(--on-primary);
-  font-size: 15px;
-  font-weight: 600;
+  border-radius: 8px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-family: var(--font-serif);
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1;
+  box-shadow: var(--shadow-rest);
 }
 
 .brand-text {
   display: flex;
   flex-direction: column;
-  line-height: 1.2;
+  gap: 2px;
+  line-height: 1;
 }
 
 .brand-text strong {
-  font-size: 15px;
-  font-weight: 600;
-  letter-spacing: 0.02em;
+  color: var(--text);
+  font-family: var(--font-serif);
+  font-size: 21px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  line-height: 1.1;
 }
 
 .brand-text small {
   color: var(--text-3);
-  font-size: 10.5px;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  line-height: 1.25;
 }
 
 .nav {
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
+  gap: 24px;
 }
 
 .nav-group {
@@ -272,12 +282,12 @@ function isActive(to: string): boolean {
 }
 
 .nav-label {
-  margin: 0 0 4px;
-  padding: 0 10px;
+  margin: 0 0 6px;
+  padding: 0 12px;
   color: var(--text-3);
-  font-size: 11.5px;
+  font-size: var(--fs-sm);
   font-weight: 500;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.02em;
 }
 
 .nav-item {
@@ -285,16 +295,23 @@ function isActive(to: string): boolean {
   display: flex;
   align-items: center;
   gap: 10px;
-  height: 34px;
-  padding: 0 10px;
+  width: 100%;
+  height: 38px;
+  padding: 0 12px;
+  border: none;
   border-radius: var(--radius-btn);
+  background: transparent;
   color: var(--text-2);
-  font-size: 13px;
-  transition: background var(--dur-1) var(--ease), color var(--dur-1) var(--ease);
+  font-family: var(--font-sans);
+  font-size: var(--fs-body);
+  font-weight: 400;
+  text-align: left;
+  transition: background var(--dur-1) var(--ease), color var(--dur-1) var(--ease),
+    box-shadow var(--dur-1) var(--ease);
 }
 
 .nav-item svg {
-  flex: 0 0 15px;
+  flex: 0 0 18px;
   color: var(--text-3);
   transition: color var(--dur-1) var(--ease);
 }
@@ -309,74 +326,53 @@ function isActive(to: string): boolean {
 }
 
 .nav-item.active {
-  background: var(--primary-soft);
-  color: var(--primary);
-  font-weight: 500;
+  background: var(--surface);
+  color: var(--text);
+  font-weight: 600;
+  box-shadow: var(--shadow-rest), inset 0 0 0 1px var(--border);
 }
 
 .nav-item.active svg {
-  color: var(--primary);
+  color: var(--text);
 }
 
-/* 当前页：左侧墨线，与侧栏边缘对齐 */
+/* 当前页：朱砂短线贴着侧栏左缘，作为唯一精神重音 */
 .nav-item.active::before {
   content: '';
   position: absolute;
-  left: calc(var(--space-3) * -1);
-  top: 7px;
-  bottom: 7px;
+  left: calc(var(--space-4) * -1);
+  top: 10px;
+  bottom: 10px;
   width: 2px;
   border-radius: 0 2px 2px 0;
-  background: var(--primary);
+  background: var(--accent);
 }
 
 .sidebar-bottom {
   margin-top: auto;
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
-  padding-top: var(--space-3);
+  gap: 4px;
+  padding-top: 16px;
   border-top: 1px solid var(--border);
 }
 
 .settings-btn {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  height: 34px;
-  padding: 0 10px;
-  border: none;
-  border-radius: var(--radius-btn);
-  background: none;
-  color: var(--text-2);
-  font-size: 13px;
-  text-align: left;
-  transition: background var(--dur-1) var(--ease), color var(--dur-1) var(--ease);
-}
-
-.settings-btn svg {
-  color: var(--text-3);
-}
-
-.settings-btn:hover {
-  background: var(--surface-muted);
-  color: var(--text);
+  cursor: pointer;
 }
 
 .sidebar-foot {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
-  padding: 0 10px;
+  gap: 6px;
+  padding: 10px 12px 0;
   color: var(--text-3);
-  font-size: var(--fs-xs);
+  font-size: var(--fs-sm);
+  font-variant-numeric: tabular-nums;
 }
 
-.dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--success);
+.foot-sep {
+  color: var(--border-strong);
 }
 
 /* ---------- 主区 ---------- */
@@ -388,39 +384,39 @@ function isActive(to: string): boolean {
 }
 
 .topbar {
-  height: 48px;
-  flex: 0 0 48px;
+  height: 56px;
+  flex: 0 0 56px;
   display: flex;
   align-items: center;
-  padding: 0 var(--space-6);
+  padding: 0 40px;
   max-width: var(--measure);
   width: 100%;
   margin: 0 auto;
 }
 
 .topbar.wide {
-  max-width: 1440px;
+  max-width: var(--measure-wide);
 }
 
 .crumb {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
+  gap: 8px;
   font-size: var(--fs-sm);
 }
 
 .crumb-group {
   color: var(--text-3);
-  font-size: var(--fs-xs);
-  letter-spacing: 0.08em;
+  font-size: var(--fs-sm);
 }
 
 .crumb-sep {
-  color: var(--text-3);
+  color: var(--border-strong);
 }
 
 .crumb-current {
-  color: var(--text-3);
+  color: var(--text-2);
+  font-weight: 500;
 }
 
 .content {
@@ -429,14 +425,24 @@ function isActive(to: string): boolean {
   max-width: var(--measure);
   margin: 0 auto;
   overflow-y: auto;
-  padding: 0 var(--space-6) var(--space-6);
+  padding: 8px 40px 48px;
 }
 
 .content.wide {
-  max-width: 1440px;
+  max-width: var(--measure-wide);
+}
+
+.content::-webkit-scrollbar {
+  width: 10px;
+}
+
+.content::-webkit-scrollbar-thumb {
+  border: 3px solid var(--bg);
+  border-radius: 999px;
+  background: var(--border-strong);
 }
 
 .page-title {
-  margin: 0 0 var(--space-5);
+  margin: 0 0 28px;
 }
 </style>

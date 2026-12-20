@@ -1,6 +1,7 @@
 <script setup lang="ts">
 /**
- * 分析报告页（视觉样板）：轮询状态、五维横向条形、优势短板、优化建议、岗位方向。
+ * 分析报告页（纸墨 2.0 · 编辑台旗舰样板）：轮询状态、档案封面评分、批注式优劣势与改稿对照。
+ * 页面自带返回入口与衬线标题，不再渲染 App 外壳的重复页标题。
  */
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -162,38 +163,63 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="page">
-    <header class="page-head">
+  <div class="page report-page">
+    <header class="report-head">
       <div class="head-main">
-        <RouterLink to="/resumes" class="back">← 简历中心</RouterLink>
+        <RouterLink to="/resumes" class="back">
+          <svg
+            viewBox="0 0 24 24"
+            width="14"
+            height="14"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M15 18l-6-6 6-6" />
+          </svg>
+          <span>简历中心</span>
+        </RouterLink>
         <div class="title-row">
           <h1>{{ resume?.fileName || '粘贴文本简历' }}</h1>
           <span class="status" :class="statusTone">{{ statusText }}</span>
         </div>
         <p class="meta">
           上传于 {{ formatDateTime(resume?.createdAt) }}
-          <span v-if="resume?.fileType" class="meta-sep">·</span>
-          <span v-if="resume?.fileType">{{ resume.fileType }}</span>
-          <span v-if="resume?.fileSize" class="meta-sep">·</span>
-          <span v-if="resume?.fileSize" class="numeric">{{ (resume.fileSize / 1024).toFixed(0) }} KB</span>
+          <template v-if="resume?.fileType"> · {{ resume.fileType }}</template>
+          <template v-if="resume?.fileSize">
+            · <span class="numeric">{{ (resume.fileSize / 1024).toFixed(0) }} KB</span>
+          </template>
         </p>
       </div>
       <div class="head-actions">
-        <button type="button" class="btn ghost" @click="router.push('/resumes')">返回列表</button>
         <button type="button" class="btn primary" :disabled="busy || running" @click="reanalyze">
           {{ actionText }}
         </button>
       </div>
     </header>
 
-    <div v-if="error" class="error-banner">
+    <div v-if="error" class="banner danger">
       <span>{{ error }}</span>
       <button v-if="modelSetupHint" type="button" class="link" @click="openModelSettings">打开模型设置</button>
     </div>
 
-    <section v-if="loading" class="skeleton">
-      <div class="skeleton-card" />
-      <div class="skeleton-card short" />
+    <section v-if="loading" class="report-skeleton" aria-label="正在加载分析报告">
+      <div class="sk-cover">
+        <div class="sk sk-score" />
+        <div class="sk-dims">
+          <div v-for="n in 5" :key="n" class="sk sk-line" />
+        </div>
+      </div>
+      <div class="sk-band">
+        <div v-for="n in 5" :key="n" class="sk sk-cell" />
+      </div>
+      <div class="sk-columns">
+        <div class="sk sk-panel" />
+        <div class="sk sk-panel" />
+      </div>
     </section>
 
     <EmptyState
@@ -204,15 +230,16 @@ onBeforeUnmount(() => {
       @action="router.push('/resumes')"
     />
 
-    <section v-else-if="running" class="state-card">
-      <span class="pulse" />
+    <section v-else-if="running" class="state-panel running" aria-live="polite">
+      <span class="pulse" aria-hidden="true" />
       <div>
         <h3>正在分析这份简历</h3>
         <p>通常需要十几秒，本页会自动刷新，无需手动操作。</p>
       </div>
+      <span class="state-progress" aria-hidden="true" />
     </section>
 
-    <section v-else-if="status === 'FAILED'" class="state-card failed">
+    <section v-else-if="status === 'FAILED'" class="state-panel failed">
       <div>
         <h3>分析失败</h3>
         <p>{{ analysis?.error || resume?.analyzeError || '未知原因' }}</p>
@@ -243,101 +270,135 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-.page {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-5);
+.report-page {
+  gap: 32px;
 }
 
-.page-head {
+.report-head {
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
-  gap: var(--space-4);
+  gap: 24px;
+}
+
+.head-main {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
 }
 
 .back {
-  font-size: 12.5px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   color: var(--text-3);
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  transition: color var(--dur-1) var(--ease);
 }
 
 .back:hover {
-  color: var(--primary);
+  color: var(--text);
+}
+
+.back svg {
+  transition: transform var(--dur-1) var(--ease);
+}
+
+.back:hover svg {
+  transform: translateX(-2px);
 }
 
 .title-row {
   display: flex;
   align-items: center;
-  gap: var(--space-3);
-  margin-top: var(--space-2);
+  flex-wrap: wrap;
+  gap: 8px 14px;
 }
 
-.meta {
-  margin: var(--space-1) 0 0;
-  font-size: 12.5px;
-  color: var(--text-3);
-}
-
-.meta-sep {
-  margin: 0 6px;
+.title-row h1 {
+  margin: 0;
+  max-width: 820px;
+  overflow-wrap: anywhere;
 }
 
 .head-actions {
   display: flex;
   gap: var(--space-2);
   flex: 0 0 auto;
+  padding-top: 24px;
 }
 
-.state-card {
+/* ---------- 运行 / 失败状态 ---------- */
+.state-panel {
+  position: relative;
   display: flex;
   align-items: flex-start;
+  justify-content: space-between;
   gap: var(--space-4);
-  padding: var(--space-5);
+  padding: 28px 32px;
   background: var(--surface);
   border: 1px solid var(--border);
-  border-left: 3px solid var(--primary);
   border-radius: var(--radius-card);
+  box-shadow: var(--shadow-rest);
+  overflow: hidden;
 }
 
-.state-card h3 {
-  font-size: 14px;
-  margin-bottom: var(--space-1);
+.state-panel h3 {
+  margin-bottom: 6px;
+  font-size: var(--fs-h2);
+  font-weight: 600;
 }
 
-.state-card p {
+.state-panel p {
   margin: 0;
-  font-size: 13px;
   color: var(--text-2);
+  font-size: var(--fs-body);
+  line-height: 1.7;
 }
 
-.state-card.failed {
-  border-left-color: var(--danger);
-  justify-content: space-between;
+.state-panel.failed {
+  border-left: 3px solid var(--danger);
 }
 
-.state-card.failed h3 {
+.state-panel.failed h3 {
   color: var(--danger);
 }
 
 .retry-hint {
-  margin-top: var(--space-1) !important;
+  margin-top: 4px !important;
   color: var(--text-3) !important;
+  font-size: var(--fs-sm) !important;
 }
 
 .failed-actions {
   display: flex;
   gap: var(--space-2);
   flex-wrap: wrap;
+  flex: 0 0 auto;
 }
 
 .pulse {
-  width: 10px;
-  height: 10px;
-  margin-top: 5px;
-  flex: 0 0 10px;
+  width: 9px;
+  height: 9px;
+  margin-top: 7px;
+  flex: 0 0 9px;
   border-radius: 50%;
-  background: var(--primary);
-  animation: pulse 1.4s ease-in-out infinite;
+  background: var(--accent);
+  animation: pulse 1.6s var(--ease) infinite;
+}
+
+.state-progress {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 32%;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--accent);
+  animation: progress-slide 1.4s var(--ease) infinite;
 }
 
 @keyframes pulse {
@@ -350,23 +411,88 @@ onBeforeUnmount(() => {
   }
 }
 
-.skeleton {
+@keyframes progress-slide {
+  from {
+    transform: translateX(-110%);
+  }
+  to {
+    transform: translateX(420%);
+  }
+}
+
+/* ---------- 骨架：贴合报告版式 ---------- */
+.report-skeleton {
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
+  gap: 32px;
 }
 
-.skeleton-row.tall {
-  height: 160px;
+.sk {
+  border-radius: 10px;
+  background: linear-gradient(
+    90deg,
+    var(--surface-muted) 25%,
+    var(--surface) 37%,
+    var(--surface-muted) 63%
+  );
+  background-size: 400% 100%;
+  animation: sk-shimmer 1.6s linear infinite;
 }
 
-@media (max-width: 720px) {
-  .page-head {
-    flex-direction: column;
+.sk-cover {
+  display: grid;
+  grid-template-columns: 248px minmax(0, 1fr);
+  gap: 40px;
+  padding: 36px 40px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+}
+
+.sk-score {
+  height: 148px;
+}
+
+.sk-dims {
+  display: grid;
+  align-content: center;
+  gap: 18px;
+}
+
+.sk-line {
+  height: 30px;
+}
+
+.sk-band {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 24px;
+  padding: 22px 0;
+  border-top: 1px solid var(--border-strong);
+  border-bottom: 1px solid var(--border-strong);
+}
+
+.sk-cell {
+  height: 42px;
+}
+
+.sk-columns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 40px;
+}
+
+.sk-panel {
+  height: 220px;
+  border-radius: var(--radius-card);
+}
+
+@keyframes sk-shimmer {
+  from {
+    background-position: 100% 0;
   }
-
-  .head-actions {
-    width: 100%;
+  to {
+    background-position: 0 0;
   }
 }
 </style>

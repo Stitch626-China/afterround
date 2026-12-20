@@ -228,8 +228,10 @@ onBeforeUnmount(() => {
       </div>
     </header>
 
-    <!-- 上传区：拖拽 / 点击 -->
-    <section
+    <!-- 上传区：拖拽 / 点击；使用 button 支持键盘触发 -->
+    <input ref="fileInput" type="file" accept=".pdf,.docx,.doc,.txt" hidden @change="onPick" />
+    <button
+      type="button"
       class="dropzone"
       :class="{ dragging }"
       @click="fileInput?.click()"
@@ -237,29 +239,28 @@ onBeforeUnmount(() => {
       @dragleave.prevent="dragging = false"
       @drop.prevent="onDrop"
     >
-      <input ref="fileInput" type="file" accept=".pdf,.docx,.doc,.txt" hidden @change="onPick" />
       <svg
         class="drop-icon"
         viewBox="0 0 24 24"
-        width="20"
-        height="20"
+        width="24"
+        height="24"
         fill="none"
         stroke="currentColor"
-        stroke-width="1.6"
+        stroke-width="1.7"
         stroke-linecap="round"
         stroke-linejoin="round"
         aria-hidden="true"
       >
         <path d="M12 16V4M7 9l5-5 5 5M4 20h16" />
       </svg>
-      <p class="drop-title"><strong>拖入简历文件</strong>，或点击选择</p>
-      <p class="drop-hint">PDF / DOCX / DOC / TXT · 单文件不超过 5MB</p>
-      <p v-if="uploading" class="drop-busy">上传中…</p>
-    </section>
+      <span class="drop-title"><strong>拖入简历文件</strong>，或点击选择</span>
+      <span class="drop-hint">PDF / DOCX / DOC / TXT · 单文件不超过 5MB</span>
+      <span v-if="uploading" class="drop-busy">上传中…</span>
+    </button>
 
     <!-- 粘贴文本 -->
     <section v-if="pasteOpen" class="paste">
-      <textarea v-model="pasteText" rows="6" placeholder="把简历纯文本粘贴到这里…" />
+      <textarea v-model="pasteText" class="textarea" rows="6" placeholder="把简历纯文本粘贴到这里…" />
       <div class="paste-actions">
         <button type="button" class="btn primary" :disabled="uploading" @click="uploadPaste">上传并分析</button>
         <button type="button" class="btn ghost" @click="pasteOpen = false; pasteText = ''">取消</button>
@@ -288,43 +289,50 @@ onBeforeUnmount(() => {
       @action="fileInput?.click()"
     />
 
-    <ul v-else class="list">
-      <li
-        v-for="item in items"
-        :key="item.id"
-        class="row"
-        @click="openReport(item)"
-      >
-        <div class="row-main">
-          <strong class="row-title">{{ item.fileName || '粘贴文本简历' }}</strong>
-          <p class="row-meta">{{ meta(item) }}</p>
-        </div>
+    <section v-else class="resume-sheet" aria-label="简历列表">
+      <div class="list-head" aria-hidden="true">
+        <span>简历</span>
+        <span>状态</span>
+        <span class="head-score">评分</span>
+        <span class="head-actions-cell">操作</span>
+      </div>
+      <ul class="list">
+        <li v-for="item in items" :key="item.id" class="row">
+          <div class="row-main">
+            <RouterLink :to="`/resumes/${item.id}/report`" class="row-title">
+              {{ item.fileName || '粘贴文本简历' }}
+            </RouterLink>
+            <p class="row-meta">{{ meta(item) }}</p>
+          </div>
 
-        <span class="status" :class="STATUS_TONE[item.analyzeStatus]">
-          {{ STATUS_TEXT[item.analyzeStatus] ?? item.analyzeStatus }}
-        </span>
+          <span class="status" :class="STATUS_TONE[item.analyzeStatus]">
+            {{ STATUS_TEXT[item.analyzeStatus] ?? item.analyzeStatus }}
+          </span>
 
-        <span v-if="item.overallScore != null" class="score numeric">{{ item.overallScore }}</span>
-        <span v-else class="score placeholder">—</span>
+          <span class="score-wrap">
+            <span v-if="item.overallScore != null" class="score numeric">{{ item.overallScore }}</span>
+            <span v-else class="score placeholder">—</span>
+          </span>
 
-        <div class="row-actions" @click.stop>
-          <template v-if="deletingId === item.id">
-            <button type="button" class="link danger" @click="remove(item)">确认删除</button>
-            <button type="button" class="link" @click="deletingId = null">取消</button>
-          </template>
-          <template v-else>
-            <button v-if="item.analyzeStatus === 'FAILED'" type="button" class="link" @click="retry(item)">
-              重试
-            </button>
-            <button v-else-if="item.analyzeStatus === 'PENDING'" type="button" class="link" @click="retry(item)">
-              手动触发分析
-            </button>
-            <button type="button" class="link" @click="openReport(item)">查看报告</button>
-            <button type="button" class="link danger" @click="deletingId = item.id">删除</button>
-          </template>
-        </div>
-      </li>
-    </ul>
+          <div class="row-actions">
+            <template v-if="deletingId === item.id">
+              <button type="button" class="link danger" @click="remove(item)">确认删除</button>
+              <button type="button" class="link" @click="deletingId = null">取消</button>
+            </template>
+            <template v-else>
+              <button v-if="item.analyzeStatus === 'FAILED'" type="button" class="link" @click="retry(item)">
+                重试
+              </button>
+              <button v-else-if="item.analyzeStatus === 'PENDING'" type="button" class="link" @click="retry(item)">
+                手动触发分析
+              </button>
+              <button type="button" class="link" @click="openReport(item)">查看报告</button>
+              <button type="button" class="link danger" @click="deletingId = item.id">删除</button>
+            </template>
+          </div>
+        </li>
+      </ul>
+    </section>
 
     <footer v-if="total > size" class="pager">
       <span>共 {{ total }} 份 · 第 {{ page }} / {{ pages }} 页</span>
@@ -338,15 +346,13 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .page {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-5);
+  gap: 32px;
 }
 
 .head-main {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
 }
 
 .head-actions {
@@ -362,78 +368,75 @@ onBeforeUnmount(() => {
 }
 
 .dropzone {
-  padding: 28px var(--space-6);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  padding: 36px 32px;
   border: 1px dashed var(--border-strong);
-  border-radius: var(--radius-card);
+  border-radius: 16px;
   background: var(--surface);
-  cursor: pointer;
+  color: inherit;
+  font-family: inherit;
   text-align: center;
-  transition: border-color var(--dur-1) var(--ease), background var(--dur-1) var(--ease);
+  cursor: pointer;
+  box-shadow: var(--shadow-rest);
+  transition: border-color var(--dur-1) var(--ease), background var(--dur-1) var(--ease),
+    box-shadow var(--dur-1) var(--ease);
 }
 
 .dropzone:hover,
 .dropzone.dragging {
   border-color: var(--primary);
-  background: var(--primary-soft);
+  background: var(--surface);
+  box-shadow: var(--shadow-hover);
 }
 
 .drop-icon {
+  margin-bottom: 10px;
   color: var(--text-3);
-  margin-bottom: var(--space-2);
+  transition: color var(--dur-1) var(--ease), transform var(--dur-1) var(--ease);
 }
 
 .dropzone:hover .drop-icon,
 .dropzone.dragging .drop-icon {
   color: var(--primary);
+  transform: translateY(-2px);
 }
 
 .drop-title {
-  margin: 0;
   color: var(--text-2);
+  font-size: 15px;
+  line-height: 1.6;
 }
 
 .drop-title strong {
   color: var(--text);
+  font-weight: 600;
 }
 
 .drop-hint {
-  margin: var(--space-1) 0 0;
-  font-size: 12px;
+  margin-top: 4px;
   color: var(--text-3);
+  font-size: var(--fs-sm);
 }
 
 .drop-busy {
-  margin: var(--space-2) 0 0;
-  font-size: var(--fs-sm);
+  margin-top: 10px;
   color: var(--primary);
+  font-size: var(--fs-sm);
+  font-weight: 500;
 }
 
 .paste {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
-  padding: var(--space-5);
+  gap: var(--space-4);
+  padding: 24px;
   border: 1px solid var(--border);
   border-radius: var(--radius-card);
   background: var(--surface);
-}
-
-.paste textarea {
-  width: 100%;
-  resize: vertical;
-  padding: var(--space-3);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-btn);
-  background: var(--surface);
-  color: var(--text);
-  font-family: var(--font-sans);
-  font-size: 13px;
-}
-
-.paste textarea:focus-visible {
-  outline: 1px solid var(--primary);
-  outline-offset: 0;
-  box-shadow: 0 0 0 3px var(--primary-soft);
+  box-shadow: var(--shadow-rest);
 }
 
 .paste-actions {
@@ -441,26 +444,46 @@ onBeforeUnmount(() => {
   gap: var(--space-2);
 }
 
+.resume-sheet {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-rest);
+  overflow: hidden;
+}
+
+.list-head,
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 84px 72px 196px;
+  align-items: center;
+  gap: var(--space-4);
+  padding: 0 24px;
+}
+
+.list-head {
+  height: 42px;
+  border-bottom: 1px solid var(--border-strong);
+  color: var(--text-3);
+  font-size: var(--fs-sm);
+  font-weight: 500;
+}
+
+.head-score,
+.head-actions-cell {
+  text-align: right;
+}
+
 .list {
   list-style: none;
   margin: 0;
   padding: 0;
-  display: flex;
-  flex-direction: column;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-card);
-  overflow: hidden;
 }
 
 .row {
-  display: grid;
-  grid-template-columns: 1fr auto 56px auto;
-  align-items: center;
-  gap: var(--space-4);
-  padding: 12px 20px;
+  padding-top: 16px;
+  padding-bottom: 16px;
   border-bottom: 1px solid var(--border);
-  cursor: pointer;
   transition: background var(--dur-1) var(--ease);
 }
 
@@ -472,27 +495,48 @@ onBeforeUnmount(() => {
   background: var(--surface-muted);
 }
 
+.row-main {
+  min-width: 0;
+}
+
 .row-title {
-  font-size: 13.5px;
+  display: inline-block;
+  max-width: 100%;
+  color: var(--text);
+  font-size: 15px;
   font-weight: 500;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  transition: color var(--dur-1) var(--ease);
+}
+
+.row-title:hover {
+  color: var(--primary);
 }
 
 .row-meta {
-  margin: 2px 0 0;
-  font-size: 12px;
+  margin: 4px 0 0;
   color: var(--text-3);
+  font-size: var(--fs-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.score-wrap {
+  text-align: right;
 }
 
 .score {
-  text-align: right;
-  font-size: 18px;
+  font-family: var(--font-serif);
+  font-size: 28px;
   font-weight: 600;
-  letter-spacing: -0.01em;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  color: var(--text);
 }
 
 .score.placeholder {
   color: var(--text-3);
-  font-weight: 400;
+  font-weight: 500;
 }
 
 .row-actions {
@@ -505,22 +549,5 @@ onBeforeUnmount(() => {
 .pager-actions {
   display: flex;
   gap: var(--space-2);
-}
-
-@media (max-width: 720px) {
-  .page-head {
-    flex-direction: column;
-  }
-
-  .row {
-    grid-template-columns: 1fr auto;
-  }
-
-  .score,
-  .row-actions {
-    grid-column: 1 / -1;
-    justify-content: flex-start;
-    text-align: left;
-  }
 }
 </style>

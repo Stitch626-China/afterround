@@ -654,7 +654,7 @@ onBeforeUnmount(() => {
   display: grid;
   grid-template-columns: 240px 1fr;
   gap: var(--space-4);
-  height: calc(100vh - 48px - var(--space-6));
+  height: calc(100vh - 56px - 8px - 48px);
   min-height: 460px;
 }
 

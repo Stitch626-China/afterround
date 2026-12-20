@@ -1,9 +1,10 @@
 <script setup lang="ts">
 /**
- * 分析报告内容（纯展示）：供真实报告页与开发预览共用。
+ * 分析报告内容（纸墨 2.0 · 编辑台样板）：
+ * 档案封面评分 → 无卡信息带 → 批注式优劣势 → 改稿式优化对照 → 方向索引。
  * 传入 salaryEditable 时可在基本信息区修改薪资，用户值优先于 LLM 提取值。
  */
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import type { ResumeAnalysisReport } from '@/api/resumes'
 import ScoreBar from './ScoreBar.vue'
 
@@ -20,6 +21,25 @@ const emit = defineEmits<{
 const editingSalary = ref(false)
 const currentInput = ref<number | string | null>(null)
 const expectedInput = ref<number | string | null>(null)
+
+/** 从现有五维分数中提炼事实性的阅读线索，不引入额外模型判断。 */
+const dimensionHighlights = computed(() => {
+  const dimensions = props.report.dimensions ?? []
+  if (!dimensions.length) return []
+  const sorted = [...dimensions].sort((a, b) => b.score - a.score)
+  const best = sorted[0]
+  const weakest = sorted[sorted.length - 1]
+  const rows = [{ label: '最高', name: best.label, score: best.score }]
+  if (dimensions.length > 1) {
+    rows.push({ label: '待补强', name: weakest.label, score: weakest.score })
+  }
+  return rows
+})
+
+const strengthCount = computed(() => props.report.strengths?.length ?? 0)
+const weaknessCount = computed(() => props.report.weaknesses?.length ?? 0)
+const suggestionCount = computed(() => props.report.suggestions?.length ?? 0)
+const directionCount = computed(() => props.report.careerDirections?.length ?? 0)
 
 function years(value?: number | null): string {
   return value == null ? '—' : `${value} 年`
@@ -42,6 +62,10 @@ function beginEditSalary(): void {
   editingSalary.value = true
 }
 
+function cancelSalary(): void {
+  editingSalary.value = false
+}
+
 function submitSalary(): void {
   emit('save-salary', {
     currentMonthlySalary: normalize(currentInput.value),
@@ -59,143 +83,181 @@ watch(() => props.saving, (now, before) => {
 
 <template>
   <div class="report">
-    <!-- 总分 + 五维：总分是整页唯一的主数字 -->
-    <section class="card overview">
-      <div class="overall">
-        <p class="overline">综合评分</p>
-        <div class="overall-score num-hero">{{ report.overallScore }}</div>
-        <small class="overall-note">满分 100 · 五维加权</small>
+    <!-- 档案封面：总分是整页唯一主数字，五维条按顺序展开 -->
+    <section class="cover" aria-label="综合评分概览">
+      <div class="cover-score">
+        <p class="cover-kicker">综合评分</p>
+        <div class="cover-number">
+          <span class="overall-score num-hero">{{ report.overallScore }}</span>
+          <span class="overall-max">/ 100</span>
+        </div>
+        <p class="overall-note">五维加权 · 满分 100</p>
+        <div v-if="dimensionHighlights.length" class="cover-lead">
+          <p v-for="item in dimensionHighlights" :key="item.label" class="cover-lead-row">
+            <span class="cover-lead-label">{{ item.label }}</span>
+            <span class="cover-lead-name">{{ item.name }}</span>
+            <span class="cover-lead-score numeric">{{ item.score }}</span>
+          </p>
+        </div>
       </div>
-      <div class="dimensions">
+      <div class="cover-dims">
         <ScoreBar
-          v-for="dimension in report.dimensions"
+          v-for="(dimension, index) in report.dimensions"
           :key="dimension.key"
           :label="dimension.label"
           :score="dimension.score"
           :weight="dimension.weight"
+          :delay="index * 70"
         />
       </div>
     </section>
 
-    <!-- 基本信息 -->
-    <section v-if="report.basicInfo" class="card basic">
-      <div class="basic-item">
-        <span class="basic-label">姓名</span>
-        <span>{{ report.basicInfo.name || '—' }}</span>
-      </div>
-      <div class="basic-item">
-        <span class="basic-label">工作年限</span>
-        <span class="numeric">{{ years(report.basicInfo.yearsOfExperience) }}</span>
-      </div>
-      <div class="basic-item">
-        <span class="basic-label">技术方向</span>
-        <span>{{ report.basicInfo.techDirection || '—' }}</span>
-      </div>
-      <div class="basic-item">
-        <span class="basic-label">当前月薪</span>
-        <span class="numeric">{{ money(report.basicInfo.currentMonthlySalary) }}</span>
-      </div>
-      <div class="basic-item">
-        <span class="basic-label">期望月薪</span>
-        <span class="numeric">{{ money(report.basicInfo.expectedMonthlySalary) }}</span>
+    <!-- 基本信息：无卡信息带，用上下墨线与页面分隔 -->
+    <section v-if="report.basicInfo" class="meta-band" aria-label="基本信息">
+      <div class="meta-grid">
+        <div class="basic-item">
+          <span class="basic-label">姓名</span>
+          <span class="basic-value">{{ report.basicInfo.name || '—' }}</span>
+        </div>
+        <div class="basic-item">
+          <span class="basic-label">工作年限</span>
+          <span class="basic-value numeric">{{ years(report.basicInfo.yearsOfExperience) }}</span>
+        </div>
+        <div class="basic-item">
+          <span class="basic-label">技术方向</span>
+          <span class="basic-value">{{ report.basicInfo.techDirection || '—' }}</span>
+        </div>
+        <div class="basic-item">
+          <span class="basic-label">当前月薪</span>
+          <span class="basic-value numeric">{{ money(report.basicInfo.currentMonthlySalary) }}</span>
+        </div>
+        <div class="basic-item">
+          <span class="basic-label">期望月薪</span>
+          <span class="basic-value numeric">{{ money(report.basicInfo.expectedMonthlySalary) }}</span>
+        </div>
       </div>
 
-      <div v-if="salaryEditable" class="salary-actions">
+      <div v-if="salaryEditable" class="salary-zone">
         <template v-if="editingSalary">
-          <label class="basic-item">
-            <span class="basic-label">当前月薪（元）</span>
-            <input
-              v-model.number="currentInput"
-              class="salary-input numeric"
-              type="number"
-              min="0"
-              max="1000000"
-              :disabled="saving"
-            />
-          </label>
-          <label class="basic-item">
-            <span class="basic-label">期望月薪（元）</span>
-            <input
-              v-model.number="expectedInput"
-              class="salary-input numeric"
-              type="number"
-              min="0"
-              max="1000000"
-              :disabled="saving"
-            />
-          </label>
-          <button type="button" class="btn primary quiet" :disabled="saving" @click="submitSalary">
-            {{ saving ? '保存中…' : '保存' }}
-          </button>
-          <button type="button" class="btn ghost quiet" :disabled="saving" @click="editingSalary = false">取消</button>
+          <div class="salary-edit">
+            <label class="field salary-field">
+              <span class="field-label">当前月薪（元）</span>
+              <input
+                v-model.number="currentInput"
+                class="input salary-input numeric"
+                type="number"
+                min="0"
+                max="1000000"
+                :disabled="saving"
+              />
+            </label>
+            <label class="field salary-field">
+              <span class="field-label">期望月薪（元）</span>
+              <input
+                v-model.number="expectedInput"
+                class="input salary-input numeric"
+                type="number"
+                min="0"
+                max="1000000"
+                :disabled="saving"
+              />
+            </label>
+            <div class="salary-buttons">
+              <button type="button" class="btn primary quiet" :disabled="saving" @click="submitSalary">
+                {{ saving ? '保存中…' : '保存' }}
+              </button>
+              <button type="button" class="btn ghost quiet" :disabled="saving" @click="cancelSalary">
+                取消
+              </button>
+            </div>
+          </div>
         </template>
-        <button v-else type="button" class="link" @click="beginEditSalary">修改薪资</button>
+        <button v-else type="button" class="link edit-salary" @click="beginEditSalary">修改薪资</button>
       </div>
     </section>
 
-    <!-- 优势 / 短板 -->
-    <div class="columns">
-      <section class="card">
-        <h3 class="card-title">优势</h3>
-        <ul v-if="report.strengths?.length" class="quote-list">
+    <!-- 优势 / 短板：左右批注栏，不再套卡片 -->
+    <div class="evidence-grid">
+      <section class="evidence-col strengths">
+        <header class="section-head">
+          <h3 class="section-title">优势</h3>
+          <span v-if="strengthCount" class="section-meta numeric">{{ strengthCount }} 条</span>
+        </header>
+        <ul v-if="strengthCount" class="quote-list">
           <li v-for="(item, index) in report.strengths" :key="index" class="quote">
             <p class="quote-text">“{{ item.quote }}”</p>
             <p class="quote-comment">{{ item.comment }}</p>
           </li>
         </ul>
-        <p v-else class="muted">暂无</p>
+        <p v-else class="empty-line">暂无</p>
       </section>
 
-      <section class="card">
-        <h3 class="card-title">短板</h3>
-        <ul v-if="report.weaknesses?.length" class="quote-list">
+      <section class="evidence-col weaknesses">
+        <header class="section-head">
+          <h3 class="section-title">短板</h3>
+          <span v-if="weaknessCount" class="section-meta numeric">{{ weaknessCount }} 条</span>
+        </header>
+        <ul v-if="weaknessCount" class="quote-list">
           <li v-for="(item, index) in report.weaknesses" :key="index" class="quote">
             <p class="quote-text">“{{ item.quote }}”</p>
             <p class="quote-comment">{{ item.comment }}</p>
           </li>
         </ul>
-        <p v-else class="muted">暂无</p>
+        <p v-else class="empty-line">暂无</p>
       </section>
     </div>
 
-    <!-- 优化建议 -->
-    <section class="card">
-      <h3 class="card-title">优化建议</h3>
-      <ul v-if="report.suggestions?.length" class="suggestions">
+    <!-- 优化建议：原句与改写并排的改稿纸 -->
+    <section class="sheet suggestions">
+      <header class="section-head sheet-head">
+        <h3 class="section-title">优化建议</h3>
+        <span v-if="suggestionCount" class="section-meta numeric">{{ suggestionCount }} 处可改写</span>
+      </header>
+      <ul v-if="suggestionCount" class="suggestions">
         <li v-for="(item, index) in report.suggestions" :key="index" class="suggestion">
-          <div class="suggestion-row">
-            <span class="suggestion-tag">原句</span>
-            <p class="original">{{ item.original }}</p>
+          <div class="diff-grid">
+            <div class="diff-col">
+              <span class="diff-label">原句</span>
+              <p class="original">{{ item.original }}</p>
+            </div>
+            <div class="diff-col improved-col">
+              <span class="diff-label improved-label">改写</span>
+              <p class="improved">{{ item.improved }}</p>
+            </div>
           </div>
-          <div class="suggestion-row">
-            <span class="suggestion-tag improved-tag">优化</span>
-            <p class="improved">{{ item.improved }}</p>
-          </div>
-          <p v-if="item.reason" class="reason">{{ item.reason }}</p>
+          <p v-if="item.reason" class="reason">
+            <span class="reason-label">为什么</span>
+            <span>{{ item.reason }}</span>
+          </p>
         </li>
       </ul>
-      <p v-else class="muted">暂无</p>
+      <p v-else class="empty-line">暂无</p>
     </section>
 
-    <!-- 岗位方向推荐 -->
-    <section class="card">
-      <h3 class="card-title">岗位方向推荐</h3>
-      <p class="muted">方向推荐在分析时参考岗位库在招行情（岗位名 / 高频技能 / 薪资分布）；手动录入岗位不计入市场统计。</p>
-      <div v-if="report.careerDirections?.length" class="directions">
+    <!-- 岗位方向推荐：无卡索引，细线分栏 -->
+    <section class="directions-section">
+      <header class="section-head">
+        <h3 class="section-title">岗位方向推荐</h3>
+        <span v-if="directionCount" class="section-meta numeric">{{ directionCount }} 个方向</span>
+      </header>
+      <p class="directions-note">
+        方向在分析时参考岗位库在招行情（岗位名、高频技能、薪资分布），手动录入岗位不计入市场统计。
+      </p>
+      <div v-if="directionCount" class="directions">
         <article v-for="(item, index) in report.careerDirections" :key="index" class="direction">
           <h4 class="direction-title">{{ item.direction }}</h4>
           <p class="direction-reason">{{ item.matchReason }}</p>
-          <div v-if="item.skillGaps?.length" class="tag-group">
-            <span class="tag-label">技能差距</span>
-            <span v-for="gap in item.skillGaps" :key="gap" class="tag warning">{{ gap }}</span>
+          <div v-if="item.skillGaps?.length" class="direction-meta">
+            <span class="meta-label">技能差距</span>
+            <span class="meta-values warning-text">{{ item.skillGaps.join(' · ') }}</span>
           </div>
-          <div v-if="item.interviewFocus?.length" class="tag-group">
-            <span class="tag-label">面试重点</span>
-            <span v-for="focus in item.interviewFocus" :key="focus" class="tag primary">{{ focus }}</span>
+          <div v-if="item.interviewFocus?.length" class="direction-meta">
+            <span class="meta-label">面试重点</span>
+            <span class="meta-values">{{ item.interviewFocus.join(' · ') }}</span>
           </div>
         </article>
       </div>
-      <p v-else class="muted">暂无</p>
+      <p v-else class="empty-line">暂无</p>
     </section>
   </div>
 </template>
@@ -204,238 +266,457 @@ watch(() => props.saving, (now, before) => {
 .report {
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
+  gap: 36px;
 }
 
-.card-title {
-  margin-bottom: var(--space-3);
-  font-size: var(--fs-h2);
-  font-weight: 500;
-  color: var(--text);
-}
-
-/* 总分 */
-.overview {
+/* ---------- 封面评分 ---------- */
+.cover {
+  position: relative;
   display: grid;
-  grid-template-columns: 190px 1fr;
-  gap: var(--space-6);
-  align-items: center;
+  grid-template-columns: 248px minmax(0, 1fr);
+  padding: 36px 40px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  box-shadow: var(--shadow-rest);
 }
 
-.overall {
+.cover-score {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding-right: var(--space-5);
+  justify-content: center;
+  gap: 8px;
+  padding-right: 36px;
   border-right: 1px solid var(--border);
+}
+
+.cover-kicker {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+  font-weight: 500;
+}
+
+.cover-kicker::before {
+  content: '';
+  width: 20px;
+  height: 2px;
+  flex: 0 0 20px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+
+.cover-number {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
 }
 
 .overall-score {
   color: var(--text);
 }
 
+.overall-max {
+  color: var(--text-3);
+  font-family: var(--font-serif);
+  font-size: 18px;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+
 .overall-note {
+  margin: 0;
   color: var(--text-3);
   font-size: var(--fs-sm);
 }
 
-.dimensions {
-  display: grid;
-  gap: 14px;
+.cover-lead {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 10px 0 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
 }
 
-/* 基本信息 */
-.basic {
+.cover-lead-row {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0;
+  font-size: var(--fs-sm);
+  line-height: 1.6;
+}
+
+.cover-lead-label {
+  flex: 0 0 44px;
+  color: var(--text-3);
+}
+
+.cover-lead-name {
+  color: var(--text-2);
+}
+
+.cover-lead-score {
+  margin-left: auto;
+  color: var(--text);
+  font-weight: 600;
+}
+
+.cover-dims {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-  gap: var(--space-4) var(--space-5);
+  align-content: center;
+  gap: 18px;
+  padding-left: 40px;
+}
+
+/* ---------- 基本信息带 ---------- */
+.meta-band {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 20px 32px;
+  padding: 22px 0;
+  border-top: 1px solid var(--border-strong);
+  border-bottom: 1px solid var(--border-strong);
+}
+
+.meta-grid {
+  flex: 1 1 720px;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 24px;
 }
 
 .basic-item {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  font-size: 13.5px;
+  gap: 4px;
+  min-width: 0;
 }
 
 .basic-label {
   color: var(--text-3);
-  font-size: var(--fs-overline);
+  font-size: var(--fs-sm);
   font-weight: 500;
-  letter-spacing: 0.06em;
 }
 
-.salary-actions {
-  grid-column: 1 / -1;
+.basic-value {
+  color: var(--text);
+  font-size: var(--fs-body);
+  font-weight: 500;
+  line-height: 1.55;
+}
+
+.salary-zone {
+  margin-left: auto;
+}
+
+.edit-salary {
+  line-height: 36px;
+}
+
+.salary-edit {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-end;
-  justify-content: flex-end;
-  gap: var(--space-2);
+  gap: 12px;
+}
+
+.salary-field {
+  width: 132px;
 }
 
 .salary-input {
-  width: 120px;
-  height: 30px;
-  padding: 0 8px;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-btn);
-  background: var(--surface);
+  width: 132px;
+}
+
+.salary-buttons {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* ---------- 通用区块头 ---------- */
+.section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--border-strong);
+}
+
+.section-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: var(--fs-title-lg);
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
   color: var(--text);
-  font-size: 13px;
 }
 
-.salary-input:focus-visible {
-  outline: 2px solid var(--primary);
-  outline-offset: 1px;
+.section-title::before {
+  content: '';
+  width: 18px;
+  height: 2px;
+  flex: 0 0 18px;
+  border-radius: 2px;
+  background: var(--border-strong);
 }
 
-/* 两栏 */
-.columns {
+.strengths .section-title::before {
+  background: var(--success);
+}
+
+.weaknesses .section-title::before {
+  background: var(--warning);
+}
+
+.suggestions .section-title::before {
+  background: var(--accent);
+}
+
+.directions-section .section-title::before {
+  background: var(--primary);
+}
+
+.section-meta {
+  color: var(--text-3);
+  font-size: var(--fs-sm);
+  white-space: nowrap;
+}
+
+.empty-line {
+  margin: 20px 0 0;
+  color: var(--text-3);
+  font-size: var(--fs-body);
+}
+
+/* ---------- 优势 / 短板 ---------- */
+.evidence-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--space-4);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+
+.evidence-col {
+  min-width: 0;
+  padding: 0 40px;
+}
+
+.evidence-col:first-child {
+  padding-left: 0;
+  border-right: 1px solid var(--border);
+}
+
+.evidence-col:last-child {
+  padding-right: 0;
 }
 
 .quote-list {
   list-style: none;
   margin: 0;
   padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
 }
 
 .quote {
-  padding-left: var(--space-3);
-  border-left: 2px solid var(--border-strong);
+  padding: 22px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.quote:last-child {
+  padding-bottom: 0;
+  border-bottom: none;
 }
 
 .quote-text {
-  margin: 0 0 2px;
-  font-size: 13px;
+  margin: 0;
   color: var(--text);
+  font-family: var(--font-serif);
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 1.75;
+  letter-spacing: -0.005em;
+  text-wrap: pretty;
 }
 
 .quote-comment {
-  margin: 0;
-  font-size: 12.5px;
+  margin: 10px 0 0;
+  padding-left: 14px;
+  border-left: 2px solid var(--border-strong);
   color: var(--text-2);
+  font-size: var(--fs-body);
+  line-height: 1.7;
 }
 
-/* 优化建议 */
+/* ---------- 优化建议：改稿纸 ---------- */
+.sheet {
+  padding: 32px 36px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  box-shadow: var(--shadow-rest);
+}
+
 .suggestions {
   list-style: none;
   margin: 0;
   padding: 0;
+}
+
+.suggestion {
+  padding: 24px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.suggestion:last-child {
+  padding-bottom: 0;
+  border-bottom: none;
+}
+
+.diff-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.35fr);
+  gap: 32px;
+  align-items: start;
+}
+
+.diff-col {
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
+  gap: 8px;
+  min-width: 0;
 }
 
-.suggestion + .suggestion {
-  border-top: 1px solid var(--border);
-  padding-top: var(--space-4);
-}
-
-.suggestion-row {
-  display: flex;
-  gap: var(--space-3);
-  align-items: flex-start;
-}
-
-.suggestion-tag {
-  flex: 0 0 36px;
-  margin-top: 1px;
-  font-size: 11px;
+.diff-label {
   color: var(--text-3);
-  text-align: right;
+  font-size: var(--fs-sm);
+  font-weight: 500;
 }
 
-.improved-tag {
+.improved-col {
+  padding-left: 28px;
+  border-left: 1px solid var(--border);
+}
+
+.improved-label {
   color: var(--success);
 }
 
 .original {
   margin: 0;
-  max-width: var(--measure-read);
-  font-size: 13px;
-  color: var(--text-2);
+  padding-left: 16px;
+  border-left: 2px solid var(--border-strong);
+  color: var(--text-3);
+  font-size: var(--fs-body);
+  line-height: 1.8;
   text-decoration: line-through;
-  text-decoration-color: var(--border-strong);
+  text-decoration-color: var(--text-3);
+  text-decoration-thickness: 1px;
 }
 
 .improved {
   margin: 0;
-  max-width: var(--measure-read);
-  font-size: 13px;
+  padding-left: 16px;
+  border-left: 2px solid var(--success);
   color: var(--text);
+  font-family: var(--font-serif);
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 1.8;
+  text-wrap: pretty;
 }
 
 .reason {
-  margin: var(--space-2) 0 0 48px;
-  max-width: var(--measure-read);
-  font-size: 12.5px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  margin: 14px 0 0;
   color: var(--text-3);
+  font-size: var(--fs-sm);
+  line-height: 1.7;
 }
 
-/* 岗位方向 */
+.reason-label {
+  color: var(--text-2);
+  font-weight: 500;
+}
+
+/* ---------- 岗位方向推荐 ---------- */
+.directions-note {
+  margin: 14px 0 0;
+  max-width: 760px;
+  color: var(--text-3);
+  font-size: var(--fs-sm);
+  line-height: 1.65;
+}
+
 .directions {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-  gap: var(--space-4);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
 .direction {
-  padding-top: var(--space-3);
-  border-top: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  padding: 24px 32px 0;
+  border-left: 1px solid var(--border);
+}
+
+.direction:first-child {
+  padding-left: 0;
+  border-left: none;
+}
+
+.direction:last-child {
+  padding-right: 0;
 }
 
 .direction-title {
-  font-size: 13.5px;
+  margin: 0;
+  color: var(--text);
+  font-family: var(--font-serif);
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: -0.01em;
 }
 
 .direction-reason {
-  margin: var(--space-1) 0 var(--space-3);
-  font-size: 12.5px;
+  margin: 0;
+  color: var(--text-2);
+  font-size: var(--fs-body);
+  line-height: 1.7;
+}
+
+.direction-meta {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  gap: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  font-size: var(--fs-sm);
+  line-height: 1.65;
+}
+
+.meta-label {
+  color: var(--text-3);
+}
+
+.meta-values {
   color: var(--text-2);
 }
 
-.tag-group {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-1);
-  margin-top: var(--space-2);
-}
-
-.tag-label {
-  margin: 0 var(--space-1) 0 0;
-  color: var(--text-3);
-  font-size: var(--fs-overline);
-  font-weight: 500;
-  letter-spacing: 0.06em;
-}
-
-.muted {
-  margin: 0;
-  font-size: 13px;
-  color: var(--text-3);
-}
-
-@media (max-width: 900px) {
-  .overview {
-    grid-template-columns: 1fr;
-  }
-
-  .overall {
-    border-right: none;
-    border-bottom: 1px solid var(--border);
-    padding-right: 0;
-    padding-bottom: var(--space-4);
-  }
-
-  .columns {
-    grid-template-columns: 1fr;
-  }
+.warning-text {
+  color: var(--warning);
 }
 </style>

@@ -13,7 +13,7 @@
 当前为**个人自用版**：免登录、单用户、本地部署；数据表预留 `user_id`，不堵死后续产品化路径。
 项目**没有登录鉴权**，只能在本机或内网使用，请勿把端口直接暴露到公网。
 
-> 当前版本 **v1.1.0**（2026-11-30 结项）；需求文档 v1.35，接口契约 1.29.0。2026-11-25 的 v1.0.0 保留为预览版。
+> 当前版本 **v1.1.0**（2026-11-30 结项）；需求文档 v1.36，接口契约 1.29.0。2026-11-25 的 v1.0.0 保留为预览版。
 
 ## 截图
 
@@ -69,7 +69,7 @@
 | 数据库 | PostgreSQL 16 | JSONB + CHECK 约束（状态机） |
 | 模型网关 | 手写 WebClient（OpenAI 兼容） | 不用 Spring AI / LangChain4j，便于会话级绑定、调用追溯与结构化修复 |
 | Provider 配置 | 数据库驱动，运行时可改 | 页面 CRUD 即时生效；API Key AES-GCM 加密落库并掩码 |
-| 前端 | Vue3 + TypeScript + Vite | 无 UI 库；统一 design tokens（日期时间输入使用 @vuepic/vue-datepicker 并统一纸墨主题） |
+| 前端 | Vue3 + TypeScript + Vite | 无 UI 库；统一 design tokens（「纸墨 2.0 · 编辑台」+ 自托管思源宋体 / 思源黑体；日期时间输入使用 @vuepic/vue-datepicker 并统一纸墨主题） |
 | 接口契约 | `contracts/openapi.yaml` | 唯一接口源，前端类型由契约生成，后端有契约一致性测试 |
 | 测试 | JUnit5 + Testcontainers + Vitest + Playwright | LLM 全 Mock；真实 PostgreSQL 只用于集成测试 |
 

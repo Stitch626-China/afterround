@@ -1,4 +1,6 @@
 import { createApp } from 'vue'
+import '@fontsource-variable/noto-sans-sc/wght.css'
+import '@fontsource-variable/noto-serif-sc/wght.css'
 import App from './App.vue'
 import router from './router'
 import './styles/tokens.css'

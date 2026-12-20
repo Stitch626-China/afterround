@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * 空状态：按 §6.10 约定「给行动指引，不给装饰插画」。
+ * 空状态（纸墨 2.0）：一段朱砂短线 + 衬线标题，给行动指引，不给装饰插画。
  */
 defineProps<{
   title: string
@@ -27,37 +27,41 @@ defineEmits<{ action: [] }>()
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: var(--space-2);
-  padding: 40px var(--space-5);
+  gap: 10px;
+  padding: 48px 36px;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-card);
+  box-shadow: var(--shadow-rest);
 }
 
-/* 一段墨线代替插画：只做视觉锚点，不占用注意力 */
 .empty-mark {
-  width: 24px;
-  height: 2px;
-  margin-bottom: var(--space-2);
-  border-radius: 2px;
-  background: var(--primary);
+  width: 28px;
+  height: 3px;
+  margin-bottom: 6px;
+  border-radius: 3px;
+  background: var(--accent);
 }
 
 .empty-title {
   margin: 0;
-  font-size: var(--fs-h2);
+  font-family: var(--font-serif);
+  font-size: var(--fs-title-lg);
   font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
   color: var(--text);
 }
 
 .empty-hint {
   margin: 0;
   max-width: 560px;
-  font-size: 13px;
+  font-size: var(--fs-body);
+  line-height: 1.7;
   color: var(--text-3);
 }
 
 .empty .btn {
-  margin-top: var(--space-2);
+  margin-top: 8px;
 }
 </style>

@@ -4,7 +4,7 @@
  * 四个 Tab：模型服务 / 调用统计 / 数据与本地存储 / 外观；场景绑定与提示词管理统一在 LLM 工作台。
  * 调用统计、数据与本地存储需要看板 / 分布布局，抽屉加宽到 560px，其余 Tab 保持 480px。
  */
-import { onBeforeUnmount, onMounted, watch } from 'vue'
+import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import ModelSettings from './ModelSettings.vue'
 import UsageSettings from './UsageSettings.vue'
@@ -39,14 +39,50 @@ function openWorkbench(): void {
   void router.push('/llm-workbench')
 }
 
+const drawerRef = ref<HTMLElement | null>(null)
+const closeBtn = ref<HTMLButtonElement | null>(null)
+let previousFocus: HTMLElement | null = null
+const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+
+/** 打开期间把 Tab 焦点锁在抽屉内，Esc 关闭，关闭后归还焦点。 */
 function onKeydown(event: KeyboardEvent): void {
-  if (event.key === 'Escape' && props.open) {
+  if (!props.open) {
+    return
+  }
+  if (event.key === 'Escape') {
+    event.preventDefault()
     emit('close')
+    return
+  }
+  if (event.key !== 'Tab' || !drawerRef.value) {
+    return
+  }
+  const focusables = Array.from(drawerRef.value.querySelectorAll<HTMLElement>(FOCUSABLE))
+    .filter((el) => el.offsetParent !== null)
+  if (!focusables.length) {
+    return
+  }
+  const first = focusables[0]
+  const last = focusables[focusables.length - 1]
+  if (event.shiftKey && document.activeElement === first) {
+    event.preventDefault()
+    last.focus()
+  } else if (!event.shiftKey && document.activeElement === last) {
+    event.preventDefault()
+    first.focus()
   }
 }
 
-watch(() => props.open, (open) => {
+watch(() => props.open, async (open) => {
   document.body.style.overflow = open ? 'hidden' : ''
+  if (open) {
+    previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    await nextTick()
+    closeBtn.value?.focus()
+  } else {
+    previousFocus?.focus()
+    previousFocus = null
+  }
 })
 
 onMounted(() => window.addEventListener('keydown', onKeydown))
@@ -61,14 +97,16 @@ onBeforeUnmount(() => {
     <Transition name="fade">
       <div v-if="open" class="mask" @click.self="emit('close')">
         <aside
+          ref="drawerRef"
           class="drawer"
           :class="{ wide: settingsTab === 'usage' || settingsTab === 'data' }"
           role="dialog"
+          aria-modal="true"
           aria-label="设置"
         >
           <header class="drawer-head">
             <h2>设置</h2>
-            <button type="button" class="close" @click="emit('close')">关闭</button>
+            <button ref="closeBtn" type="button" class="close" @click="emit('close')">关闭</button>
           </header>
 
           <SegmentedTabs

@@ -1,70 +1,76 @@
 /*
- * 设计令牌（Design Tokens）· 纸墨（§6.10 v1.15）
- * 暖纸白底 + 墨蓝重音 + 墨线分层；装饰只允许留白、字重、1px 墨线。
+ * 设计令牌（Design Tokens）· 纸墨 2.0「编辑台」
+ * 暖纸为底、墨色立序、朱砂只标关键；装饰只允许留白、字重、1px 墨线与少量语义重音。
  * 任何组件都必须使用这里的变量，禁止写死色值。
  */
 
 :root {
   color-scheme: light;
 
-  /* 背景与层次 */
-  --bg: #f7f5f1;
-  --surface: #ffffff;
-  --surface-muted: #faf8f4;
-  --border: #e6e1d8;
-  --border-strong: #d5cfc3;
+  /* 背景与层次：桌面 / 纸张 / 凹陷纸面 */
+  --bg: #efece4;
+  --surface: #fbf9f4;
+  --surface-muted: #f5f1e8;
+  --border: #ded7c9;
+  --border-strong: #c8bfae;
 
-  /* 文本 */
-  --text: #1b1a17;
-  --text-2: #56524a;
-  --text-3: #6f6a61;
+  /* 文本：墨色三级 */
+  --text: #171512;
+  --text-2: #4f4a40;
+  --text-3: #645d50;
 
-  /* 主色与语义色（语义色仅用于状态，不做装饰） */
-  --primary: #243b63;
-  --primary-soft: #eef1f6;
-  /* 实心主按钮独立取色，保证暗色下白字对比度 */
-  --primary-solid: #243b63;
-  --primary-solid-hover: #1b2e4e;
-  --on-primary: #ffffff;
-  --success: #1f7a5c;
-  --success-soft: #ebf4f0;
-  --warning: #8f5609;
-  --warning-soft: #faf1e4;
-  --danger: #b3382c;
-  --danger-soft: #fbefed;
-  --overlay: rgba(20, 19, 17, 0.36);
+  /* 主色：链接靛蓝、主操作墨黑；朱砂是唯一精神重音 */
+  --primary: #23476f;
+  --primary-soft: #e7edf4;
+  --primary-solid: #1b1916;
+  --primary-solid-hover: #2f2b24;
+  --on-primary: #fdfbf6;
+  --accent: #b33d27;
+  --accent-soft: #f5e5df;
+  --on-accent: #fffaf3;
+
+  /* 语义色：只用于真实状态，不做装饰 */
+  --success: #236850;
+  --success-soft: #e6f0eb;
+  --warning: #855610;
+  --warning-soft: #f6ecdd;
+  --danger: #a53026;
+  --danger-soft: #f7e7e4;
+  --overlay: rgba(17, 15, 12, 0.48);
 
   /* 分数梯度：低 → 中 → 高 */
-  --score-low: #b3382c;
-  --score-mid: #a9660f;
-  --score-high: #1f7a5c;
+  --score-low: #a53026;
+  --score-mid: #8f5b12;
+  --score-high: #236850;
 
   /* 数据色板：仅图表与统计，同明度五色 */
-  --chart-1: #243b63;
-  --chart-2: #4a6b8a;
-  --chart-3: #8a6a3b;
-  --chart-4: #5c6b5a;
-  --chart-5: #8a5a5a;
+  --chart-1: #23476f;
+  --chart-2: #587692;
+  --chart-3: #92703f;
+  --chart-4: #56705e;
+  --chart-5: #8d5f5b;
 
-  /* 字号梯度：hero 只给核心数字，600 只给标题与 hero */
-  --fs-hero: 32px;
-  --fs-h1: 22px;
-  --fs-h2: 15px;
-  --fs-h3: 13.5px;
-  --fs-body: 13.5px;
-  --fs-sm: 12.5px;
-  --fs-xs: 11.5px;
-  --fs-overline: 11px;
+  /* 字号梯度：正文 14 / 辅助 13 / 卡片标题 16，不再出现 13px 以下微字 */
+  --fs-hero: 80px;
+  --fs-display: 32px;
+  --fs-title-lg: 22px;
+  --fs-h1: 32px;
+  --fs-h2: 16px;
+  --fs-h3: 14px;
+  --fs-body: 14px;
+  --fs-sm: 13px;
+  --fs-xs: 13px;
+  --fs-overline: 13px;
 
-  /* 圆角 */
-  --radius-card: 10px;
-  --radius-btn: 8px;
+  /* 圆角：纸张 / 控件 / 标签 */
+  --radius-card: 14px;
+  --radius-btn: 10px;
   --radius-tag: 6px;
 
-  /* 阴影：静止态不用，只给浮层与悬停 */
-  --shadow-rest: 0 1px 2px rgba(16, 24, 40, 0.05);
-  --shadow-hover: 0 4px 12px rgba(16, 24, 40, 0.08);
-  --shadow-float: 0 16px 40px rgba(16, 24, 40, 0.16);
+  /* 阴影：静止态极轻，蓄力给悬停与浮层 */
+  --shadow-rest: 0 1px 2px rgba(23, 21, 18, 0.04);
+  --shadow-hover: 0 12px 28px -14px rgba(23, 21, 18, 0.22);
+  --shadow-float: 0 28px 64px -20px rgba(23, 21, 18, 0.32);
 
   /* 间距：4 的倍数 */
   --space-1: 4px;
@@ -74,63 +80,69 @@
   --space-5: 24px;
   --space-6: 32px;
 
-  /* 动效：120 悬停 / 180 展开 / 240 页面进入 */
-  --ease: cubic-bezier(0.2, 0.7, 0.3, 1);
-  --dur-1: 120ms;
-  --dur-2: 180ms;
-  --dur-3: 240ms;
+  /* 动效：140 微交互 / 220 常规 / 320 页面与浮层 */
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur-1: 140ms;
+  --dur-2: 220ms;
+  --dur-3: 320ms;
 
-  /* 字体 */
-  --font-sans: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei',
-    'Hiragino Sans GB', system-ui, sans-serif;
-  --font-mono: 'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace;
+  /* 字体：自托管思源宋体（标题 / 大分数 / 引用）+ 思源黑体（正文 / 控件） */
+  --font-serif: 'Noto Serif SC Variable', 'Songti SC', 'STSong', 'SimSun', serif;
+  --font-sans: 'Noto Sans SC Variable', -apple-system, BlinkMacSystemFont, 'PingFang SC',
+    'Microsoft YaHei', 'Hiragino Sans GB', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace;
 
-  /* 布局 */
-  --nav-width: 232px;
-  --measure: 1160px;
+  /* 布局：桌面优先，不做手机适配 */
+  --nav-width: 240px;
+  --measure: 1200px;
+  --measure-wide: 1440px;
   --measure-read: 820px;
 }
 
-/* 黑夜主题：暖中性近黑，非纯黑、非简单反相（§6.10） */
+/* 黑夜主题：炭黑纸桌、暖白字、纸白反相主按钮；非纯黑、非简单反相 */
 [data-theme='dark'] {
   color-scheme: dark;
 
-  --bg: #141311;
-  --surface: #1b1a17;
-  --surface-muted: #221f1b;
-  --border: #302c26;
-  --border-strong: #403b33;
+  --bg: #11100e;
+  --surface: #191713;
+  --surface-muted: #211e19;
+  --border: #2e2a23;
+  --border-strong: #403a31;
 
-  --text: #ede9e1;
-  --text-2: #b3ada1;
-  --text-3: #8b857a;
+  --text: #efeade;
+  --text-2: #bdb6a7;
+  --text-3: #938c7e;
 
-  --primary: #8fa9ce;
-  --primary-soft: #1b2740;
-  --primary-solid: #3b6bdb;
-  --primary-solid-hover: #2f5fcc;
-  --on-primary: #ffffff;
-  --success: #4fb08c;
-  --success-soft: #12251f;
-  --warning: #d29a4a;
-  --warning-soft: #2a2113;
-  --danger: #d97a6e;
-  --danger-soft: #2a1817;
-  --overlay: rgba(0, 0, 0, 0.6);
+  --primary: #a6bfe4;
+  --primary-soft: #1b2638;
+  --primary-solid: #efe9dc;
+  --primary-solid-hover: #fffdf8;
+  --on-primary: #171512;
+  --accent: #e0684f;
+  --accent-soft: #2c1b17;
+  --on-accent: #171512;
 
-  --score-low: #d97a6e;
-  --score-mid: #d29a4a;
-  --score-high: #4fb08c;
+  --success: #5db592;
+  --success-soft: #13261f;
+  --warning: #d6a052;
+  --warning-soft: #2a2114;
+  --danger: #de8174;
+  --danger-soft: #2c1917;
+  --overlay: rgba(0, 0, 0, 0.62);
 
-  --chart-1: #8fa9ce;
-  --chart-2: #6f8fae;
-  --chart-3: #b08a5a;
-  --chart-4: #8a9a86;
-  --chart-5: #b07a7a;
+  --score-low: #de8174;
+  --score-mid: #d6a052;
+  --score-high: #5db592;
 
-  --shadow-rest: 0 1px 2px rgba(0, 0, 0, 0.4);
-  --shadow-hover: 0 4px 12px rgba(0, 0, 0, 0.45);
-  --shadow-float: 0 16px 40px rgba(0, 0, 0, 0.55);
+  --chart-1: #9db7da;
+  --chart-2: #7c98b0;
+  --chart-3: #be9a65;
+  --chart-4: #86a08f;
+  --chart-5: #b98885;
+
+  --shadow-rest: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --shadow-hover: 0 14px 32px -14px rgba(0, 0, 0, 0.55);
+  --shadow-float: 0 28px 64px -16px rgba(0, 0, 0, 0.65);
 }
 
 * {
@@ -145,16 +157,19 @@ body,
 }
 
 body {
+  /* 无手机使用场景：窄窗口保底横向滚动，不做挤压重排 */
+  min-width: 1120px;
   background: var(--bg);
   color: var(--text);
   font-family: var(--font-sans);
   font-size: var(--fs-body);
   line-height: 1.7;
   -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
 }
 
 ::selection {
-  background: var(--primary-soft);
+  background: var(--accent-soft);
   color: var(--text);
 }
 
@@ -168,7 +183,19 @@ h3 {
 }
 
 h1 {
-  font-size: var(--fs-h1);
+  font-family: var(--font-serif);
+  font-size: var(--fs-display);
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -0.015em;
+}
+
+h2 {
+  font-size: var(--fs-h2);
+}
+
+h3 {
+  font-size: var(--fs-h3);
 }
 
 p {
@@ -196,30 +223,32 @@ button {
   font-variant-numeric: tabular-nums;
 }
 
-/* 核心数字：每屏最多一个 */
+/* 核心数字：每屏最多一个，衬线显示字重 */
 .num-hero {
+  font-family: var(--font-serif);
   font-size: var(--fs-hero);
   font-weight: 600;
-  line-height: 1.1;
-  letter-spacing: -0.02em;
-  font-variant-numeric: tabular-nums;
+  line-height: 0.95;
+  letter-spacing: -0.04em;
+  font-variant-numeric: lining-nums tabular-nums;
 }
 
 .num-lg {
-  font-size: 22px;
+  font-family: var(--font-serif);
+  font-size: 28px;
   font-weight: 600;
-  line-height: 1.2;
-  letter-spacing: -0.01em;
-  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  font-variant-numeric: lining-nums tabular-nums;
 }
 
-/* 区块小标题 / 表头 / 分组标签 */
+/* 区块小标题 / 表头 / 分组标签：13px 句首大写，不再使用微字号与全大写眉题 */
 .overline {
   margin: 0;
   color: var(--text-3);
   font-size: var(--fs-overline);
   font-weight: 500;
-  letter-spacing: 0.08em;
+  letter-spacing: 0;
 }
 
 .muted {

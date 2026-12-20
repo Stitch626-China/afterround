@@ -1,7 +1,7 @@
 /*
- * 共享组件层（§6.10 v1.15）
+ * 共享组件层 · 纸墨 2.0「编辑台」
  * 放在 @layer components：页面 scoped 样式（未分层）始终可以覆盖，
- * 便于逐页替换重复 CSS，不会一次性冲击未改造页面。
+ * 便于逐页升级，不会一次性冲击未改造页面。
  */
 
 @layer components {
@@ -9,8 +9,8 @@
   .page {
     display: flex;
     flex-direction: column;
-    gap: var(--space-5);
-    animation: rise var(--dur-3) var(--ease);
+    gap: var(--space-6);
+    animation: rise var(--dur-3) var(--ease) both;
   }
 
   .page-head {
@@ -26,6 +26,7 @@
     max-width: 680px;
     color: var(--text-2);
     font-size: var(--fs-body);
+    line-height: 1.7;
   }
 
   .meta {
@@ -36,10 +37,11 @@
 
   /* ---------- 卡片：只给独立信息块，卡片内不再套卡片 ---------- */
   .card {
-    padding: var(--space-5);
+    padding: 28px;
     background: var(--surface);
     border: 1px solid var(--border);
     border-radius: var(--radius-card);
+    box-shadow: var(--shadow-rest);
   }
 
   .card-head {
@@ -48,13 +50,14 @@
     align-items: center;
     justify-content: space-between;
     gap: var(--space-2);
-    margin-bottom: var(--space-3);
+    margin-bottom: var(--space-4);
   }
 
   .card-title {
     margin: 0;
     font-size: var(--fs-h2);
-    font-weight: 500;
+    font-weight: 600;
+    letter-spacing: -0.01em;
   }
 
   /* ---------- 按钮三级：实心每屏 ≤1 ---------- */
@@ -63,17 +66,23 @@
     align-items: center;
     justify-content: center;
     gap: 6px;
-    height: 34px;
-    padding: 0 14px;
+    height: 36px;
+    padding: 0 16px;
     border: 1px solid transparent;
     border-radius: var(--radius-btn);
     background: transparent;
     color: var(--text-2);
     font-size: var(--fs-sm);
+    font-weight: 500;
     line-height: 1;
     white-space: nowrap;
     transition: background var(--dur-1) var(--ease), border-color var(--dur-1) var(--ease),
-      color var(--dur-1) var(--ease);
+      color var(--dur-1) var(--ease), box-shadow var(--dur-1) var(--ease),
+      transform var(--dur-1) var(--ease);
+  }
+
+  .btn:active:not(:disabled) {
+    transform: translateY(1px);
   }
 
   .btn.primary {
@@ -93,12 +102,13 @@
 
   .btn.ghost:hover:not(:disabled) {
     background: var(--surface-muted);
+    border-color: var(--text-3);
     color: var(--text);
   }
 
   .btn.quiet {
-    height: 28px;
-    padding: 0 8px;
+    height: 32px;
+    padding: 0 12px;
   }
 
   .btn.danger {
@@ -112,7 +122,7 @@
   }
 
   .btn:disabled {
-    opacity: 0.5;
+    opacity: 0.45;
     cursor: not-allowed;
   }
 
@@ -122,10 +132,14 @@
     background: none;
     color: var(--primary);
     font-size: var(--fs-sm);
+    font-weight: 500;
+    cursor: pointer;
+    transition: color var(--dur-1) var(--ease);
   }
 
-  .link:hover {
+  .link:hover:not(:disabled) {
     text-decoration: underline;
+    text-underline-offset: 3px;
   }
 
   .link.danger {
@@ -144,6 +158,7 @@
     gap: 6px;
     color: var(--text-2);
     font-size: var(--fs-xs);
+    font-weight: 500;
     white-space: nowrap;
   }
 
@@ -175,11 +190,12 @@
   /* 软底标签：只在需要强调时使用 */
   .tag {
     display: inline-block;
-    padding: 1px 7px;
+    padding: 1px 8px;
     border-radius: var(--radius-tag);
     background: var(--surface-muted);
     color: var(--text-2);
     font-size: var(--fs-xs);
+    line-height: 1.6;
   }
 
   .tag.primary {
@@ -209,12 +225,19 @@
     justify-content: space-between;
     gap: var(--space-3);
     margin: 0;
-    padding: 10px 14px;
+    padding: 12px 16px;
     border-left: 3px solid var(--border-strong);
     border-radius: var(--radius-btn);
     background: var(--surface-muted);
     color: var(--text-2);
     font-size: var(--fs-sm);
+    line-height: 1.6;
+  }
+
+  .banner.info {
+    border-left-color: var(--primary);
+    background: var(--primary-soft);
+    color: var(--primary);
   }
 
   .banner.danger {
@@ -238,6 +261,7 @@
   .banner .link {
     color: inherit;
     text-decoration: underline;
+    text-underline-offset: 3px;
     white-space: nowrap;
   }
 
@@ -245,8 +269,8 @@
   .stat {
     display: flex;
     flex-direction: column;
-    gap: 2px;
-    padding: var(--space-4);
+    gap: 4px;
+    padding: 20px;
     background: var(--surface);
     border: 1px solid var(--border);
     border-radius: var(--radius-card);
@@ -258,10 +282,99 @@
   }
 
   .stat strong {
-    font-size: 22px;
+    font-family: var(--font-serif);
+    font-size: 28px;
     font-weight: 600;
-    letter-spacing: -0.01em;
-    font-variant-numeric: tabular-nums;
+    line-height: 1.25;
+    letter-spacing: -0.02em;
+    font-variant-numeric: lining-nums tabular-nums;
+  }
+
+  /* ---------- 表单控件（共享） ---------- */
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .field-label {
+    color: var(--text-3);
+    font-size: var(--fs-sm);
+    font-weight: 500;
+  }
+
+  .field-hint {
+    margin: 0;
+    color: var(--text-3);
+    font-size: var(--fs-sm);
+    line-height: 1.6;
+  }
+
+  .input,
+  .select,
+  .textarea {
+    width: 100%;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-btn);
+    background: var(--surface);
+    color: var(--text);
+    font-family: var(--font-sans);
+    font-size: var(--fs-sm);
+    line-height: 1.5;
+    transition: border-color var(--dur-1) var(--ease), box-shadow var(--dur-1) var(--ease),
+      background var(--dur-1) var(--ease);
+  }
+
+  .input,
+  .select {
+    height: 36px;
+    padding: 0 12px;
+  }
+
+  /* 去掉数字输入框的原生步进箭头，保持纸面干净 */
+  .input[type='number'] {
+    -moz-appearance: textfield;
+    appearance: textfield;
+  }
+
+  .input[type='number']::-webkit-inner-spin-button,
+  .input[type='number']::-webkit-outer-spin-button {
+    margin: 0;
+    -webkit-appearance: none;
+  }
+
+  .textarea {
+    padding: 10px 12px;
+    line-height: 1.65;
+    resize: vertical;
+  }
+
+  .input::placeholder,
+  .textarea::placeholder {
+    color: var(--text-3);
+    opacity: 0.85;
+  }
+
+  .input:hover,
+  .select:hover,
+  .textarea:hover {
+    border-color: var(--text-3);
+  }
+
+  .input:focus,
+  .select:focus,
+  .textarea:focus {
+    outline: none;
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px var(--primary-soft);
+  }
+
+  .input:disabled,
+  .select:disabled,
+  .textarea:disabled {
+    background: var(--surface-muted);
+    color: var(--text-3);
+    cursor: not-allowed;
   }
 
   /* ---------- 表格 ---------- */
@@ -272,17 +385,17 @@
   }
 
   .table th {
-    padding: var(--space-2) 10px;
-    border-bottom: 1px solid var(--border);
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--border-strong);
     color: var(--text-3);
-    font-size: var(--fs-overline);
+    font-size: var(--fs-sm);
     font-weight: 500;
-    letter-spacing: 0.06em;
+    letter-spacing: 0;
     text-align: left;
   }
 
   .table td {
-    padding: 10px;
+    padding: 12px;
     border-bottom: 1px solid var(--border);
     text-align: left;
   }
@@ -293,19 +406,23 @@
     font-variant-numeric: tabular-nums;
   }
 
+  .table tbody tr {
+    transition: background var(--dur-1) var(--ease);
+  }
+
   .table tbody tr:hover {
     background: var(--surface-muted);
   }
 
-  /* ---------- 加载骨架：1.4s 微光 ---------- */
+  /* ---------- 加载骨架：1.6s 微光 ---------- */
   .skeleton {
     display: flex;
     flex-direction: column;
     gap: var(--space-3);
   }
 
-  .skeleton-row {
-    height: 60px;
+  .skeleton-row,
+  .skeleton-block {
     border: 1px solid var(--border);
     border-radius: var(--radius-card);
     background: linear-gradient(
@@ -315,7 +432,15 @@
       var(--surface-muted) 63%
     );
     background-size: 400% 100%;
-    animation: shimmer 1.4s ease infinite;
+    animation: shimmer 1.6s linear infinite;
+  }
+
+  .skeleton-row {
+    height: 64px;
+  }
+
+  .skeleton-block {
+    border: none;
   }
 
   /* ---------- 分页 ---------- */
@@ -347,7 +472,7 @@
   @keyframes rise {
     from {
       opacity: 0;
-      transform: translateY(4px);
+      transform: translateY(8px);
     }
     to {
       opacity: 1;

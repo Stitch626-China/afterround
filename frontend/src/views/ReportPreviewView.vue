@@ -92,12 +92,12 @@ const report: ResumeAnalysisReport = {
 .page {
   display: flex;
   flex-direction: column;
-  gap: var(--space-5);
+  gap: var(--space-6);
 }
 
 .preview-head p {
-  margin: var(--space-1) 0 0;
-  font-size: 12.5px;
+  margin: var(--space-2) 0 0;
+  font-size: var(--fs-sm);
   color: var(--text-3);
 }
 </style>

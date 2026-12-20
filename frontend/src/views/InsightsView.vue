@@ -259,7 +259,7 @@ watch(tab, (value) => {
       <SegmentedTabs v-model="tab" :tabs="TABS" />
 
       <template v-if="tab === 'attribution'">
-      <section class="card summary">
+      <section v-if="data.sample.confirmedReviews > 0" class="card summary">
         <div class="card-head">
           <h3 class="card-title">归因总结</h3>
           <div class="summary-tools">
