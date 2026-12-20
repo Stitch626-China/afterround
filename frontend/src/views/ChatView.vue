@@ -47,11 +47,19 @@ const modelPicker = ref<HTMLElement | null>(null)
 const modelMenuOpen = ref(false)
 const modelQuery = ref('')
 const searchInput = ref<HTMLInputElement | null>(null)
+const composerInput = ref<HTMLTextAreaElement | null>(null)
 let controller: AbortController | null = null
 /** 会话世代：切换会话 / 翻页 / 离页后让旧请求的迟到响应失效。 */
 let epoch = 0
 /** 列表请求序号：避免较慢的旧列表响应覆盖新列表。 */
 let listSeq = 0
+
+/** 空白会话里的开场提示：只预填到输入框，由用户确认后再发送，不增加额外承诺。 */
+const STARTERS = [
+  '帮我拆解一道面试题，先给我答题框架',
+  '帮我起草一段 1 分钟自我介绍',
+  '陪我做一次模拟追问，每次只问一个问题',
+]
 
 const pages = computed(() => Math.max(1, Math.ceil(total.value / size)))
 const enabledGroups = computed<ModelGroup[]>(() => providers.value
@@ -187,6 +195,14 @@ async function chooseModel(providerKey: string, modelName: string): Promise<void
 function manageModels(): void {
   closeModelMenu()
   openSettings('model')
+}
+
+function applyStarter(text: string): void {
+  if (!editable.value) {
+    return
+  }
+  input.value = text
+  void nextTick(() => composerInput.value?.focus())
 }
 
 function onDocumentPointerDown(event: MouseEvent): void {
@@ -424,22 +440,43 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="chat">
-    <!-- 会话列表 -->
-    <aside class="sessions">
+    <!-- 会话列表：纸张侧栏 + 当前项墨线高亮与朱砂短线 -->
+    <aside class="sessions" aria-label="会话列表">
       <header class="sessions-head">
-        <span>会话</span>
-        <button type="button" class="btn ghost" :disabled="busy" @click="createSession">新建</button>
+        <span class="sessions-title">会话</span>
+        <button type="button" class="btn ghost quiet new-session-btn" :disabled="busy" @click="createSession">
+          <svg
+            viewBox="0 0 24 24"
+            width="14"
+            height="14"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M12 5v14M5 12h14" />
+          </svg>
+          <span>新建</span>
+        </button>
       </header>
 
-      <p v-if="loading" class="muted small">加载中…</p>
-      <p v-else-if="!sessions.length" class="muted small">还没有会话，点击「新建」开始。</p>
+      <div v-if="loading" class="session-skeleton" aria-label="正在加载会话">
+        <div v-for="n in 3" :key="n" class="skeleton-block session-sk" />
+      </div>
+      <div v-else-if="!sessions.length" class="sessions-empty">
+        <p>还没有会话</p>
+        <span>点击右上角「新建」，开始第一段对话。</span>
+      </div>
 
-      <ul class="session-list">
+      <ul v-else class="session-list">
         <li v-for="item in sessions" :key="item.id">
           <button
             type="button"
             class="session-item"
             :class="{ active: item.id === session?.id }"
+            :aria-current="item.id === session?.id ? 'true' : undefined"
             @click="selectSession(item.id)"
           >
             <span class="session-title">{{ item.title || `会话 ${item.id}` }}</span>
@@ -449,14 +486,14 @@ onBeforeUnmount(() => {
       </ul>
 
       <footer v-if="total > size" class="pager">
-        <button type="button" class="btn ghost" :disabled="page <= 1" @click="go(-1)">上一页</button>
-        <span>{{ page }} / {{ pages }}</span>
-        <button type="button" class="btn ghost" :disabled="page >= pages" @click="go(1)">下一页</button>
+        <button type="button" class="btn ghost quiet" :disabled="page <= 1" @click="go(-1)">上一页</button>
+        <span class="numeric">{{ page }} / {{ pages }}</span>
+        <button type="button" class="btn ghost quiet" :disabled="page >= pages" @click="go(1)">下一页</button>
       </footer>
     </aside>
 
-    <!-- 对话主区 -->
-    <section class="main">
+    <!-- 对话主区：编辑式阅读排版，助手无气泡、用户浅纸块 -->
+    <section class="main" :class="{ 'is-empty': !session }">
       <template v-if="session">
         <header class="chat-head">
           <div class="chat-title">
@@ -465,28 +502,59 @@ onBeforeUnmount(() => {
               {{ STATUS_TEXT[session.status] ?? session.status }}
             </span>
           </div>
+          <span v-if="session.currentModel" class="chat-model">{{ currentModelTitle }}</span>
         </header>
 
-        <p v-if="error" class="banner danger">{{ error }}</p>
-        <p v-else-if="notice" class="banner success">{{ notice }}</p>
-        <p v-if="!providers.length" class="banner warning">
+        <div v-if="error" class="banner danger">{{ error }}</div>
+        <div v-else-if="notice" class="banner success">{{ notice }}</div>
+        <div v-if="!providers.length" class="banner warning">
           还没有配置模型服务商，请先在左下角「设置 → 模型服务」中新增并设置全局默认。
-        </p>
+        </div>
 
         <div ref="messageBox" class="messages">
-          <p v-if="!messages.length && !streaming" class="muted">发一条消息开始对话。</p>
+          <div v-if="!messages.length && !streaming" class="chat-blank">
+            <p class="blank-title">从一句话开始</p>
+            <p class="blank-hint">可以让我帮你拆解问题、起草表达，或陪你做一次模拟追问。</p>
+            <div class="starters">
+              <button
+                v-for="starter in STARTERS"
+                :key="starter"
+                type="button"
+                class="starter"
+                :disabled="!editable"
+                @click="applyStarter(starter)"
+              >
+                <span>{{ starter }}</span>
+                <svg
+                  viewBox="0 0 24 24"
+                  width="16"
+                  height="16"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.7"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M5 12h14M13 6l6 6-6 6" />
+                </svg>
+              </button>
+            </div>
+          </div>
+
           <article v-for="message in messages" :key="message.id" class="message" :class="message.role.toLowerCase()">
             <p class="content">{{ message.content }}</p>
             <p v-if="message.llmModel" class="meta">{{ message.llmProvider }} · {{ message.llmModel }}</p>
           </article>
-          <article v-if="streaming" class="message assistant">
-            <p class="content">{{ draft || '…' }}</p>
+          <article v-if="streaming" class="message assistant streaming">
+            <p class="content">{{ draft || '…' }}<span v-if="draft" class="caret" aria-hidden="true" /></p>
             <p class="meta">生成中</p>
           </article>
         </div>
 
         <form class="composer" @submit.prevent="send">
           <textarea
+            ref="composerInput"
             v-model="input"
             rows="2"
             :disabled="!editable"
@@ -494,36 +562,138 @@ onBeforeUnmount(() => {
             @keydown.enter.exact.prevent="send"
           />
           <div class="composer-bar">
-            <div ref="modelPicker" class="model-picker">
-              <button
-                type="button"
-                class="model-trigger"
-                :disabled="!editable"
-                :title="editable ? currentModelTitle : '生成中不可切换模型'"
-                aria-label="选择模型"
-                aria-haspopup="listbox"
-                :aria-expanded="modelMenuOpen"
-                @click="toggleModelMenu"
-              >
-                <svg
-                  viewBox="0 0 24 24"
-                  width="14"
-                  height="14"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="1.6"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  aria-hidden="true"
+            <span class="composer-hint">内容由所选模型生成</span>
+            <div class="composer-tools">
+              <div ref="modelPicker" class="model-picker">
+                <button
+                  type="button"
+                  class="model-trigger"
+                  :disabled="!editable"
+                  :title="editable ? currentModelTitle : '生成中不可切换模型'"
+                  aria-label="选择模型"
+                  aria-haspopup="listbox"
+                  :aria-expanded="modelMenuOpen"
+                  @click="toggleModelMenu"
                 >
-                  <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
-                </svg>
-                <span class="model-trigger-label">{{ currentModelLabel }}</span>
+                  <svg
+                    viewBox="0 0 24 24"
+                    width="14"
+                    height="14"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.7"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+                  </svg>
+                  <span class="model-trigger-label">{{ currentModelLabel }}</span>
+                  <svg
+                    class="chevron"
+                    viewBox="0 0 24 24"
+                    width="13"
+                    height="13"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.8"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M6 9l6 6 6-6" />
+                  </svg>
+                </button>
+
+                <div v-if="modelMenuOpen" class="model-menu" role="menu" aria-label="模型列表">
+                  <div class="model-search">
+                    <svg
+                      viewBox="0 0 24 24"
+                      width="14"
+                      height="14"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.7"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <circle cx="11" cy="11" r="7" />
+                      <path d="M21 21l-4.3-4.3" />
+                    </svg>
+                    <input
+                      ref="searchInput"
+                      v-model="modelQuery"
+                      type="search"
+                      placeholder="搜索模型"
+                      aria-label="搜索模型"
+                      @keydown.esc.stop="closeModelMenu"
+                    />
+                  </div>
+                  <div class="model-groups">
+                    <p v-if="!filteredGroups.length" class="model-empty">
+                      {{ modelQuery.trim() ? '没有匹配的模型' : '还没有可用模型，请先在设置中添加' }}
+                    </p>
+                    <section v-for="group in filteredGroups" :key="group.providerKey" class="model-group">
+                      <p class="model-group-label">
+                        {{ group.providerLabel }}
+                        <code v-if="group.providerLabel !== group.providerKey">{{ group.providerKey }}</code>
+                      </p>
+                      <button
+                        v-for="model in group.models"
+                        :key="model.modelName"
+                        type="button"
+                        class="model-option"
+                        :class="{ current: isCurrentModel(group.providerKey, model) }"
+                        role="menuitem"
+                        :disabled="busy"
+                        :aria-label="`${model.label || model.modelName}（${group.providerLabel}）`"
+                        @click="chooseModel(group.providerKey, model.modelName)"
+                      >
+                        <span class="model-option-name">{{ model.label || model.modelName }}</span>
+                        <code v-if="model.label && model.label !== model.modelName">{{ model.modelName }}</code>
+                        <svg
+                          v-if="isCurrentModel(group.providerKey, model)"
+                          class="check"
+                          viewBox="0 0 24 24"
+                          width="14"
+                          height="14"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="2"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                          aria-hidden="true"
+                        >
+                          <path d="M20 6L9 17l-5-5" />
+                        </svg>
+                      </button>
+                    </section>
+                  </div>
+                  <button type="button" class="model-manage" @click="manageModels">
+                    <svg
+                      viewBox="0 0 24 24"
+                      width="14"
+                      height="14"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.7"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6" />
+                    </svg>
+                    管理模型
+                  </button>
+                </div>
+              </div>
+
+              <button type="submit" class="send-btn" :disabled="!canSend" aria-label="发送">
                 <svg
-                  class="chevron"
                   viewBox="0 0 24 24"
-                  width="13"
-                  height="13"
+                  width="16"
+                  height="16"
                   fill="none"
                   stroke="currentColor"
                   stroke-width="1.8"
@@ -531,109 +701,10 @@ onBeforeUnmount(() => {
                   stroke-linejoin="round"
                   aria-hidden="true"
                 >
-                  <path d="M6 9l6 6 6-6" />
+                  <path d="M12 19V5M5 12l7-7 7 7" />
                 </svg>
               </button>
-
-              <div v-if="modelMenuOpen" class="model-menu" role="menu" aria-label="模型列表">
-                <div class="model-search">
-                  <svg
-                    viewBox="0 0 24 24"
-                    width="14"
-                    height="14"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="1.6"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    aria-hidden="true"
-                  >
-                    <circle cx="11" cy="11" r="7" />
-                    <path d="M21 21l-4.3-4.3" />
-                  </svg>
-                  <input
-                    ref="searchInput"
-                    v-model="modelQuery"
-                    type="search"
-                    placeholder="搜索模型"
-                    aria-label="搜索模型"
-                    @keydown.esc.stop="closeModelMenu"
-                  />
-                </div>
-                <div class="model-groups">
-                  <p v-if="!filteredGroups.length" class="model-empty">
-                    {{ modelQuery.trim() ? '没有匹配的模型' : '还没有可用模型，请先在设置中添加' }}
-                  </p>
-                  <section v-for="group in filteredGroups" :key="group.providerKey" class="model-group">
-                    <p class="model-group-label">
-                      {{ group.providerLabel }}
-                      <code v-if="group.providerLabel !== group.providerKey">{{ group.providerKey }}</code>
-                    </p>
-                    <button
-                      v-for="model in group.models"
-                      :key="model.modelName"
-                      type="button"
-                      class="model-option"
-                      :class="{ current: isCurrentModel(group.providerKey, model) }"
-                      role="menuitem"
-                      :disabled="busy"
-                      :aria-label="`${model.label || model.modelName}（${group.providerLabel}）`"
-                      @click="chooseModel(group.providerKey, model.modelName)"
-                    >
-                      <span class="model-option-name">{{ model.label || model.modelName }}</span>
-                      <code v-if="model.label && model.label !== model.modelName">{{ model.modelName }}</code>
-                      <svg
-                        v-if="isCurrentModel(group.providerKey, model)"
-                        class="check"
-                        viewBox="0 0 24 24"
-                        width="14"
-                        height="14"
-                        fill="none"
-                        stroke="currentColor"
-                        stroke-width="2"
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                        aria-hidden="true"
-                      >
-                        <path d="M20 6L9 17l-5-5" />
-                      </svg>
-                    </button>
-                  </section>
-                </div>
-                <button type="button" class="model-manage" @click="manageModels">
-                  <svg
-                    viewBox="0 0 24 24"
-                    width="14"
-                    height="14"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="1.6"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    aria-hidden="true"
-                  >
-                    <path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6" />
-                  </svg>
-                  管理模型
-                </button>
-              </div>
             </div>
-
-            <button type="submit" class="send-btn" :disabled="!canSend" aria-label="发送">
-              <svg
-                viewBox="0 0 24 24"
-                width="16"
-                height="16"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="1.8"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                aria-hidden="true"
-              >
-                <path d="M12 19V5M5 12l7-7 7 7" />
-              </svg>
-            </button>
           </div>
         </form>
       </template>
@@ -652,21 +723,22 @@ onBeforeUnmount(() => {
 <style scoped>
 .chat {
   display: grid;
-  grid-template-columns: 240px 1fr;
-  gap: var(--space-4);
+  grid-template-columns: 252px minmax(0, 1fr);
+  gap: 16px;
   height: calc(100vh - 56px - 8px - 48px);
-  min-height: 460px;
+  min-height: 520px;
 }
 
-/* 会话列表 */
+/* ---------- 会话侧栏 ---------- */
 .sessions {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
-  padding: var(--space-3);
+  gap: 12px;
+  padding: 16px 12px 12px;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-card);
+  box-shadow: var(--shadow-rest);
   overflow: hidden;
 }
 
@@ -674,8 +746,47 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-size: 13px;
+  gap: var(--space-2);
+  padding: 0 4px;
+}
+
+.sessions-title {
+  color: var(--text-3);
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  letter-spacing: 0.02em;
+}
+
+.new-session-btn {
+  gap: 4px;
+}
+
+.sessions-empty {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 6px;
+  color: var(--text-3);
+  font-size: var(--fs-sm);
+  line-height: 1.65;
+}
+
+.sessions-empty p {
+  margin: 0;
   color: var(--text-2);
+  font-size: var(--fs-body);
+  font-weight: 500;
+}
+
+.session-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.session-sk {
+  height: 58px;
+  border-radius: var(--radius-btn);
 }
 
 .session-list {
@@ -690,15 +801,19 @@ onBeforeUnmount(() => {
 }
 
 .session-item {
+  position: relative;
   width: 100%;
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  padding: var(--space-2) var(--space-3);
+  gap: 3px;
+  padding: 10px 12px;
   border: none;
   border-radius: var(--radius-btn);
   background: none;
+  color: inherit;
+  font-family: var(--font-sans);
   text-align: left;
+  transition: background var(--dur-1) var(--ease), box-shadow var(--dur-1) var(--ease);
 }
 
 .session-item:hover {
@@ -706,19 +821,37 @@ onBeforeUnmount(() => {
 }
 
 .session-item.active {
-  background: var(--primary-soft);
+  background: var(--bg);
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+
+/* 当前会话：贴着列表左侧的朱砂短线，与主导航保持同一套语言 */
+.session-item.active::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 10px;
+  bottom: 10px;
+  width: 2px;
+  border-radius: 0 2px 2px 0;
+  background: var(--accent);
 }
 
 .session-title {
-  font-size: 13px;
+  font-size: var(--fs-body);
+  font-weight: 500;
   color: var(--text);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
+.session-item.active .session-title {
+  font-weight: 600;
+}
+
 .session-meta {
-  font-size: 11.5px;
+  font-size: var(--fs-sm);
   color: var(--text-3);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -729,88 +862,235 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-size: var(--fs-xs);
+  gap: var(--space-2);
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
   color: var(--text-3);
+  font-size: var(--fs-sm);
 }
 
-/* 主区 */
+/* ---------- 主区 ---------- */
 .main {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: 12px;
   min-width: 0;
+  padding: 20px 24px 20px;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-card);
-  padding: var(--space-4);
+  box-shadow: var(--shadow-rest);
   overflow: hidden;
+}
+
+.main.is-empty {
+  padding: 0;
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+
+.main.is-empty :deep(.empty) {
+  flex: 1;
+  justify-content: center;
 }
 
 .chat-head {
   display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  padding-bottom: var(--space-3);
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding-bottom: 14px;
   border-bottom: 1px solid var(--border);
 }
 
 .chat-title {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
-  font-size: 14px;
+  gap: 10px;
+  min-width: 0;
 }
 
-.composer:focus-within {
-  border-color: var(--primary);
-  box-shadow: 0 0 0 3px var(--primary-soft);
+.chat-title strong {
+  color: var(--text);
+  font-size: var(--fs-h2);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chat-model {
+  flex: 0 0 auto;
+  max-width: 360px;
+  color: var(--text-3);
+  font-size: var(--fs-sm);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .messages {
   flex: 1;
-  overflow-y: auto;
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
-  padding: var(--space-1);
+  gap: 22px;
+  padding: 10px 4px 8px;
+  overflow-y: auto;
 }
 
-.message {
-  max-width: 76%;
-  padding: var(--space-3);
-  border-radius: var(--radius-card);
+/* 空会话：衬线标题 + 可点击的开场提示，提示只回填输入框 */
+.chat-blank {
+  margin: auto;
+  width: 100%;
+  max-width: 620px;
+  padding: 16px 0 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.blank-title {
+  margin: 0;
+  color: var(--text);
+  font-family: var(--font-serif);
+  font-size: var(--fs-title-lg);
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: -0.01em;
+}
+
+.blank-hint {
+  margin: 0;
+  color: var(--text-2);
+  font-size: var(--fs-body);
+  line-height: 1.7;
+}
+
+.starters {
+  width: 100%;
+  margin-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.starter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text-2);
+  font-family: var(--font-sans);
+  font-size: var(--fs-body);
+  line-height: 1.5;
+  text-align: left;
+  transition: border-color var(--dur-1) var(--ease), background var(--dur-1) var(--ease),
+    color var(--dur-1) var(--ease);
+}
+
+.starter svg {
+  flex: 0 0 16px;
+  color: var(--text-3);
+  transition: color var(--dur-1) var(--ease), transform var(--dur-1) var(--ease);
+}
+
+.starter:hover:not(:disabled) {
+  border-color: var(--border-strong);
   background: var(--surface-muted);
+  color: var(--text);
 }
 
-.message.user {
-  align-self: flex-end;
-  background: var(--primary-soft);
-  border-color: transparent;
+.starter:hover:not(:disabled) svg {
+  color: var(--accent);
+  transform: translateX(2px);
+}
+
+.starter:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* 消息：助手直接落在纸上，用左侧墨线作标记；用户为浅纸气泡 */
+.message {
+  min-width: 0;
 }
 
 .message .content {
   margin: 0;
-  font-size: 13px;
   color: var(--text);
+  font-size: var(--fs-body);
+  line-height: 1.85;
   white-space: pre-wrap;
   word-break: break-word;
 }
 
 .message .meta {
-  margin: var(--space-1) 0 0;
-  font-size: 11px;
+  margin: 8px 0 0;
   color: var(--text-3);
+  font-size: var(--fs-sm);
+  font-variant-numeric: tabular-nums;
 }
 
+.message.assistant {
+  align-self: stretch;
+  max-width: 820px;
+  padding-left: 18px;
+  border-left: 2px solid var(--border-strong);
+}
+
+.message.user {
+  align-self: flex-end;
+  max-width: 72%;
+  padding: 11px 15px;
+  border: 1px solid var(--border);
+  border-radius: 14px 14px 4px 14px;
+  background: var(--bg);
+}
+
+.streaming .content {
+  color: var(--text);
+}
+
+.caret {
+  display: inline-block;
+  width: 7px;
+  height: 1.05em;
+  margin-left: 4px;
+  vertical-align: -0.14em;
+  border-radius: 1px;
+  background: var(--accent);
+  animation: caret-blink 1.1s steps(2, start) infinite;
+}
+
+@keyframes caret-blink {
+  to {
+    opacity: 0;
+  }
+}
+
+/* ---------- 输入区 ---------- */
 .composer {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
-  padding: var(--space-3);
+  padding: 12px 14px 10px;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-card);
   background: var(--surface);
   transition: border-color var(--dur-1) var(--ease), box-shadow var(--dur-1) var(--ease);
+}
+
+.composer:focus-within {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px var(--primary-soft);
 }
 
 .composer textarea {
@@ -822,8 +1102,13 @@ onBeforeUnmount(() => {
   background: transparent;
   color: var(--text);
   font-family: var(--font-sans);
-  font-size: 13.5px;
-  line-height: 1.6;
+  font-size: var(--fs-body);
+  line-height: 1.7;
+}
+
+.composer textarea::placeholder {
+  color: var(--text-3);
+  opacity: 0.85;
 }
 
 .composer textarea:focus-visible {
@@ -831,14 +1116,27 @@ onBeforeUnmount(() => {
 }
 
 .composer textarea:disabled {
+  color: var(--text-3);
   cursor: not-allowed;
 }
 
 .composer-bar {
   display: flex;
   align-items: center;
-  justify-content: flex-end;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.composer-hint {
+  color: var(--text-3);
+  font-size: var(--fs-sm);
+}
+
+.composer-tools {
+  display: flex;
+  align-items: center;
   gap: var(--space-2);
+  flex: 0 0 auto;
 }
 
 .model-picker {
@@ -849,8 +1147,8 @@ onBeforeUnmount(() => {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 30px;
-  max-width: 260px;
+  height: 32px;
+  max-width: 280px;
   padding: 0 10px;
   border: 1px solid transparent;
   border-radius: var(--radius-btn);
@@ -858,11 +1156,12 @@ onBeforeUnmount(() => {
   color: var(--text-2);
   font-family: var(--font-sans);
   font-size: var(--fs-sm);
-  transition: background var(--dur-1) var(--ease), color var(--dur-1) var(--ease), border-color var(--dur-1) var(--ease);
+  transition: background var(--dur-1) var(--ease), color var(--dur-1) var(--ease),
+    border-color var(--dur-1) var(--ease);
 }
 
 .model-trigger:hover:not(:disabled) {
-  border-color: var(--border);
+  border-color: var(--border-strong);
   color: var(--text);
 }
 
@@ -885,9 +1184,9 @@ onBeforeUnmount(() => {
 .model-menu {
   position: absolute;
   right: 0;
-  bottom: calc(100% + 8px);
+  bottom: calc(100% + 10px);
   z-index: 20;
-  width: 320px;
+  width: 340px;
   max-width: calc(100vw - 48px);
   display: flex;
   flex-direction: column;
@@ -902,15 +1201,20 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 8px 12px;
+  padding: 10px 12px;
   border-bottom: 1px solid var(--border);
   color: var(--text-3);
+  transition: background var(--dur-1) var(--ease);
+}
+
+.model-search:focus-within {
+  background: var(--surface-muted);
 }
 
 .model-search input {
   flex: 1;
   min-width: 0;
-  height: 26px;
+  height: 28px;
   padding: 0;
   border: none;
   background: transparent;
@@ -924,7 +1228,7 @@ onBeforeUnmount(() => {
 }
 
 .model-groups {
-  max-height: 260px;
+  max-height: 280px;
   overflow-y: auto;
   padding: 6px;
 }
@@ -946,28 +1250,30 @@ onBeforeUnmount(() => {
 .model-group-label {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   margin: 0;
-  padding: 4px 8px;
+  padding: 5px 8px;
   color: var(--text-3);
-  font-size: var(--fs-xs);
+  font-size: var(--fs-sm);
   font-weight: 500;
 }
 
 .model-group-label code {
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--fs-sm);
   color: var(--text-3);
+  opacity: 0.85;
 }
 
 .model-option {
   width: 100%;
+  min-height: 36px;
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 8px;
+  gap: 8px;
+  padding: 7px 10px;
   border: none;
-  border-radius: var(--radius-btn);
+  border-radius: 8px;
   background: none;
   color: var(--text);
   font-family: var(--font-sans);
@@ -981,9 +1287,10 @@ onBeforeUnmount(() => {
 }
 
 .model-option.current {
-  background: var(--primary-soft);
-  color: var(--primary);
-  font-weight: 500;
+  background: var(--bg);
+  box-shadow: inset 0 0 0 1px var(--border);
+  color: var(--text);
+  font-weight: 600;
 }
 
 .model-option:disabled {
@@ -1000,21 +1307,21 @@ onBeforeUnmount(() => {
 .model-option code {
   flex: 0 0 auto;
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--fs-sm);
   color: var(--text-3);
 }
 
 .model-option .check {
   flex: 0 0 auto;
   margin-left: auto;
-  color: var(--primary);
+  color: var(--accent);
 }
 
 .model-manage {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 10px 12px;
+  padding: 11px 14px;
   border: none;
   border-top: 1px solid var(--border);
   background: var(--surface);
@@ -1022,6 +1329,7 @@ onBeforeUnmount(() => {
   font-family: var(--font-sans);
   font-size: var(--fs-sm);
   text-align: left;
+  transition: background var(--dur-1) var(--ease), color var(--dur-1) var(--ease);
 }
 
 .model-manage:hover {
@@ -1032,50 +1340,46 @@ onBeforeUnmount(() => {
 .send-btn {
   display: inline-grid;
   place-items: center;
-  width: 32px;
-  height: 32px;
-  flex: 0 0 32px;
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
   padding: 0;
-  border: none;
-  border-radius: 10px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-btn);
   background: var(--primary-solid);
   color: var(--on-primary);
-  transition: background var(--dur-1) var(--ease), opacity var(--dur-1) var(--ease);
+  transition: background var(--dur-1) var(--ease), transform var(--dur-1) var(--ease),
+    border-color var(--dur-1) var(--ease), color var(--dur-1) var(--ease);
 }
 
 .send-btn:hover:not(:disabled) {
   background: var(--primary-solid-hover);
 }
 
+.send-btn:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
 .send-btn:disabled {
-  background: var(--border);
+  background: var(--surface-muted);
+  border-color: var(--border);
   color: var(--text-3);
-  opacity: 0.8;
   cursor: not-allowed;
 }
 
-.muted {
-  margin: 0;
-  color: var(--text-3);
-  font-size: 12.5px;
+/* 细滚动条：纸面内滚动不打断安静感 */
+.session-list::-webkit-scrollbar,
+.messages::-webkit-scrollbar,
+.model-groups::-webkit-scrollbar {
+  width: 8px;
 }
 
-.small {
-  font-size: 11.5px;
-}
-
-@media (max-width: 860px) {
-  .chat {
-    grid-template-columns: 1fr;
-    height: auto;
-  }
-
-  .sessions {
-    max-height: 220px;
-  }
-
-  .main {
-    min-height: 520px;
-  }
+.session-list::-webkit-scrollbar-thumb,
+.messages::-webkit-scrollbar-thumb,
+.model-groups::-webkit-scrollbar-thumb {
+  border: 2px solid transparent;
+  border-radius: 999px;
+  background: var(--border-strong);
+  background-clip: padding-box;
 }
 </style>

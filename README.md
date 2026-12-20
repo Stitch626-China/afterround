@@ -13,7 +13,7 @@
 当前为**个人自用版**：免登录、单用户、本地部署；数据表预留 `user_id`，不堵死后续产品化路径。
 项目**没有登录鉴权**，只能在本机或内网使用，请勿把端口直接暴露到公网。
 
-> 当前版本 **v1.1.0**（2026-11-30 结项）；需求文档 v1.36，接口契约 1.29.0。2026-11-25 的 v1.0.0 保留为预览版。
+> 当前版本 **v1.1.0**（2026-11-30 结项）；需求文档 v1.37，接口契约 1.29.0。2026-11-25 的 v1.0.0 保留为预览版。
 
 ## 截图
 
@@ -36,16 +36,42 @@
 | <img src="docs/screenshots/after-resume-list.png" width="100%" alt="改动后：简历中心" /> | <img src="docs/screenshots/after-settings-storage.png" width="100%" alt="改动后：设置 · 数据与本地存储" /> |
 | 纸张列表 + 宋体分数 + 语义化上传入口；列头、元信息与操作区统一为新版纸墨层级 | 纸墨 2.0 共享按钮 / 宋体汇总数字 / 墨线分区与最小 13px 字号；560px 抽屉内只读查看磁盘占用与 14 类记录 |
 
-> 以上改动后截图使用虚构示例数据（张三 / 李四 / 王五），不包含本机真实简历信息。
+> 以上改动后截图均使用虚构示例数据，不包含本机真实简历、对话或面试信息。
+
+### 模型对话（纸墨 2.0 · 编辑台）
+
+| 对话阅读与输入区 | 空白会话：开场提示 |
+|:---:|:---:|
+| <img src="docs/screenshots/after-chat.png" width="100%" alt="改动后：模型对话" /> | <img src="docs/screenshots/after-chat-empty.png" width="100%" alt="改动后：模型对话空白会话" /> |
+| 纸张会话侧栏 + 当前项朱砂短线；助手左侧墨线 / 用户浅纸气泡；输入区右下角模型选择与发送 | 衬线开场标题 + 三条可点击提示（只回填输入框，由用户确认发送），不伪造业务数据读取能力 |
+
+### 求职洞察：改动前 vs 改动后
+
+| 改动前（v1.15「纸墨」历史截图） | 改动后（纸墨 2.0 · 编辑台） |
+|:---:|:---:|
+| <img src="docs/screenshots/insights.png" width="100%" alt="改动前：求职洞察" /> | <img src="docs/screenshots/after-insights.png" width="100%" alt="改动后：求职洞察" /> |
+| 顶部统计条、单列同质白卡、12px 辅助文字 | 结论先行的宋体总结块 + 两栏 bento 分析布局 + 统一 13px 辅助文字与入场条形 |
+
+| 归因分析：两栏指标卡展开 | 漏斗与渠道 |
+|:---:|:---:|
+| <img src="docs/screenshots/after-insights-grid.png" width="100%" alt="改动后：归因分析两栏指标卡" /> | <img src="docs/screenshots/after-insights-funnel.png" width="100%" alt="改动后：漏斗与渠道" /> |
+| 知识点 / 失分类型 / 轮次通过率 / 公司画像 / 高频问题 / 跨场趋势 | 漏斗条入场动画 + 细墨线表格，数值列右对齐等宽 |
+
+### 暗色主题（改动后）
+
+| 模型对话 | 求职洞察 |
+|:---:|:---:|
+| <img src="docs/screenshots/after-chat-dark.png" width="100%" alt="改动后：暗色模型对话" /> | <img src="docs/screenshots/after-insights-dark.png" width="100%" alt="改动后：暗色求职洞察" /> |
+| 炭黑纸桌 + 浅纸用户气泡 + 暖纸反相发送按钮 | 炭黑纸桌 + 宋体结论块 + 深色图表条与墨线层级 |
 
 ### 改动前截图（v1.15「纸墨」历史截图）
 
-| 真实面试复盘（改动前） | 求职洞察（改动前） | Offer 决策（改动前） |
-|:---:|:---:|:---:|
-| <img src="docs/screenshots/review-detail.png" width="100%" alt="改动前：面试复盘详情" /> | <img src="docs/screenshots/insights.png" width="100%" alt="改动前：求职洞察" /> | <img src="docs/screenshots/offers.png" width="100%" alt="改动前：Offer 决策" /> |
-| 转写、结构化分析、失分标签与改进行动 | 跨场归因：知识点失败率、失分频次、轮次通过率与趋势 | 固定 12 维同维度对比，保留 / 淘汰可反悔 |
+| 真实面试复盘（改动前） | Offer 决策（改动前） |
+|:---:|:---:|
+| <img src="docs/screenshots/review-detail.png" width="100%" alt="改动前：面试复盘详情" /> | <img src="docs/screenshots/offers.png" width="100%" alt="改动前：Offer 决策" /> |
+| 转写、结构化分析、失分标签与改进行动 | 固定 12 维同维度对比，保留 / 淘汰可反悔 |
 
-> 首期样板先落地设计地基、应用外壳、分析报告页与简历中心；以上三个业务页将在后续按新规范逐页升级。
+> P1 已完成设计地基、应用外壳、分析报告、简历中心、设置（数据与本地存储）、模型对话与求职洞察；面试复盘、Offer 决策、岗位库、LLM 工作台与模拟面试将在 P2 按新规范逐页升级。
 
 ## 为什么做
 
