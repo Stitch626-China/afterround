@@ -353,7 +353,7 @@ function onEmptyAction(): void {
 </script>
 
 <template>
-  <div class="page" :class="{ embedded }">
+  <div class="page applications-view" :class="{ embedded }">
     <header v-if="!embedded" class="page-head">
       <p class="lead">
         一次投递 = 岗位 + 简历版本；状态向前同步岗位，投递时间线串起后续面试与 Offer。
@@ -366,46 +366,72 @@ function onEmptyAction(): void {
       在岗位列表打开岗位详情，点「记录投递」新增；这里统一查看进度、面试与 Offer 时间线。
     </p>
 
-    <section v-if="formOpen && !embedded" class="form">
+    <section v-if="formOpen && !embedded" class="form-card">
+      <div class="card-head form-head">
+        <h2 class="card-title">记录投递</h2>
+        <span class="meta">一次投递 = 岗位 + 简历版本；状态向前同步岗位</span>
+      </div>
       <div class="form-grid">
-        <label>
-          岗位
-          <select v-model.number="draft.jobPositionId">
+        <div class="field">
+          <label class="field-label" for="application-job">岗位</label>
+          <select id="application-job" v-model.number="draft.jobPositionId" class="select">
             <option :value="null" disabled>选择岗位</option>
             <option v-for="job in jobs" :key="job.id" :value="job.id">
               {{ job.title || '解析中…' }}{{ job.companyName ? ` · ${job.companyName}` : '' }}
             </option>
           </select>
-        </label>
-        <label>
-          简历版本
-          <select v-model.number="draft.resumeId">
+        </div>
+        <div class="field">
+          <label class="field-label" for="application-resume">简历版本</label>
+          <select id="application-resume" v-model.number="draft.resumeId" class="select">
             <option :value="0">不指定</option>
             <option v-for="resume in resumes" :key="resume.id" :value="resume.id">
               {{ resume.fileName }}
             </option>
           </select>
-        </label>
-        <label>
-          投递渠道
-          <input v-model="draft.channel" maxlength="64" placeholder="BOSS / 官网 / 内推" />
-        </label>
-        <label>
-          投递时间
+        </div>
+        <div class="field">
+          <label class="field-label" for="application-channel">投递渠道</label>
+          <input
+            id="application-channel"
+            v-model="draft.channel"
+            class="input"
+            maxlength="64"
+            placeholder="BOSS / 官网 / 内推"
+          />
+        </div>
+        <div class="field">
+          <span class="field-label">投递时间</span>
           <DateTimeField v-model="draft.appliedAt" />
-        </label>
-        <label>
-          初始状态
-          <select v-model="draft.status">
+        </div>
+        <div class="field">
+          <label class="field-label" for="application-status">初始状态</label>
+          <select id="application-status" v-model="draft.status" class="select">
             <option v-for="status in STATUSES" :key="status" :value="status">{{ STATUS_TEXT[status] }}</option>
           </select>
-        </label>
-        <label>
-          结果备注
-          <input v-model="draft.outcome" maxlength="500" placeholder="如 简历淘汰 / 面试淘汰（可选）" />
-        </label>
+        </div>
+        <div class="field">
+          <label class="field-label" for="application-outcome">结果备注</label>
+          <input
+            id="application-outcome"
+            v-model="draft.outcome"
+            class="input"
+            maxlength="500"
+            placeholder="如 简历淘汰 / 面试淘汰（可选）"
+          />
+        </div>
       </div>
-      <textarea v-model="draft.notes" rows="2" maxlength="2000" placeholder="备注（可选）" />
+      <div class="field">
+        <label class="field-label" for="application-notes">备注</label>
+        <textarea
+          id="application-notes"
+          v-model="draft.notes"
+          class="textarea"
+          rows="2"
+          maxlength="2000"
+          placeholder="备注（可选）"
+        />
+      </div>
       <div class="actions">
         <button type="button" class="btn primary" :disabled="saving" @click="create">
           {{ saving ? '保存中…' : '保存' }}
@@ -415,14 +441,21 @@ function onEmptyAction(): void {
     </section>
 
     <div class="filters">
-      <select v-model="filters.status" @change="search">
+      <select
+        v-model="filters.status"
+        class="select filter-select"
+        aria-label="按投递状态筛选"
+        @change="search"
+      >
         <option value="">全部状态</option>
         <option v-for="status in STATUSES" :key="status" :value="status">{{ STATUS_TEXT[status] }}</option>
       </select>
       <input
         v-model="filters.keyword"
+        class="input filter-input"
         type="search"
         placeholder="公司名或岗位名"
+        aria-label="搜索公司名或岗位名"
         @keyup.enter="search"
       />
       <button type="button" class="btn ghost" @click="search">查询</button>
@@ -448,160 +481,185 @@ function onEmptyAction(): void {
     />
 
     <template v-else>
-      <ul class="list">
-        <li v-for="item in items" :key="item.id" class="row">
-          <div class="row-main">
-            <div class="row-title-line">
-              <strong class="row-title">{{ item.jobTitle || '未命名岗位' }}</strong>
-              <span class="status" :class="STATUS_TONE[item.status]">
-                {{ STATUS_TEXT[item.status] ?? item.status }}
-              </span>
-              <span v-if="item.interviewCount" class="tag">{{ item.interviewCount }} 轮面试</span>
-            </div>
-            <p class="row-meta">{{ meta(item) }}</p>
-            <p v-if="item.outcome" class="row-outcome">结果：{{ item.outcome }}</p>
-          </div>
-          <div class="row-actions">
-            <select :value="item.status" aria-label="更新投递状态" @change="changeStatus(item, $event)">
-              <option v-for="status in STATUSES" :key="status" :value="status">
-                {{ STATUS_TEXT[status] }}
-              </option>
-            </select>
-            <button type="button" class="link" @click="toggleTimeline(item)">
-              {{ timelineId === item.id ? '收起时间线' : '时间线' }}
-            </button>
-            <template v-if="confirmId === item.id">
-              <button type="button" class="link danger" @click="remove(item)">确认删除</button>
-              <button type="button" class="link" @click="confirmId = null">取消</button>
-            </template>
-            <button v-else type="button" class="link danger" @click="confirmId = item.id">删除</button>
-          </div>
-          <div v-if="timelineId === item.id && timeline" class="timeline">
-            <div v-if="pendingVerifyCount" class="banner warning">
-              第 {{ latestRoundNo }} 轮面试已记录，有 {{ pendingVerifyCount }} 条旧行动待验证
-              <RouterLink to="/reviews?tab=improvements" class="link">去验证 →</RouterLink>
-            </div>
-            <p class="timeline-line">
-              投递于 {{ formatDateTime(timeline.application.appliedAt) }}
-              <span v-if="timeline.application.channel"> · {{ timeline.application.channel }}</span>
-            </p>
-            <div v-if="timeline.offer" class="timeline-offer">
-              <strong>Offer</strong>
-              <span>
-                {{ timeline.offer.companyName || '公司未填' }} ·
-                {{ timeline.offer.jobPositionTitle || '岗位未填' }} ·
-                {{ salary(timeline.offer.monthlySalary) }} ·
-                {{ timeline.offer.group === 'KEEP' ? '保留' : '淘汰' }}
-              </span>
-            </div>
-            <p v-else class="timeline-empty">暂无关联 Offer；可在 Offer 决策中关联这条投递。</p>
-            <p class="timeline-empty">
-              面试轮次 {{ timeline.events.length }} 条、改进行动 {{ timeline.actions.length }} 条。
-            </p>
-            <ul v-if="timeline.events.length" class="timeline-events">
-              <li v-for="event in timeline.events" :key="event.id" class="timeline-event">
-                <div class="timeline-event-line">
-                  <span>第 {{ event.roundNo }} 轮</span>
-                  <span class="tag">{{ ROUND_TYPE_TEXT[event.roundType] ?? event.roundType }}</span>
-                  <span class="status" :class="EVENT_RESULT_TONE[event.result]">
-                    {{ INTERVIEW_RESULT_TEXT[event.result] ?? event.result }}
+      <section class="list-sheet">
+        <div class="list-head">
+          <span>投递岗位</span>
+          <span class="head-actions">状态与操作</span>
+        </div>
+        <ul class="list">
+          <li v-for="item in items" :key="item.id" class="row">
+            <div class="row-top">
+              <div class="row-main">
+                <div class="row-title-line">
+                  <strong class="row-title">{{ item.jobTitle || '未命名岗位' }}</strong>
+                  <span class="status" :class="STATUS_TONE[item.status]">
+                    {{ STATUS_TEXT[item.status] ?? item.status }}
                   </span>
-                  <span class="meta">{{ formatDateTime(event.interviewTime) }}</span>
-                  <span v-if="event.interviewerRole" class="meta">{{ event.interviewerRole }}</span>
-                  <span v-if="event.format" class="meta">{{ FORMAT_TEXT[event.format] ?? event.format }}</span>
-                  <button
-                    v-if="eventEditId !== event.id"
-                    type="button"
-                    class="link"
-                    @click="startEventEdit(event)"
-                  >
-                    编辑
-                  </button>
-                  <template v-if="!event.reviewSessionId">
-                    <template v-if="eventConfirmId === event.id">
+                  <span v-if="item.interviewCount" class="tag">{{ item.interviewCount }} 轮面试</span>
+                </div>
+                <p class="row-meta">{{ meta(item) }}</p>
+                <p v-if="item.outcome" class="row-outcome">结果：{{ item.outcome }}</p>
+              </div>
+              <div class="row-actions">
+                <select
+                  :value="item.status"
+                  class="select status-select"
+                  aria-label="更新投递状态"
+                  @change="changeStatus(item, $event)"
+                >
+                  <option v-for="status in STATUSES" :key="status" :value="status">
+                    {{ STATUS_TEXT[status] }}
+                  </option>
+                </select>
+                <button type="button" class="link" @click="toggleTimeline(item)">
+                  {{ timelineId === item.id ? '收起时间线' : '时间线' }}
+                </button>
+                <template v-if="confirmId === item.id">
+                  <button type="button" class="link danger" @click="remove(item)">确认删除</button>
+                  <button type="button" class="link" @click="confirmId = null">取消</button>
+                </template>
+                <button v-else type="button" class="link danger" @click="confirmId = item.id">删除</button>
+              </div>
+            </div>
+            <div v-if="timelineId === item.id && timeline" class="timeline">
+              <div v-if="pendingVerifyCount" class="banner warning">
+                第 {{ latestRoundNo }} 轮面试已记录，有 {{ pendingVerifyCount }} 条旧行动待验证
+                <RouterLink to="/reviews?tab=improvements" class="link">去验证 →</RouterLink>
+              </div>
+              <p class="timeline-line">
+                投递于 {{ formatDateTime(timeline.application.appliedAt) }}
+                <span v-if="timeline.application.channel"> · {{ timeline.application.channel }}</span>
+              </p>
+              <div v-if="timeline.offer" class="timeline-offer">
+                <strong>Offer</strong>
+                <span>
+                  {{ timeline.offer.companyName || '公司未填' }} ·
+                  {{ timeline.offer.jobPositionTitle || '岗位未填' }} ·
+                  {{ salary(timeline.offer.monthlySalary) }} ·
+                  {{ timeline.offer.group === 'KEEP' ? '保留' : '淘汰' }}
+                </span>
+              </div>
+              <p v-else class="timeline-empty">暂无关联 Offer；可在 Offer 决策中关联这条投递。</p>
+              <p class="timeline-empty">
+                面试轮次 {{ timeline.events.length }} 条、改进行动 {{ timeline.actions.length }} 条。
+              </p>
+              <ul v-if="timeline.events.length" class="timeline-events">
+                <li v-for="event in timeline.events" :key="event.id" class="timeline-event">
+                  <div class="timeline-event-line">
+                    <span class="round-label">第 {{ event.roundNo }} 轮</span>
+                    <span class="tag">{{ ROUND_TYPE_TEXT[event.roundType] ?? event.roundType }}</span>
+                    <span class="status" :class="EVENT_RESULT_TONE[event.result]">
+                      {{ INTERVIEW_RESULT_TEXT[event.result] ?? event.result }}
+                    </span>
+                    <span class="meta">{{ formatDateTime(event.interviewTime) }}</span>
+                    <span v-if="event.interviewerRole" class="meta">{{ event.interviewerRole }}</span>
+                    <span v-if="event.format" class="meta">{{ FORMAT_TEXT[event.format] ?? event.format }}</span>
+                    <span class="event-actions-inline">
+                      <button
+                        v-if="eventEditId !== event.id"
+                        type="button"
+                        class="link"
+                        @click="startEventEdit(event)"
+                      >
+                        编辑
+                      </button>
+                      <template v-if="!event.reviewSessionId">
+                        <template v-if="eventConfirmId === event.id">
+                          <button
+                            type="button"
+                            class="link danger"
+                            :disabled="eventDeletingId === event.id"
+                            @click="removeEvent(event)"
+                          >
+                            确认删除
+                          </button>
+                          <button type="button" class="link" @click="eventConfirmId = null">取消</button>
+                        </template>
+                        <button v-else type="button" class="link danger" @click="eventConfirmId = event.id">
+                          删除
+                        </button>
+                      </template>
+                      <RouterLink v-else :to="`/reviews/${event.reviewSessionId}`" class="link">
+                        复盘 →
+                      </RouterLink>
+                    </span>
+                  </div>
+                  <div v-if="eventEditId === event.id" class="event-edit">
+                    <label class="field">
+                      <span class="field-label">轮次类型</span>
+                      <select v-model="eventDraft.roundType" class="select">
+                        <option v-for="type in ROUND_TYPES" :key="type" :value="type">
+                          {{ ROUND_TYPE_TEXT[type] }}
+                        </option>
+                      </select>
+                    </label>
+                    <label class="field">
+                      <span class="field-label">面试官</span>
+                      <input
+                        v-model="eventDraft.interviewerRole"
+                        class="input"
+                        maxlength="64"
+                        placeholder="如 技术负责人"
+                      />
+                    </label>
+                    <label class="field">
+                      <span class="field-label">形式</span>
+                      <select v-model="eventDraft.format" class="select">
+                        <option value="">未填写</option>
+                        <option v-for="format in FORMATS" :key="format" :value="format">
+                          {{ FORMAT_TEXT[format] }}
+                        </option>
+                      </select>
+                    </label>
+                    <div class="field">
+                      <span class="field-label">时间</span>
+                      <DateTimeField v-model="eventDraft.interviewTime" />
+                    </div>
+                    <label class="field wide">
+                      <span class="field-label">备注</span>
+                      <input
+                        v-model="eventDraft.notes"
+                        class="input"
+                        maxlength="1000"
+                        placeholder="备注（可选）"
+                      />
+                    </label>
+                    <div class="event-actions">
                       <button
                         type="button"
-                        class="link danger"
-                        :disabled="eventDeletingId === event.id"
-                        @click="removeEvent(event)"
+                        class="btn ghost"
+                        :disabled="eventSaving"
+                        @click="saveEvent(event)"
                       >
-                        确认删除
+                        {{ eventSaving ? '保存中…' : '保存' }}
                       </button>
-                      <button type="button" class="link" @click="eventConfirmId = null">取消</button>
-                    </template>
-                    <button v-else type="button" class="link danger" @click="eventConfirmId = event.id">
-                      删除
-                    </button>
-                  </template>
-                  <RouterLink v-else :to="`/reviews/${event.reviewSessionId}`" class="link">
-                    复盘 →
-                  </RouterLink>
-                </div>
-                <div v-if="eventEditId === event.id" class="event-edit">
-                  <label>
-                    轮次类型
-                    <select v-model="eventDraft.roundType">
-                      <option v-for="type in ROUND_TYPES" :key="type" :value="type">
-                        {{ ROUND_TYPE_TEXT[type] }}
-                      </option>
-                    </select>
-                  </label>
-                  <label>
-                    面试官
-                    <input v-model="eventDraft.interviewerRole" maxlength="64" placeholder="如 技术负责人" />
-                  </label>
-                  <label>
-                    形式
-                    <select v-model="eventDraft.format">
-                      <option value="">未填写</option>
-                      <option v-for="format in FORMATS" :key="format" :value="format">
-                        {{ FORMAT_TEXT[format] }}
-                      </option>
-                    </select>
-                  </label>
-                  <label>
-                    时间
-                    <DateTimeField v-model="eventDraft.interviewTime" />
-                  </label>
-                  <label class="wide">
-                    备注
-                    <input v-model="eventDraft.notes" maxlength="1000" placeholder="备注（可选）" />
-                  </label>
-                  <div class="event-actions">
-                    <button
-                      type="button"
-                      class="btn ghost"
-                      :disabled="eventSaving"
-                      @click="saveEvent(event)"
-                    >
-                      {{ eventSaving ? '保存中…' : '保存' }}
-                    </button>
-                    <button type="button" class="btn quiet" @click="eventEditId = null">取消</button>
+                      <button type="button" class="btn quiet" @click="eventEditId = null">取消</button>
+                    </div>
                   </div>
-                </div>
-              </li>
-            </ul>
-            <ul v-if="timeline.reviews.length" class="timeline-reviews">
-              <li v-for="review in timeline.reviews" :key="review.id">
-                <RouterLink :to="`/reviews/${review.id}`" class="link">
-                  第 {{ review.roundNo }} 轮复盘 · {{ statusText(review.status) }} →
-                </RouterLink>
-              </li>
-            </ul>
-            <RouterLink
-              v-else
-              :to="{ path: '/reviews', query: { applicationId: String(item.id) } }"
-              class="link"
-            >
-              还没有复盘，去创建 →
-            </RouterLink>
-          </div>
-        </li>
-      </ul>
+                </li>
+              </ul>
+              <ul v-if="timeline.reviews.length" class="timeline-reviews">
+                <li v-for="review in timeline.reviews" :key="review.id">
+                  <RouterLink :to="`/reviews/${review.id}`" class="link">
+                    第 {{ review.roundNo }} 轮复盘 · {{ statusText(review.status) }} →
+                  </RouterLink>
+                </li>
+              </ul>
+              <RouterLink
+                v-else
+                :to="{ path: '/reviews', query: { applicationId: String(item.id) } }"
+                class="link"
+              >
+                还没有复盘，去创建 →
+              </RouterLink>
+            </div>
+          </li>
+        </ul>
+      </section>
 
       <div v-if="pages > 1" class="pager">
         <button type="button" class="btn ghost" :disabled="page <= 1" @click="go(-1)">上一页</button>
-        <span>{{ page }} / {{ pages }}</span>
+        <span>第 {{ page }} / {{ pages }} 页</span>
         <button type="button" class="btn ghost" :disabled="page >= pages" @click="go(1)">下一页</button>
       </div>
     </template>
@@ -610,95 +668,90 @@ function onEmptyAction(): void {
 
 <style scoped>
 .page {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-5);
+  gap: 16px;
 }
 
 .page.embedded {
-  gap: var(--space-4);
+  gap: 16px;
 }
 
 .embedded-hint {
   margin: 0;
   color: var(--text-3);
   font-size: var(--fs-sm);
+  line-height: 1.65;
 }
 
-.lead {
-  margin: 0;
-  max-width: 680px;
-  color: var(--text-2);
-}
-
-.form {
+.form-card {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
-  padding: var(--space-5);
+  gap: 14px;
+  padding: 22px 26px 24px;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-card);
+  box-shadow: var(--shadow-rest);
+}
+
+.form-head {
+  margin-bottom: 0;
+  align-items: baseline;
+}
+
+.form-head .card-title {
+  margin: 0;
 }
 
 .form-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  gap: var(--space-3);
-}
-
-.form label {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  color: var(--text-3);
-  font-size: var(--fs-overline);
-  font-weight: 500;
-  letter-spacing: 0.04em;
-}
-
-.form select,
-.form input,
-.form textarea,
-.filters select,
-.filters input,
-.row-actions select {
-  height: 34px;
-  padding: 0 var(--space-3);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-btn);
-  background: var(--surface);
-  color: var(--text);
-  font-family: var(--font-sans);
-  font-size: var(--fs-sm);
-}
-
-.form textarea {
-  height: auto;
-  padding: var(--space-2) var(--space-3);
-  resize: vertical;
-}
-
-.form select:focus-visible,
-.form input:focus-visible,
-.form textarea:focus-visible,
-.filters select:focus-visible,
-.filters input:focus-visible,
-.row-actions select:focus-visible {
-  outline: 1px solid var(--primary);
-  outline-offset: 0;
-  box-shadow: 0 0 0 3px var(--primary-soft);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px 14px;
 }
 
 .actions {
   display: flex;
-  gap: var(--space-2);
+  gap: 8px;
+  padding-top: 2px;
 }
 
 .filters {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-2);
+  align-items: center;
+  gap: 8px;
+}
+
+.filter-select {
+  width: 150px;
+}
+
+.filter-input {
+  width: 220px;
+}
+
+.list-sheet {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-rest);
+  overflow: hidden;
+}
+
+.list-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 16px;
+  height: 42px;
+  padding: 0 24px;
+  border-bottom: 1px solid var(--border-strong);
+  color: var(--text-3);
+  font-size: var(--fs-sm);
+  font-weight: 500;
+}
+
+.head-actions {
+  text-align: right;
 }
 
 .list {
@@ -707,18 +760,13 @@ function onEmptyAction(): void {
   margin: 0;
   padding: 0;
   list-style: none;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-card);
-  overflow: hidden;
 }
 
 .row {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-3);
-  padding: 12px 20px;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 24px;
   border-bottom: 1px solid var(--border);
   transition: background var(--dur-1) var(--ease);
 }
@@ -731,8 +779,14 @@ function onEmptyAction(): void {
   background: var(--surface-muted);
 }
 
+.row-top {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 16px;
+}
+
 .row-main {
-  flex: 1 1 260px;
   min-width: 0;
 }
 
@@ -740,64 +794,92 @@ function onEmptyAction(): void {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-2);
+  gap: 8px;
 }
 
 .row-title {
-  font-size: 13.5px;
-  font-weight: 500;
+  color: var(--text);
+  font-family: var(--font-serif);
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.45;
+  letter-spacing: -0.01em;
 }
 
-.row-meta,
+.row-meta {
+  margin: 5px 0 0;
+  color: var(--text-3);
+  font-size: var(--fs-sm);
+  line-height: 1.6;
+}
+
 .row-outcome {
   margin: 4px 0 0;
-  color: var(--text-3);
-  font-size: 12px;
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+  line-height: 1.6;
 }
 
 .row-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-3);
+  justify-content: flex-end;
+  gap: 8px 14px;
+  padding-top: 2px;
+  white-space: nowrap;
+}
+
+.status-select {
+  width: auto;
+  min-width: 108px;
+  height: 34px;
+  padding: 0 10px;
 }
 
 .timeline {
-  flex: 1 1 100%;
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding-top: var(--space-3);
-  border-top: 1px solid var(--border);
+  gap: 10px;
+  padding: 16px 18px;
+  background: var(--surface-muted);
+  border-radius: var(--radius-btn);
+}
+
+.timeline .banner {
+  align-items: center;
 }
 
 .timeline-line,
 .timeline-empty {
   margin: 0;
   color: var(--text-3);
-  font-size: 12px;
+  font-size: var(--fs-sm);
+  line-height: 1.6;
 }
 
 .timeline-offer {
   display: flex;
-  gap: var(--space-2);
-  font-size: 12px;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+  padding-left: 12px;
+  border-left: 2px solid var(--primary);
   color: var(--text-2);
+  font-size: var(--fs-sm);
+  line-height: 1.6;
 }
 
-.timeline-reviews {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  margin: 0;
-  padding-left: var(--space-4);
-  font-size: 12px;
+.timeline-offer strong {
+  color: var(--text);
+  font-family: var(--font-serif);
+  font-size: 15px;
+  font-weight: 600;
 }
 
 .timeline-events {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -806,62 +888,77 @@ function onEmptyAction(): void {
 .timeline-event {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 10px;
+  padding: 10px 0;
+  border-top: 1px solid var(--border);
+}
+
+.timeline-event:first-child {
+  padding-top: 2px;
+  border-top: none;
+}
+
+.timeline-event:last-child {
+  padding-bottom: 2px;
 }
 
 .timeline-event-line {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-2);
+  gap: 8px 10px;
   color: var(--text-2);
-  font-size: 12px;
+  font-size: var(--fs-sm);
+  line-height: 1.6;
+}
+
+.round-label {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.event-actions-inline {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
 }
 
 .event-edit {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
-  gap: var(--space-2);
-  padding: var(--space-3);
-  border: 1px dashed var(--border-strong);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px 12px;
+  padding: 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: var(--radius-btn);
 }
 
-.event-edit label {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  color: var(--text-3);
-  font-size: var(--fs-overline);
-}
-
-.event-edit label.wide,
+.event-edit .wide,
 .event-actions {
   grid-column: 1 / -1;
 }
 
-.event-edit select,
-.event-edit input {
-  height: 30px;
-  padding: 0 var(--space-2);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-btn);
-  background: var(--surface);
-  color: var(--text);
-  font-size: 12.5px;
-}
-
 .event-actions {
   display: flex;
-  gap: var(--space-2);
+  gap: 8px;
+}
+
+.timeline-reviews {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 10px 0 0;
+  border-top: 1px solid var(--border);
+  list-style: none;
+  font-size: var(--fs-sm);
+  line-height: 1.6;
 }
 
 .pager {
-  display: flex;
-  align-items: center;
   justify-content: center;
-  gap: var(--space-3);
-  color: var(--text-3);
-  font-size: var(--fs-sm);
+  gap: 12px;
 }
 </style>
