@@ -129,6 +129,66 @@ class ChatMessageServiceToolTest {
         }
     }
 
+    /** 返回指定长度字符串结果（JSON 长度约为 n + 8），用于验证结果预算。 */
+    private static ChatTool sizedTool() {
+        return new ChatTool() {
+            @Override
+            public String name() {
+                return "sized_tool";
+            }
+
+            @Override
+            public String label() {
+                return "测试";
+            }
+
+            @Override
+            public String description() {
+                return "返回指定长度的结果";
+            }
+
+            @Override
+            public Map<String, Object> parameters() {
+                return Map.of("type", "object");
+            }
+
+            @Override
+            public Object execute(JsonNode args) {
+                return Map.of("t", "x".repeat(args.path("n").asInt()));
+            }
+        };
+    }
+
+    /** 执行时抛出指定异常的工具，用于验证异常归类与脱敏提示。 */
+    private static ChatTool throwingTool(String name, RuntimeException failure) {
+        return new ChatTool() {
+            @Override
+            public String name() {
+                return name;
+            }
+
+            @Override
+            public String label() {
+                return "测试";
+            }
+
+            @Override
+            public String description() {
+                return "抛出异常";
+            }
+
+            @Override
+            public Map<String, Object> parameters() {
+                return Map.of("type", "object");
+            }
+
+            @Override
+            public Object execute(JsonNode args) {
+                throw failure;
+            }
+        };
+    }
+
     private static final class Harness {
 
         private final ChatSessionMapper sessionMapper = mock(ChatSessionMapper.class);
@@ -145,6 +205,10 @@ class ChatMessageServiceToolTest {
         private long nextId = 1L;
 
         private Harness(ChatTool... tools) {
+            this(12000, 24000, tools);
+        }
+
+        private Harness(int toolResultMaxChars, int toolTotalResultMaxChars, ChatTool... tools) {
             when(sessionService.require(1L)).thenReturn(session());
             when(sessionMapper.update(isNull(), any())).thenReturn(1);
             when(messageMapper.insert(any(com.jobpilot.modules.chat.entity.ChatMessage.class))).thenAnswer(invocation -> {
@@ -163,7 +227,7 @@ class ChatMessageServiceToolTest {
                     Boolean.TRUE.equals(invocation.getArgument(0)) ? "tools-on" : "tools-off");
             this.toolRegistry = new ChatToolRegistry(List.of(tools));
             this.service = new ChatMessageService(sessionMapper, messageMapper, sessionService, registry,
-                    callLogger, toolRegistry, prompts, 50, 4, 8, 4, 12000, 24000);
+                    callLogger, toolRegistry, prompts, 50, 4, 8, 4, toolResultMaxChars, toolTotalResultMaxChars);
         }
 
         private List<ChatStreamEvent> run() {
@@ -466,5 +530,174 @@ class ChatMessageServiceToolTest {
         verify(h.callLogger, times(1)).log(eq("CHAT"), eq("fake"), eq("m"), any(), any(), any(),
                 anyLong(), eq(false), eq("客户端取消"));
         verify(h.sessionMapper, atLeast(2)).update(isNull(), any());
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void unknownToolAndInvalidArgumentsAreReportedToModel() {
+        TestTool tool = new TestTool("test_tool", false);
+        Harness h = new Harness(tool);
+        when(h.client.stream(anyString(), anyList(), anyList())).thenReturn(
+                Flux.just(toolChunk(null, 10,
+                        delta(0, "call_1", "nope_tool", "{}"),
+                        delta(1, "call_2", "test_tool", "{}"))),
+                Flux.just(finalChunk("无法查询", 20)));
+
+        List<ChatStreamEvent> events = h.run();
+
+        assertThat(events).extracting(ChatStreamEvent::type).containsExactly("delta", "done");
+        ArgumentCaptor<List<ChatMessage>> captor = ArgumentCaptor.forClass(List.class);
+        verify(h.client, times(2)).stream(eq("m"), captor.capture(), anyList());
+        List<ChatMessage> secondRequest = captor.getAllValues().get(1);
+        assertThat(secondRequest).extracting(ChatMessage::role)
+                .containsExactly("system", "user", "assistant", "tool", "tool");
+        assertThat(secondRequest.get(3).content()).contains("UNKNOWN_TOOL").contains("nope_tool");
+        assertThat(secondRequest.get(4).content()).contains("INVALID_ARGUMENTS").contains("q 不能为空");
+        assertThat(tool.executions).isZero();
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void toolExceptionsBecomeSanitizedErrors() {
+        ChatTool broken = throwingTool("broken_tool", new IllegalStateException("db down"));
+        ChatTool blankBiz = throwingTool("blank_tool", BizException.of(ErrorCode.NOT_FOUND, " "));
+        Harness h = new Harness(broken, blankBiz);
+        when(h.client.stream(anyString(), anyList(), anyList())).thenReturn(
+                Flux.just(toolChunk(null, 10,
+                        delta(0, "call_1", "broken_tool", "{}"),
+                        delta(1, "call_2", "blank_tool", "{}"))),
+                Flux.just(finalChunk("已处理", 20)));
+
+        List<ChatStreamEvent> events = h.run();
+
+        assertThat(events).extracting(ChatStreamEvent::type)
+                .containsExactly("tool_start", "tool_error", "tool_start", "tool_error", "delta", "done");
+        assertThat(events.get(1).message()).isEqualTo("查询失败，请稍后重试");
+        assertThat(events.get(3).message()).isEqualTo("查询失败");
+        ArgumentCaptor<List<ChatMessage>> captor = ArgumentCaptor.forClass(List.class);
+        verify(h.client, times(2)).stream(eq("m"), captor.capture(), anyList());
+        List<ChatMessage> secondRequest = captor.getAllValues().get(1);
+        assertThat(secondRequest.get(3).content()).contains("TOOL_FAILED").contains("查询失败，请稍后重试")
+                .doesNotContain("db down");
+        assertThat(secondRequest.get(4).content()).contains("TOOL_FAILED").contains("查询失败");
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void totalResultBudgetRejectsFurtherToolCalls() {
+        Harness h = new Harness(2000, 2000, sizedTool());
+        when(h.client.stream(anyString(), anyList(), anyList())).thenReturn(
+                Flux.just(toolChunk(null, 10,
+                        delta(0, "call_1", "sized_tool", "{\"n\":1992}"),
+                        delta(1, "call_2", "sized_tool", "{\"n\":10}"))),
+                Flux.just(finalChunk("预算内回答", 20)));
+
+        List<ChatStreamEvent> events = h.run();
+
+        assertThat(events).extracting(ChatStreamEvent::type)
+                .containsExactly("tool_start", "tool_end", "delta", "done");
+        ArgumentCaptor<List<ChatMessage>> captor = ArgumentCaptor.forClass(List.class);
+        verify(h.client, times(2)).stream(eq("m"), captor.capture(), anyList());
+        List<ChatMessage> secondRequest = captor.getAllValues().get(1);
+        assertThat(secondRequest.get(3).content()).hasSize(2000);
+        assertThat(secondRequest.get(4).content())
+                .contains("RESULT_BUDGET_EXCEEDED").contains("\"truncated\":true");
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void oversizedAndNormalResultsObserveTotalBudget() {
+        Harness h = new Harness(2000, 3000, sizedTool());
+        when(h.client.stream(anyString(), anyList(), anyList())).thenReturn(
+                Flux.just(toolChunk(null, 10,
+                        delta(0, "call_1", "sized_tool", "{\"n\":2500}"),
+                        delta(1, "call_2", "sized_tool", "{\"n\":2600}"),
+                        delta(2, "call_3", "sized_tool", "{\"n\":1492}"))),
+                Flux.just(finalChunk("按预算回答", 20)));
+
+        List<ChatStreamEvent> events = h.run();
+
+        assertThat(events).extracting(ChatStreamEvent::type)
+                .containsExactly("tool_start", "tool_end", "tool_start", "tool_error", "tool_start", "tool_error",
+                        "delta", "done");
+        ArgumentCaptor<List<ChatMessage>> captor = ArgumentCaptor.forClass(List.class);
+        verify(h.client, times(2)).stream(eq("m"), captor.capture(), anyList());
+        List<ChatMessage> secondRequest = captor.getAllValues().get(1);
+        assertThat(secondRequest.get(3).content()).contains("\"truncated\":true");
+        assertThat(secondRequest.get(4).content()).contains("RESULT_BUDGET_EXCEEDED");
+        assertThat(secondRequest.get(5).content()).contains("RESULT_BUDGET_EXCEEDED");
+    }
+
+    @Test
+    void synchronousStreamFailureEmitsErrorEventAndLogsFailure() {
+        TestTool tool = new TestTool("test_tool", false);
+        Harness h = new Harness(tool);
+        when(h.client.stream(anyString(), anyList(), anyList()))
+                .thenThrow(new IllegalStateException("sync boom"));
+
+        List<ChatStreamEvent> events = h.run();
+
+        assertThat(events).hasSize(1);
+        assertThat(events.get(0).type()).isEqualTo("error");
+        assertThat(events.get(0).message()).isEqualTo("sync boom");
+        verify(h.callLogger, times(1)).log(eq("CHAT"), eq("fake"), eq("m"), any(), any(), any(),
+                anyLong(), eq(false), eq("sync boom"));
+        assertThat(h.inserted()).extracting(com.jobpilot.modules.chat.entity.ChatMessage::getRole)
+                .containsExactly("USER");
+    }
+
+    @Test
+    void streamErrorWithoutMessageUsesDefaultErrorText() {
+        TestTool tool = new TestTool("test_tool", false);
+        Harness h = new Harness(tool);
+        when(h.client.stream(anyString(), anyList(), anyList())).thenReturn(Flux.error(new RuntimeException()));
+
+        List<ChatStreamEvent> events = h.run();
+
+        assertThat(events).hasSize(1);
+        assertThat(events.get(0).type()).isEqualTo("error");
+        assertThat(events.get(0).message()).isEqualTo("模型调用失败");
+    }
+
+    @Test
+    void doneUsesRequestedModelWhenUpstreamOmitsModel() {
+        TestTool tool = new TestTool("test_tool", false);
+        Harness h = new Harness(tool);
+        when(h.client.stream(anyString(), anyList(), anyList()))
+                .thenReturn(Flux.just(new StreamChunk("你好", null, 7)));
+
+        List<ChatStreamEvent> events = h.run();
+
+        ChatStreamEvent done = events.get(events.size() - 1);
+        assertThat(done.type()).isEqualTo("done");
+        assertThat(done.model()).isEqualTo("m");
+        verify(h.callLogger, times(1)).log(eq("CHAT"), eq("fake"), eq("m"), any(), any(), any(),
+                anyLong(), eq(true), isNull());
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void historyKeepsCompletedAssistantRoundInOrder() {
+        TestTool tool = new TestTool("test_tool", false);
+        Harness h = new Harness(tool);
+        com.jobpilot.modules.chat.entity.ChatMessage oldUser = new com.jobpilot.modules.chat.entity.ChatMessage();
+        oldUser.setRole("USER");
+        oldUser.setContent("上一轮问题");
+        com.jobpilot.modules.chat.entity.ChatMessage oldAssistant =
+                new com.jobpilot.modules.chat.entity.ChatMessage();
+        oldAssistant.setRole("ASSISTANT");
+        oldAssistant.setContent("上一轮回答");
+        h.stored.add(oldUser);
+        h.stored.add(oldAssistant);
+        when(h.client.stream(anyString(), anyList(), anyList()))
+                .thenReturn(Flux.just(finalChunk("新回答", 10)));
+
+        h.run();
+
+        ArgumentCaptor<List<ChatMessage>> captor = ArgumentCaptor.forClass(List.class);
+        verify(h.client).stream(eq("m"), captor.capture(), anyList());
+        assertThat(captor.getValue()).extracting(ChatMessage::role)
+                .containsExactly("system", "user", "assistant", "user");
+        assertThat(captor.getValue().get(2).content()).isEqualTo("上一轮回答");
     }
 }

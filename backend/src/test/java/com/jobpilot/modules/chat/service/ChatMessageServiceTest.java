@@ -24,6 +24,7 @@ import com.jobpilot.common.llm.ChatMessage;
 import com.jobpilot.common.llm.LlmClient;
 import com.jobpilot.infrastructure.llm.LlmCallLogger;
 import com.jobpilot.infrastructure.llm.ProviderClientRegistry;
+import com.jobpilot.modules.chat.dto.ChatMessageResponse;
 import com.jobpilot.modules.chat.dto.ChatStreamEvent;
 import com.jobpilot.modules.chat.dto.SendMessageRequest;
 import com.jobpilot.modules.chat.entity.ChatSession;
@@ -158,6 +159,48 @@ class ChatMessageServiceTest {
                 .isInstanceOfSatisfying(BizException.class,
                         ex -> assertThat(ex.errorCode()).isEqualTo(ErrorCode.SESSION_LOCKED));
         verify(messageMapper, never()).insert(any(com.jobpilot.modules.chat.entity.ChatMessage.class));
+    }
+
+    @Test
+    void sendRejectsProcessingSessionWithSwitchForbidden() {
+        ChatSessionMapper sessionMapper = mock(ChatSessionMapper.class);
+        ChatMessageMapper messageMapper = mock(ChatMessageMapper.class);
+        ChatSessionService sessionService = mock(ChatSessionService.class);
+        ProviderClientRegistry registry = mock(ProviderClientRegistry.class);
+        LlmCallLogger callLogger = mock(LlmCallLogger.class);
+
+        when(sessionService.require(1L)).thenReturn(session("IDLE"), session("PROCESSING"));
+        when(sessionMapper.update(isNull(), any())).thenReturn(0);
+
+        assertThatThrownBy(() -> service(sessionMapper, messageMapper, sessionService, registry, callLogger)
+                .send(1L, new SendMessageRequest("hi")))
+                .isInstanceOfSatisfying(BizException.class,
+                        ex -> assertThat(ex.errorCode()).isEqualTo(ErrorCode.SESSION_SWITCH_FORBIDDEN));
+        verify(messageMapper, never()).insert(any(com.jobpilot.modules.chat.entity.ChatMessage.class));
+    }
+
+    @Test
+    void listReturnsSessionMessages() {
+        ChatSessionMapper sessionMapper = mock(ChatSessionMapper.class);
+        ChatMessageMapper messageMapper = mock(ChatMessageMapper.class);
+        ChatSessionService sessionService = mock(ChatSessionService.class);
+        ProviderClientRegistry registry = mock(ProviderClientRegistry.class);
+        LlmCallLogger callLogger = mock(LlmCallLogger.class);
+
+        com.jobpilot.modules.chat.entity.ChatMessage message = new com.jobpilot.modules.chat.entity.ChatMessage();
+        message.setId(10L);
+        message.setRole("USER");
+        message.setContent("你好");
+        when(messageMapper.selectList(any())).thenReturn(List.of(message));
+
+        List<ChatMessageResponse> result = service(sessionMapper, messageMapper, sessionService, registry,
+                callLogger).list(1L);
+
+        verify(sessionService).require(1L);
+        assertThat(result).hasSize(1);
+        assertThat(result.get(0).id()).isEqualTo(10L);
+        assertThat(result.get(0).role()).isEqualTo("USER");
+        assertThat(result.get(0).content()).isEqualTo("你好");
     }
 
     @Test
