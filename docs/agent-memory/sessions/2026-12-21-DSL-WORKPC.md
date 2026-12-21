@@ -31,3 +31,9 @@
 - 原因：`fedf364` / `ec8f36d` 两次推送 CI 后端 job 均因 `ChatMessageService` 行覆盖 0.90 < 0.95 失败。
 - 验证：`mvn -f backend/pom.xml -Dtest=ChatMessageServiceTest,ChatMessageServiceToolTest test` 26 tests 全过；`ChatMessageService` 行覆盖 234/235 = 99.6%；全量 `mvn -f backend/pom.xml test` **358 tests、0 failures / 0 errors**（本机无 Docker 40 个集成测试跳过）。
 - 下一步 / 断点：提交推送并查 CI run。
+
+### 10:48 CI 验证全绿
+- 改动：无代码改动，仅同步 PROGRESS 中 CI 验证状态。
+- 原因：覆盖率门禁修复 `c4a60a6` 已推送。
+- 验证：`ec8f36d..c4a60a6 main -> main`；GitHub Actions run `50716398909` conclusion=success，三个 job（后端测试与覆盖率门禁 / 契约校验 / 前端构建、单测与 E2E）均 success，`ChatToolApiIntegrationTest` 随 CI 实跑通过。
+- 下一步 / 断点：本任务收口，无剩余步骤。
